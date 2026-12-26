@@ -7,7 +7,7 @@ import '../features/auth/presentation/auth_controller.dart';
 import 'routes/app_routes.dart';
 import 'theme/app_theme.dart';
 
-/// Root widget of the MilAdda app.
+/// Root widget of the Mil Adda app.
 ///
 /// Dependency injection happens here, in one place: the auth
 /// repository is created once and handed to [AuthController],
