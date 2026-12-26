@@ -3,6 +3,7 @@ library;
 
 export 'app_card.dart';
 export 'app_loading_indicator.dart';
+export 'app_logo.dart';
 export 'app_primary_button.dart';
 export 'app_secondary_button.dart';
 export 'app_text_field.dart';
