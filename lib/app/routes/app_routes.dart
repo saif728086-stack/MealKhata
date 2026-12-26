@@ -6,21 +6,30 @@ import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/register_screen.dart';
 import '../../features/auth/presentation/welcome_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
+import '../../features/mess/presentation/create_mess_screen.dart';
+import '../../features/mess/presentation/join_mess_screen.dart';
+import '../../features/mess/presentation/mess_controller.dart';
+import '../../features/mess/presentation/my_mess_screen.dart';
 
 /// Named routes for Mil Adda.
 ///
 /// New screens get one route name here and one case in [onGenerateRoute],
 /// so navigation stays in a single, easy-to-find place. The shared
-/// [AuthController] is injected here into the auth screens.
+/// [AuthController] and [MessController] are injected here into
+/// their screens.
 abstract final class AppRoutes {
   static const String welcome = '/';
   static const String login = '/login';
   static const String register = '/register';
   static const String forgotPassword = '/forgot-password';
   static const String dashboard = '/dashboard';
+  static const String myMess = '/my-mess';
+  static const String createMess = '/create-mess';
+  static const String joinMess = '/join-mess';
 
   static Route<dynamic> Function(RouteSettings) onGenerateRoute(
     AuthController authController,
+    MessController messController,
   ) {
     return (settings) {
       switch (settings.name) {
@@ -38,6 +47,21 @@ abstract final class AppRoutes {
           return MaterialPageRoute<void>(
             settings: settings,
             builder: (_) => ForgotPasswordScreen(controller: authController),
+          );
+        case myMess:
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => const MyMessScreen(),
+          );
+        case createMess:
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => CreateMessScreen(controller: messController),
+          );
+        case joinMess:
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => JoinMessScreen(controller: messController),
           );
         case dashboard:
           return MaterialPageRoute<void>(
