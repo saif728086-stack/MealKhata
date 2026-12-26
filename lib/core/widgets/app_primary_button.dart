@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Main orange action button used across MilAdda.
+/// Main orange action button used across Mil Adda.
 ///
 /// Shows a small loading spinner instead of the label while
 /// [isLoading] is true, and blocks taps during loading.
