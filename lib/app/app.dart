@@ -4,24 +4,29 @@ import '../core/constants/app_constants.dart';
 import '../features/auth/data/supabase_auth_repository.dart';
 import '../features/auth/domain/auth_repository.dart';
 import '../features/auth/presentation/auth_controller.dart';
+import '../features/mess/data/supabase_mess_repository.dart';
+import '../features/mess/domain/mess_repository.dart';
+import '../features/mess/presentation/mess_controller.dart';
 import 'routes/app_routes.dart';
 import 'theme/app_theme.dart';
 
 /// Root widget of the Mil Adda app.
 ///
-/// Dependency injection happens here, in one place: the auth
-/// repository is created once and handed to [AuthController],
-/// which the routes pass into the auth screens. Tests can inject
-/// a mock repository through the constructor.
+/// Dependency injection happens here, in one place: repositories
+/// are created once and handed to their controllers, which the
+/// routes pass into the screens. Tests can inject mock
+/// repositories through the constructor.
 ///
-/// NOTE: the default repository is the pending Supabase
-/// implementation, so real login is not available yet and the
-/// app says so honestly instead of pretending to sign in.
+/// NOTE: the default repositories are the pending Supabase
+/// implementations, so real login and mess operations are not
+/// available yet and the app says so honestly instead of
+/// pretending they worked.
 class MilAddaApp extends StatefulWidget {
-  const MilAddaApp({super.key, this.authRepository});
+  const MilAddaApp({super.key, this.authRepository, this.messRepository});
 
-  /// Optional repository override, used by tests and previews.
+  /// Optional repository overrides, used by tests and previews.
   final AuthRepository? authRepository;
+  final MessRepository? messRepository;
 
   @override
   State<MilAddaApp> createState() => _MilAddaAppState();
@@ -31,10 +36,14 @@ class _MilAddaAppState extends State<MilAddaApp> {
   late final AuthController _authController = AuthController(
     widget.authRepository ?? const SupabaseAuthRepository(),
   );
+  late final MessController _messController = MessController(
+    widget.messRepository ?? const SupabaseMessRepository(),
+  );
 
   @override
   void dispose() {
     _authController.dispose();
+    _messController.dispose();
     super.dispose();
   }
 
@@ -45,7 +54,10 @@ class _MilAddaAppState extends State<MilAddaApp> {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       initialRoute: AppRoutes.welcome,
-      onGenerateRoute: AppRoutes.onGenerateRoute(_authController),
+      onGenerateRoute: AppRoutes.onGenerateRoute(
+        _authController,
+        _messController,
+      ),
     );
   }
 }
