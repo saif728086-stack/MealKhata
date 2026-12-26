@@ -4,6 +4,7 @@ import '../../../app/routes/app_routes.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../auth/presentation/auth_controller.dart';
 
 /// Dashboard foundation screen.
 ///
@@ -11,14 +12,33 @@ import '../../../core/widgets/widgets.dart';
 /// at this stage, so the screen shows a clean empty state instead
 /// of any invented figures.
 class DashboardScreen extends StatelessWidget {
-  const DashboardScreen({super.key});
+  const DashboardScreen({super.key, required this.authController});
+
+  final AuthController authController;
+
+  Future<void> _logout(BuildContext context) async {
+    await authController.signOut();
+    if (context.mounted) {
+      Navigator.of(context)
+          .pushNamedAndRemoveUntil(AppRoutes.welcome, (route) => false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
-      appBar: AppBar(title: const Text(AppConstants.appNameBn)),
+      appBar: AppBar(
+        title: const Text(AppConstants.appNameBn),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.logout),
+            tooltip: 'লগআউট',
+            onPressed: () => _logout(context),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(AppSpacing.screenPadding),
