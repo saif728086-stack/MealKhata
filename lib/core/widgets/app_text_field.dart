@@ -13,6 +13,9 @@ class AppTextField extends StatelessWidget {
     this.helperText,
     this.errorText,
     this.prefixIcon,
+    this.suffixIcon,
+    this.onSuffixPressed,
+    this.suffixLabel,
     this.keyboardType,
     this.textInputAction,
     this.obscureText = false,
@@ -28,6 +31,11 @@ class AppTextField extends StatelessWidget {
   final String? helperText;
   final String? errorText;
   final IconData? prefixIcon;
+  final IconData? suffixIcon;
+  final VoidCallback? onSuffixPressed;
+
+  /// Accessibility label for the suffix button, e.g. password visibility.
+  final String? suffixLabel;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
   final bool obscureText;
@@ -53,6 +61,13 @@ class AppTextField extends StatelessWidget {
         helperText: helperText,
         errorText: errorText,
         prefixIcon: prefixIcon == null ? null : Icon(prefixIcon),
+        suffixIcon: suffixIcon == null
+            ? null
+            : IconButton(
+                icon: Icon(suffixIcon),
+                onPressed: onSuffixPressed,
+                tooltip: suffixLabel,
+              ),
       ),
     );
   }
