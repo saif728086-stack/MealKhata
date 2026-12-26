@@ -8,9 +8,11 @@ daily meals, bazar expenses, deposits and monthly accounts.
 
 ## অবস্থা (Status)
 
-Premium UI foundation তৈরি: Orange & Cream design system, Hind Siliguri
-বাংলা font, reusable component (button, card, input, empty/error/loading
-state) আর ড্যাশবোর্ডের empty-state স্ক্রিন। লগইন ও ডাটাবেস এখনো যোগ হয়নি।
+Premium UI foundation ও authentication foundation তৈরি: Orange & Cream
+design system, Hind Siliguri বাংলা font, reusable component, welcome /
+login / registration / forgot-password স্ক্রিন বাংলা validation সহ।
+আসল লগইন এখনো চালু নয় — Supabase integration বাকি
+(দেখুন docs/supabase-auth.md), ডাটাবেসও যোগ হয়নি।
 
 ## প্রযুক্তি (Tech stack)
 
