@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// MealKhata brand colours.
+/// MilAdda brand colours.
 ///
 /// Keep every colour used by the app in this one file so the whole
 /// interface stays consistent and easy to change later.
