@@ -6,7 +6,7 @@ void main() {
   testWidgets('app starts on the welcome screen', (tester) async {
     await tester.pumpWidget(MilAddaApp(authRepository: MockAuthRepository()));
 
-    expect(find.text('মিলআড্ডা'), findsOneWidget);
+    expect(find.text('মিল আড্ডা'), findsOneWidget);
     expect(find.text('লগইন করুন'), findsOneWidget);
     expect(find.text('নতুন অ্যাকাউন্ট খুলুন'), findsOneWidget);
   });
