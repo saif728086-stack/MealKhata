@@ -16,6 +16,7 @@ class MockMessRepository implements MessRepository {
   final MessFailure? failure;
 
   /// Number of calls received, for duplicate-submission tests.
+  final List<Mess> _myMesses = [];
   int createCalls = 0;
   int joinCalls = 0;
 
@@ -35,9 +36,9 @@ class MockMessRepository implements MessRepository {
     required String name,
     String? address,
     String? description,
-  }) {
+  }) async {
     createCalls++;
-    return _respond(
+    final mess = await _respond(
       Mess(
         id: 'mock-mess',
         name: name,
@@ -46,6 +47,8 @@ class MockMessRepository implements MessRepository {
         myRole: MessRole.owner,
       ),
     );
+    _myMesses.add(mess);
+    return mess;
   }
 
   @override
@@ -54,5 +57,17 @@ class MockMessRepository implements MessRepository {
     return _respond(
       const Mess(id: 'mock-mess', name: 'নমুনা মেস', myRole: MessRole.member),
     );
+  }
+
+  @override
+  Future<List<Mess>> myMesses() async {
+    if (delay > Duration.zero) {
+      await Future<void>.delayed(delay);
+    }
+    final error = failure;
+    if (error != null) {
+      throw error;
+    }
+    return List.unmodifiable(_myMesses);
   }
 }
