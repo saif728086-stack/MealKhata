@@ -1,28 +1,83 @@
+import 'package:supabase_flutter/supabase_flutter.dart' hide AuthUser;
+
+import '../../../core/config/supabase_config.dart';
 import '../domain/auth_repository.dart';
 
-/// Placeholder for the future Supabase Auth implementation.
+/// Supabase Auth implementation.
 ///
-/// Real authentication is NOT wired up yet: no Supabase project,
-/// URL or anon key is configured, so every call fails honestly
-/// with a Bengali "not available yet" message instead of
-/// pretending to succeed. See docs/supabase-auth.md for what
-/// the real integration needs.
-///
-/// When Supabase is configured, this class will use the Supabase
-/// client (anon key only, passed with --dart-define; never a
-/// service-role key) and map Supabase errors to [AuthFailure].
+/// When no project is configured yet (see [SupabaseConfig]), every
+/// call fails honestly with a Bengali "not available yet" message
+/// instead of simulating success. Passwords go only to Supabase
+/// Auth over HTTPS and are never stored in the app.
 class SupabaseAuthRepository implements AuthRepository {
   const SupabaseAuthRepository();
 
-  static const String _notReadyMessage =
+  static const String pendingMessage =
       'লগইন সুবিধা এখনো চালু হয়নি। শীঘ্রই আসছে।';
+
+  SupabaseClient get _client {
+    if (!SupabaseConfig.isConfigured) {
+      throw const AuthFailure(pendingMessage);
+    }
+    return Supabase.instance.client;
+  }
+
+  AuthUser _toAuthUser(User user) {
+    final name = user.userMetadata?['full_name'] as String? ?? '';
+    return AuthUser(id: user.id, name: name, email: user.email ?? '');
+  }
+
+  AuthFailure _mapError(AuthException error) {
+    final message = error.message.toLowerCase();
+    if (message.contains('invalid login credentials')) {
+      return const AuthFailure('ইমেইল বা পাসওয়ার্ড ভুল। আবার চেষ্টা করুন।');
+    }
+    if (message.contains('already registered') ||
+        message.contains('already exists')) {
+      return const AuthFailure(
+        'এই ইমেইল দিয়ে আগেই অ্যাকাউন্ট আছে। লগইন করুন।',
+      );
+    }
+    if (message.contains('email not confirmed')) {
+      return const AuthFailure(
+        'ইমেইল confirm করা হয়নি। ইমেইলের link-এ tap করুন।',
+      );
+    }
+    if (message.contains('password')) {
+      return const AuthFailure('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।');
+    }
+    if (message.contains('rate limit') || message.contains('too many')) {
+      return const AuthFailure(
+        'অনেকবার চেষ্টা হয়েছে। একটু পরে আবার চেষ্টা করুন।',
+      );
+    }
+    return const AuthFailure('কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।');
+  }
 
   @override
   Future<AuthUser> signIn({
     required String email,
     required String password,
   }) async {
-    throw const AuthFailure(_notReadyMessage);
+    try {
+      final response = await _client.auth.signInWithPassword(
+        email: email,
+        password: password,
+      );
+      final user = response.user;
+      if (user == null) {
+        throw const AuthFailure('লগইন হয়নি। আবার চেষ্টা করুন।');
+      }
+      return _toAuthUser(user);
+    } on AuthFailure {
+      rethrow;
+    } on AuthException catch (error) {
+      throw _mapError(error);
+    } catch (_) {
+      throw const AuthFailure(
+        'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না। আবার চেষ্টা করুন।',
+      );
+    }
   }
 
   @override
@@ -31,11 +86,57 @@ class SupabaseAuthRepository implements AuthRepository {
     required String email,
     required String password,
   }) async {
-    throw const AuthFailure(_notReadyMessage);
+    try {
+      final response = await _client.auth.signUp(
+        email: email,
+        password: password,
+        data: {'full_name': name},
+        emailRedirectTo: 'miladda://auth-callback',
+      );
+      final user = response.user;
+      if (user == null) {
+        throw const AuthFailure('অ্যাকাউন্ট তৈরি হয়নি। আবার চেষ্টা করুন।');
+      }
+      if (response.session == null) {
+        throw const AuthFailure(
+          'অ্যাকাউন্ট তৈরি হয়েছে। ইমেইলের link-এ tap করে confirm করে লগইন করুন।',
+        );
+      }
+      return _toAuthUser(user);
+    } on AuthFailure {
+      rethrow;
+    } on AuthException catch (error) {
+      throw _mapError(error);
+    } catch (_) {
+      throw const AuthFailure(
+        'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না। আবার চেষ্টা করুন।',
+      );
+    }
   }
 
   @override
   Future<void> sendPasswordReset({required String email}) async {
-    throw const AuthFailure(_notReadyMessage);
+    try {
+      await _client.auth.resetPasswordForEmail(
+        email,
+        redirectTo: 'miladda://auth-callback',
+      );
+    } on AuthFailure {
+      rethrow;
+    } on AuthException catch (error) {
+      throw _mapError(error);
+    } catch (_) {
+      throw const AuthFailure(
+        'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না। আবার চেষ্টা করুন।',
+      );
+    }
+  }
+
+  @override
+  Future<void> signOut() async {
+    if (!SupabaseConfig.isConfigured) {
+      return;
+    }
+    await _client.auth.signOut();
   }
 }
