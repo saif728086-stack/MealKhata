@@ -1,4 +1,4 @@
-/// All reusable MealKhata UI components in one import.
+/// All reusable MilAdda UI components in one import.
 library;
 
 export 'app_card.dart';
