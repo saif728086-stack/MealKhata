@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Main orange action button used across MealKhata.
+/// Main orange action button used across MilAdda.
 ///
 /// Shows a small loading spinner instead of the label while
 /// [isLoading] is true, and blocks taps during loading.
