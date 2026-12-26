@@ -1,20 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mealkhata/app/app.dart';
+import 'package:mealkhata/features/auth/data/mock_auth_repository.dart';
 
 void main() {
-  testWidgets('shows the MealKhata dashboard empty state', (tester) async {
-    await tester.pumpWidget(const MealKhataApp());
+  testWidgets('app starts on the welcome screen', (tester) async {
+    await tester.pumpWidget(MealKhataApp(authRepository: MockAuthRepository()));
 
-    // AppBar shows the Bengali app name.
     expect(find.text('মিলখাতা'), findsOneWidget);
-
-    // Welcome message and section heading are visible.
-    expect(find.text('মিলখাতায় স্বাগতম'), findsOneWidget);
-    expect(find.text('আমার মেস'), findsOneWidget);
-
-    // Empty state explains that no mess exists yet, with the
-    // (currently disabled) create-mess button.
-    expect(find.text('এখনো কোনো মেস তৈরি করা হয়নি'), findsOneWidget);
-    expect(find.text('মেস তৈরি করুন'), findsOneWidget);
+    expect(find.text('লগইন করুন'), findsOneWidget);
+    expect(find.text('নতুন অ্যাকাউন্ট খুলুন'), findsOneWidget);
   });
 }
