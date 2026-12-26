@@ -7,7 +7,7 @@ import '../features/auth/presentation/auth_controller.dart';
 import 'routes/app_routes.dart';
 import 'theme/app_theme.dart';
 
-/// Root widget of the MealKhata app.
+/// Root widget of the MilAdda app.
 ///
 /// Dependency injection happens here, in one place: the auth
 /// repository is created once and handed to [AuthController],
@@ -17,17 +17,17 @@ import 'theme/app_theme.dart';
 /// NOTE: the default repository is the pending Supabase
 /// implementation, so real login is not available yet and the
 /// app says so honestly instead of pretending to sign in.
-class MealKhataApp extends StatefulWidget {
-  const MealKhataApp({super.key, this.authRepository});
+class MilAddaApp extends StatefulWidget {
+  const MilAddaApp({super.key, this.authRepository});
 
   /// Optional repository override, used by tests and previews.
   final AuthRepository? authRepository;
 
   @override
-  State<MealKhataApp> createState() => _MealKhataAppState();
+  State<MilAddaApp> createState() => _MilAddaAppState();
 }
 
-class _MealKhataAppState extends State<MealKhataApp> {
+class _MilAddaAppState extends State<MilAddaApp> {
   late final AuthController _authController = AuthController(
     widget.authRepository ?? const SupabaseAuthRepository(),
   );
