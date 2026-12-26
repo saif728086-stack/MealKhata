@@ -19,3 +19,18 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  # Bundled Bengali font so Bengali text renders the same on
+  # every phone, even offline. Licensed under the SIL Open
+  # Font License (see assets/fonts/OFL.txt).
+  fonts:
+    - family: HindSiliguri
+      fonts:
+        - asset: assets/fonts/HindSiliguri-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/HindSiliguri-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/HindSiliguri-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/HindSiliguri-Bold.ttf
+          weight: 700
