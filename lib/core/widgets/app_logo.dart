@@ -3,10 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import '../constants/app_spacing.dart';
 
 /// MilAdda logo mark: three ascending bars (light orange, orange,
-/// cream) on a dark rounded square.
+/// dark) with no background, so it sits directly on the cream
+/// app background.
 ///
 /// Abstract identity mark, deliberately unrelated to the app's
-/// function. Matches the launcher icon.
+/// function. The launcher icon uses the same bars on white,
+/// because a home-screen icon needs a background colour.
 class AppLogo extends StatelessWidget {
   const AppLogo({super.key, this.size = 84});
 
@@ -17,18 +19,16 @@ class AppLogo extends StatelessWidget {
     return Semantics(
       label: 'মিলআড্ডা লোগো',
       image: true,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(size * 0.215),
-        child: CustomPaint(
-          size: Size.square(size),
-          painter: const _MilAddaBarsPainter(),
-        ),
+      child: CustomPaint(
+        size: Size.square(size),
+        painter: const _MilAddaBarsPainter(),
       ),
     );
   }
 }
 
-/// Draws the three bars using the original 1024-unit logo geometry.
+/// Draws the three bars from the original 1024-unit logo geometry,
+/// cropped to the bars' bounding box so the mark fills its space.
 class _MilAddaBarsPainter extends CustomPainter {
   const _MilAddaBarsPainter();
 
@@ -42,23 +42,29 @@ class _MilAddaBarsPainter extends CustomPainter {
       [Offset(410, 760), Offset(560, 760), Offset(680, 350), Offset(560, 350)],
     ),
     (
-      Color(0xFFFFF7ED),
+      Color(0xFF292524),
       [Offset(590, 760), Offset(740, 760), Offset(860, 260), Offset(740, 260)],
     ),
   ];
 
+  // Bounding box of the bars in the original geometry, with padding.
+  static const double _minX = 180;
+  static const double _minY = 210;
+  static const double _boxWidth = 730;
+  static const double _boxHeight = 600;
+
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()..color = const Color(0xFF141210),
+    final scale = size.width / _boxWidth;
+    final yOffset = (size.height - _boxHeight * scale) / 2;
+    Offset map(Offset point) => Offset(
+      (point.dx - _minX) * scale,
+      yOffset + (point.dy - _minY) * scale,
     );
-    final scale = size.width / 1024;
     for (final (color, points) in _bars) {
-      final path = Path()
-        ..moveTo(points.first.dx * scale, points.first.dy * scale);
+      final path = Path()..moveTo(map(points.first).dx, map(points.first).dy);
       for (final point in points.skip(1)) {
-        path.lineTo(point.dx * scale, point.dy * scale);
+        path.lineTo(map(point).dx, map(point).dy);
       }
       path.close();
       canvas.drawPath(path, Paint()..color = color);
