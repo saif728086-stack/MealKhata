@@ -1,4 +1,4 @@
-/// Consistent spacing values used across MealKhata screens.
+/// Consistent spacing values used across MilAdda screens.
 ///
 /// Use these instead of random numbers so every screen keeps the
 /// same rhythm.
