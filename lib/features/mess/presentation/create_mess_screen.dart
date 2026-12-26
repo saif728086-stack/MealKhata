@@ -45,8 +45,30 @@ class _CreateMessScreenState extends State<CreateMessScreen> {
       description: _descriptionController.text,
     );
     if (success && mounted) {
-      Navigator.of(context)
-          .pushNamedAndRemoveUntil(AppRoutes.myMess, (route) => route.isFirst);
+      final mess = widget.controller.resultMess;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('মেস তৈরি হয়েছে'),
+          content: Text(
+            mess?.code == null
+                ? 'আপনার মেস তৈরি হয়ে গেছে।'
+                : 'মেস কোড: ${mess!.code}\n'
+                      'এই কোড দিয়ে অন্যরা মেসে যোগ দিতে পারবে।',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('ঠিক আছে'),
+            ),
+          ],
+        ),
+      );
+      if (mounted) {
+        Navigator.of(
+          context,
+        ).pushNamedAndRemoveUntil(AppRoutes.myMess, (route) => route.isFirst);
+      }
     }
   }
 
