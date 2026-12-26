@@ -1,38 +1,45 @@
-# Supabase authentication — future integration
+# Supabase integration — মিল আড্ডা (Mil Adda)
 
-Status: **pending**. The auth screens, validation, controller and
-repository interface are implemented, but no real backend is
-connected yet. `SupabaseAuthRepository` currently fails honestly
-with a Bengali "not available yet" message. Mock authentication
-exists only for tests/preview and stores no credentials.
+Status: **connected in code**. Project URL and publishable key live in
+`lib/core/config/supabase_config.dart` (publishable keys are public by
+design; Row Level Security is the protection). They can be overridden
+with `--dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...`.
 
-## What the real integration needs
+Never put the service-role/secret key or database password in the app,
+this repository, or chat.
 
-1. A Supabase project (created by the project owner).
-2. The project URL and **anon (public) key only**, passed at build
-   time with `--dart-define`, for example:
-   `flutter build apk --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...`
-   - Never commit keys to the repository.
-   - Never use the service-role key in the app.
-3. Add the `supabase_flutter` package and initialise it in
-   `main.dart` from the dart-define values.
-4. Implement `SupabaseAuthRepository` with Supabase Auth:
-   - `signInWithPassword` for login.
-   - `signUp` with the full name in user metadata.
-   - `resetPasswordForEmail` with a configured redirect URL.
-   - Map Supabase errors to Bengali `AuthFailure` messages
-     (wrong password, email already used, weak password, offline).
-5. Configure email confirmation and password-reset redirect URLs
-   in the Supabase dashboard.
-6. Enable Row Level Security on every table before storing mess
-   data; policies must restrict rows to mess members.
-7. Session persistence and an auth-state listener to route
-   signed-in users straight to the dashboard on app start.
-8. Tests: keep mock-repository widget tests, add integration
-   tests against a Supabase test project if available.
+## Manual setup (project owner, from phone)
 
-## Security rules that always apply
+1. Create the Supabase project (done 2026-12-27, region Auto, Free).
+2. Run the migration: dashboard -> **SQL Editor** -> New query ->
+   paste `supabase/migrations/20261227000001_mil_adda_foundation.sql`
+   -> **Run**. It creates profiles/messes/mess_members/mess_invites,
+   RLS policies, create/join RPCs, last-owner guard, profile trigger.
+   Idempotent; safe to run again.
+3. Auth redirect: dashboard -> **Authentication -> URL Configuration**
+   -> add redirect URL `miladda://auth-callback`.
+   (Android deep link is declared in AndroidManifest.xml.)
+4. Email confirmation: dashboard -> **Authentication -> Providers ->
+   Email**. Keep "Confirm email" ON for production; turning it OFF
+   during early testing lets registration log in immediately.
 
-- No credentials, tokens or service-role keys in Git.
-- No plaintext password storage anywhere in the app.
-- Passwords are only ever sent to Supabase Auth over HTTPS.
+## How it works
+
+- Auth: `supabase_flutter` email/password, sign-up with `full_name`
+  metadata, password reset, sign-out, persistent session; a signed-in
+  user starts on the dashboard.
+- Mess create/join: server RPCs `create_mess` / `join_mess`.
+  Invite codes are generated and validated on the server, only ever
+  grant the `member` role, and support status/expiry/max-uses.
+- RLS default-deny on every table; members see only their mess data;
+  invite codes visible only to owner/admin; last owner cannot be
+  removed or demoted (trigger).
+- Bengali error mapping in the repositories; mock repositories remain
+  test-only.
+
+## Remaining verification
+
+- Run the migration on the live project (step 2 above).
+- End-to-end on a real phone: register, confirm email if enabled,
+  log in, create mess, see code, join from a second account,
+  log out, log back in (session restoration).
