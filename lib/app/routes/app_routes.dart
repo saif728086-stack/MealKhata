@@ -7,7 +7,7 @@ import '../../features/auth/presentation/register_screen.dart';
 import '../../features/auth/presentation/welcome_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
 
-/// Named routes for MilAdda.
+/// Named routes for Mil Adda.
 ///
 /// New screens get one route name here and one case in [onGenerateRoute],
 /// so navigation stays in a single, easy-to-find place. The shared
