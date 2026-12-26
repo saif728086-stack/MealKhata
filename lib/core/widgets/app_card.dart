@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// A simple white rounded card used across MealKhata screens.
+/// A simple white rounded card used across MilAdda screens.
 ///
 /// The look comes from the app theme, so every card in the app matches.
 class AppCard extends StatelessWidget {
