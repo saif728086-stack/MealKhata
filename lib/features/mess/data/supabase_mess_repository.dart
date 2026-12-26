@@ -1,32 +1,159 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../core/config/supabase_config.dart';
 import '../domain/mess.dart';
 import '../domain/mess_repository.dart';
 
-/// Pending Supabase mess repository.
+/// Supabase mess repository.
 ///
-/// Real database operations are not connected yet, so every call
-/// fails with an honest Bengali message instead of simulating
-/// success. When Supabase is integrated, this class will insert
-/// into the `messes` table (creator becomes [MessRole.owner]) and
-/// join through a server-checked invitation code, with row-level
-/// security limiting rows to mess members. No invitation code is
-/// ever generated on the client.
+/// Creation and joining go through server RPC functions
+/// (`create_mess`, `join_mess` in docs/supabase-schema.sql), so the
+/// invitation code is generated and checked on the server and Row
+/// Level Security limits every row to mess members. When no
+/// project is configured yet, calls fail honestly instead of
+/// simulating success.
 class SupabaseMessRepository implements MessRepository {
   const SupabaseMessRepository();
 
   static const String pendingMessage =
       'মেসের সুবিধা এখনো চালু হয়নি। শীঘ্রই আসছে।';
 
+  SupabaseClient get _client {
+    if (!SupabaseConfig.isConfigured) {
+      throw const MessFailure(pendingMessage);
+    }
+    return Supabase.instance.client;
+  }
+
+  Mess _toMess(Map<String, dynamic> row, MessRole role) {
+    return Mess(
+      id: row['id'] as String,
+      name: row['name'] as String,
+      address: row['address'] as String?,
+      description: row['description'] as String?,
+      code: row['code'] as String?,
+      myRole: role,
+    );
+  }
+
+  MessFailure _mapError(PostgrestException error) {
+    final message = error.message;
+    if (message.contains('mess_code_expired')) {
+      return const MessFailure('এই কোডের মেয়াদ শেষ। নতুন কোড নিন।');
+    }
+    if (message.contains('mess_code_not_found')) {
+      return const MessFailure(
+        'এই কোডে কোনো মেস পাওয়া যায়নি। কোডটা আবার দেখুন।',
+      );
+    }
+    if (message.contains('not_signed_in')) {
+      return const MessFailure('আগে লগইন করুন।');
+    }
+    if (message.contains('mess_name_required')) {
+      return const MessFailure('মেসের নাম দিন');
+    }
+    return const MessFailure('কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।');
+  }
+
   @override
   Future<Mess> createMess({
     required String name,
     String? address,
     String? description,
-  }) {
-    throw const MessFailure(pendingMessage);
+  }) async {
+    try {
+      final row = await _client.rpc<Map<String, dynamic>>(
+        'create_mess',
+        params: {
+          'p_name': name,
+          'p_address': address,
+          'p_description': description,
+        },
+      );
+      return _toMess(row, MessRole.owner);
+    } on MessFailure {
+      rethrow;
+    } on PostgrestException catch (error) {
+      throw _mapError(error);
+    } catch (_) {
+      throw const MessFailure(
+        'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না। আবার চেষ্টা করুন।',
+      );
+    }
   }
 
   @override
-  Future<Mess> joinMess({required String code}) {
-    throw const MessFailure(pendingMessage);
+  Future<Mess> joinMess({required String code}) async {
+    try {
+      final row = await _client.rpc<Map<String, dynamic>>(
+        'join_mess',
+        params: {'p_code': code},
+      );
+      return _toMess(row, MessRole.member);
+    } on MessFailure {
+      rethrow;
+    } on PostgrestException catch (error) {
+      throw _mapError(error);
+    } catch (_) {
+      throw const MessFailure(
+        'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না। আবার চেষ্টা করুন।',
+      );
+    }
+  }
+
+  @override
+  Future<List<Mess>> myMesses() async {
+    try {
+      final userId = _client.auth.currentUser?.id;
+      if (userId == null) {
+        throw const MessFailure('আগে লগইন করুন।');
+      }
+      final rows = await _client
+          .from('mess_members')
+          .select('role, messes(id, name, address, description)')
+          .eq('user_id', userId)
+          .eq('status', 'active');
+      final messes = <Mess>[];
+      for (final row in rows) {
+        final messRow = row['messes'] as Map<String, dynamic>?;
+        if (messRow == null) {
+          continue;
+        }
+        final role = switch (row['role'] as String?) {
+          'owner' => MessRole.owner,
+          'admin' => MessRole.admin,
+          _ => MessRole.member,
+        };
+        String? code;
+        if (role != MessRole.member) {
+          final invite = await _client
+              .from('mess_invites')
+              .select('code')
+              .eq('mess_id', messRow['id'] as String)
+              .eq('status', 'active')
+              .maybeSingle();
+          code = invite?['code'] as String?;
+        }
+        messes.add(
+          Mess(
+            id: messRow['id'] as String,
+            name: messRow['name'] as String,
+            address: messRow['address'] as String?,
+            description: messRow['description'] as String?,
+            code: code,
+            myRole: role,
+          ),
+        );
+      }
+      return messes;
+    } on MessFailure {
+      rethrow;
+    } on PostgrestException catch (error) {
+      throw _mapError(error);
+    } catch (_) {
+      throw const MessFailure(
+        'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না। আবার চেষ্টা করুন।',
+      );
+    }
   }
 }
