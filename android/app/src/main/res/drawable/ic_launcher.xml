@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Fallback launcher icon for Android versions below 8.0 (API 26):
-     three ascending MilAdda bars on a white square. -->
+     three ascending Mil Adda bars on a white square. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
