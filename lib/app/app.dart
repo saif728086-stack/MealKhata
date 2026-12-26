@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/config/supabase_config.dart';
 import '../core/constants/app_constants.dart';
 import '../features/auth/data/supabase_auth_repository.dart';
 import '../features/auth/domain/auth_repository.dart';
@@ -53,7 +55,12 @@ class _MilAddaAppState extends State<MilAddaApp> {
       title: AppConstants.appNameBn,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      initialRoute: AppRoutes.welcome,
+      // A signed-in user goes straight to the dashboard.
+      initialRoute:
+          SupabaseConfig.initialized &&
+              Supabase.instance.client.auth.currentSession != null
+          ? AppRoutes.dashboard
+          : AppRoutes.welcome,
       onGenerateRoute: AppRoutes.onGenerateRoute(
         _authController,
         _messController,
