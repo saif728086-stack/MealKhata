@@ -1,12 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Temporary MealKhata icon: white capital M on transparent background.
-     The orange background comes from the adaptive icon / fallback icon. -->
+<!-- MilAdda launcher icon foreground: three ascending bars
+     (light orange, orange, cream) on transparent background.
+     The dark background comes from the adaptive icon.
+     Bars are scaled into the adaptive-icon safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M30,78 L30,30 L42,30 L54,52 L66,30 L78,30 L78,78 L66,78 L66,48 L54,68 L42,48 L42,78 Z" />
+    <group
+        android:scaleX="0.8"
+        android:scaleY="0.8"
+        android:pivotX="54"
+        android:pivotY="54">
+        <path
+            android:fillColor="#FDBA74"
+            android:pathData="M24.26,80.16 L40.08,80.16 L52.73,46.41 L40.08,46.41 Z" />
+        <path
+            android:fillColor="#F97316"
+            android:pathData="M43.24,80.16 L59.06,80.16 L71.72,36.91 L59.06,36.91 Z" />
+        <path
+            android:fillColor="#FFF7ED"
+            android:pathData="M62.23,80.16 L78.05,80.16 L90.7,27.42 L78.05,27.42 Z" />
+    </group>
 </vector>
