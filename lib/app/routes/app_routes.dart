@@ -51,7 +51,7 @@ abstract final class AppRoutes {
         case myMess:
           return MaterialPageRoute<void>(
             settings: settings,
-            builder: (_) => const MyMessScreen(),
+            builder: (_) => MyMessScreen(controller: messController),
           );
         case createMess:
           return MaterialPageRoute<void>(
@@ -66,7 +66,7 @@ abstract final class AppRoutes {
         case dashboard:
           return MaterialPageRoute<void>(
             settings: settings,
-            builder: (_) => const DashboardScreen(),
+            builder: (_) => DashboardScreen(authController: authController),
           );
         case welcome:
         default:
