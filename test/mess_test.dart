@@ -111,8 +111,12 @@ void main() {
       );
       await tester.tap(find.widgetWithText(FilledButton, 'মেস তৈরি করুন'));
       await tester.pumpAndSettle();
+      expect(find.text('মেস তৈরি হয়েছে'), findsOneWidget);
+      await tester.tap(find.text('ঠিক আছে'));
+      await tester.pumpAndSettle();
       expect(repository.createCalls, 1);
       expect(find.text('আমার মেস'), findsOneWidget);
+      expect(find.text('বন্ধু মেস'), findsOneWidget);
     });
 
     testWidgets('loading state blocks duplicate submission', (tester) async {
@@ -131,6 +135,8 @@ void main() {
       await tester.tap(find.byType(FilledButton));
       await tester.pump();
       expect(repository.createCalls, 1);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('ঠিক আছে'));
       await tester.pumpAndSettle();
     });
 
