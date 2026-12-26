@@ -22,7 +22,7 @@ class DashboardScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.all(AppSpacing.screenPadding),
           children: [
-            Text('মিলআড্ডায় স্বাগতম', style: textTheme.headlineMedium),
+            Text('মিল আড্ডায় স্বাগতম', style: textTheme.headlineMedium),
             const SizedBox(height: AppSpacing.sm),
             Text(
               'মেসের সদস্য, প্রতিদিনের মিল, বাজার খরচ আর জমা টাকার '
