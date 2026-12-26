@@ -57,4 +57,7 @@ class MockAuthRepository implements AuthRepository {
   Future<void> sendPasswordReset({required String email}) async {
     await _simulate();
   }
+
+  @override
+  Future<void> signOut() => _simulate();
 }
