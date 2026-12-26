@@ -46,4 +46,7 @@ abstract interface class AuthRepository {
   ///
   /// Throws [AuthFailure] with a Bengali message on failure.
   Future<void> sendPasswordReset({required String email});
+
+  /// Signs the current user out and clears the saved session.
+  Future<void> signOut();
 }
