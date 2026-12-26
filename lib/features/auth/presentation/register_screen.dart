@@ -1,0 +1,170 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../app/routes/app_routes.dart';
+import '../../../core/constants/app_spacing.dart';
+import '../../../core/utils/validators.dart';
+import '../../../core/widgets/widgets.dart';
+import 'auth_controller.dart';
+import 'auth_error_banner.dart';
+import 'password_field.dart';
+
+/// New account registration form.
+class RegisterScreen extends StatefulWidget {
+  const RegisterScreen({super.key, required this.controller});
+
+  final AuthController controller;
+
+  @override
+  State<RegisterScreen> createState() => _RegisterScreenState();
+}
+
+class _RegisterScreenState extends State<RegisterScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _confirmController = TextEditingController();
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    _confirmController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    final success = await widget.controller.signUp(
+      name: _nameController.text,
+      email: _emailController.text,
+      password: _passwordController.text,
+    );
+    if (success && mounted) {
+      Navigator.of(context)
+          .pushNamedAndRemoveUntil(AppRoutes.dashboard, (route) => false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('নতুন অ্যাকাউন্ট')),
+      body: SafeArea(
+        child: ListenableBuilder(
+          listenable: widget.controller,
+          builder: (context, _) {
+            final controller = widget.controller;
+            return SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.screenPadding,
+                AppSpacing.xxl,
+                AppSpacing.screenPadding,
+                AppSpacing.screenPadding +
+                    MediaQuery.viewInsetsOf(context).bottom,
+              ),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Center(child: AppLogo(size: 64)),
+                    const SizedBox(height: AppSpacing.xl),
+                    Text(
+                      'অ্যাকাউন্ট খুলুন',
+                      style: textTheme.headlineSmall,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      'কয়েক সেকেন্ডেই আপনার মেসের হিসাব শুরু করুন।',
+                      style: textTheme.bodyMedium,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: AppSpacing.xxxl),
+                    if (controller.errorMessage != null) ...[
+                      AuthErrorBanner(message: controller.errorMessage!),
+                      const SizedBox(height: AppSpacing.lg),
+                    ],
+                    AppTextField(
+                      label: 'পুরো নাম',
+                      hint: 'আপনার নাম',
+                      controller: _nameController,
+                      prefixIcon: Icons.person_outline,
+                      keyboardType: TextInputType.name,
+                      textInputAction: TextInputAction.next,
+                      enabled: !controller.isLoading,
+                      validator: (value) =>
+                          Validators.required(value, fieldName: 'নাম'),
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    AppTextField(
+                      label: 'ইমেইল',
+                      hint: 'you@example.com',
+                      controller: _emailController,
+                      prefixIcon: Icons.email_outlined,
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.next,
+                      enabled: !controller.isLoading,
+                      validator: Validators.email,
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    PasswordField(
+                      label: 'পাসওয়ার্ড',
+                      controller: _passwordController,
+                      textInputAction: TextInputAction.next,
+                      enabled: !controller.isLoading,
+                      validator: Validators.password,
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    PasswordField(
+                      label: 'পাসওয়ার্ড নিশ্চিত করুন',
+                      controller: _confirmController,
+                      textInputAction: TextInputAction.done,
+                      enabled: !controller.isLoading,
+                      validator: (value) => Validators.confirmPassword(
+                        value,
+                        password: _passwordController.text,
+                      ),
+                      onSubmitted: (_) => _submit(),
+                    ),
+                    const SizedBox(height: AppSpacing.xxl),
+                    AppPrimaryButton(
+                      label: 'অ্যাকাউন্ট তৈরি করুন',
+                      isLoading: controller.isLoading,
+                      onPressed: _submit,
+                    ),
+                    const SizedBox(height: AppSpacing.xl),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          'আগেই অ্যাকাউন্ট আছে?',
+                          style: textTheme.bodyMedium,
+                        ),
+                        TextButton(
+                          onPressed: controller.isLoading
+                              ? null
+                              : () =>
+                                    Navigator.of(context)
+                                        .pushReplacementNamed(AppRoutes.login),
+                          child: const Text('লগইন করুন'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
