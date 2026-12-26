@@ -1,14 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../app/theme/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
-import '../../../core/widgets/app_card.dart';
+import '../../../core/constants/app_spacing.dart';
+import '../../../core/widgets/widgets.dart';
 
-/// Foundation dashboard screen.
+/// Dashboard foundation screen.
 ///
-/// This is only the starting screen of the project. Real mess data
-/// (members, meals, bazar, deposits) will be added in later phases,
-/// so nothing here pretends to be a real account figure.
+/// No mess exists yet and there is no authentication or database
+/// at this stage, so the screen shows a clean empty state instead
+/// of any invented figures.
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
 
@@ -20,42 +20,36 @@ class DashboardScreen extends StatelessWidget {
       appBar: AppBar(title: const Text(AppConstants.appNameBn)),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(AppSpacing.screenPadding),
           children: [
-            Text('মিলখাতায় স্বাগতম', style: textTheme.headlineSmall),
-            const SizedBox(height: 8),
+            Text('মিলখাতায় স্বাগতম', style: textTheme.headlineMedium),
+            const SizedBox(height: AppSpacing.sm),
             Text(
               'মেসের সদস্য, প্রতিদিনের মিল, বাজার খরচ আর জমা টাকার '
-              'হিসাব সহজে রাখার অ্যাপ।',
+              'হিসাব এক জায়গায় সহজে রাখুন।',
               style: textTheme.bodyMedium,
             ),
-            const SizedBox(height: 24),
-            AppCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 52,
-                    height: 52,
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryLight.withValues(alpha: 0.35),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: const Icon(
-                      Icons.restaurant_menu,
-                      color: AppColors.primaryDark,
-                      size: 28,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text('ড্যাশবোর্ড', style: textTheme.titleMedium),
-                  const SizedBox(height: 6),
-                  Text(
-                    'মেস তৈরি করার পর এখানে মাসের হিসাবের '
-                    'সারসংক্ষেপ দেখা যাবে।',
-                    style: textTheme.bodyMedium,
-                  ),
-                ],
+            const SizedBox(height: AppSpacing.xxxl),
+            const SectionHeading(title: 'আমার মেস'),
+            const SizedBox(height: AppSpacing.lg),
+            const AppCard(
+              padding: EdgeInsets.symmetric(
+                horizontal: AppSpacing.xl,
+                vertical: AppSpacing.xxxl,
+              ),
+              child: EmptyState(
+                icon: Icons.home_outlined,
+                title: 'এখনো কোনো মেস তৈরি করা হয়নি',
+                message:
+                    'মেস তৈরি করলেই এখানে সদস্য, মিল আর মাসের '
+                    'হিসাবের সারসংক্ষেপ দেখা যাবে।',
+                action: AppPrimaryButton(
+                  label: 'মেস তৈরি করুন',
+                  icon: Icons.add,
+                  // Mess creation arrives in a later step; the button
+                  // stays disabled so nothing pretends to work yet.
+                  onPressed: null,
+                ),
               ),
             ),
           ],
