@@ -31,4 +31,13 @@ abstract final class AppColors {
 
   /// Errors and negative amounts.
   static const Color error = Color(0xFFDC2626);
+
+  /// Very light orange wash for icon backgrounds and soft highlights.
+  static const Color primarySoft = Color(0xFFFFF1E6);
+
+  /// Very light red wash for error icon backgrounds.
+  static const Color errorSoft = Color(0xFFFDECEC);
+
+  /// Warm border colour for cards and inputs.
+  static const Color border = Color(0xFFF0E2D4);
 }
