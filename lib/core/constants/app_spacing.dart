@@ -1,4 +1,4 @@
-/// Consistent spacing values used across MilAdda screens.
+/// Consistent spacing values used across Mil Adda screens.
 ///
 /// Use these instead of random numbers so every screen keeps the
 /// same rhythm.
