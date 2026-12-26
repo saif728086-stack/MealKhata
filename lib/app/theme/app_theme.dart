@@ -1,12 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/constants/app_spacing.dart';
 import 'app_colors.dart';
 
 /// The single light theme used across MealKhata.
 ///
-/// Material 3 with a clean orange and cream palette, rounded cards,
-/// simple orange buttons and minimal shadows.
+/// Material 3 with a clean orange and cream palette, the bundled
+/// Hind Siliguri font for reliable Bengali rendering, rounded
+/// cards, simple orange buttons and minimal shadows.
+/// No dark theme at this stage.
 abstract final class AppTheme {
+  /// Bundled Bengali font family (see pubspec.yaml).
+  static const String fontFamily = 'HindSiliguri';
+
   static ThemeData get light {
     final colorScheme =
         ColorScheme.fromSeed(
@@ -20,46 +26,106 @@ abstract final class AppTheme {
           tertiary: AppColors.primaryLight,
           surface: AppColors.card,
           onSurface: AppColors.textPrimary,
+          onSurfaceVariant: AppColors.textSecondary,
+          outline: AppColors.border,
           error: AppColors.error,
           onError: Colors.white,
         );
 
-    // Bengali text renders best with a slightly taller line height.
-    // Android falls back to its Bengali system font automatically.
+    // Bengali text needs a slightly taller line height than Latin
+    // so vowel signs above and below the line are never clipped.
     const textTheme = TextTheme(
-      headlineSmall: TextStyle(
-        color: AppColors.textPrimary,
+      displaySmall: TextStyle(
+        fontSize: 32,
         fontWeight: FontWeight.w700,
+        color: AppColors.textPrimary,
+        height: 1.3,
+      ),
+      headlineMedium: TextStyle(
+        fontSize: 26,
+        fontWeight: FontWeight.w700,
+        color: AppColors.textPrimary,
+        height: 1.35,
+      ),
+      headlineSmall: TextStyle(
+        fontSize: 22,
+        fontWeight: FontWeight.w700,
+        color: AppColors.textPrimary,
         height: 1.35,
       ),
       titleLarge: TextStyle(
-        color: AppColors.textPrimary,
+        fontSize: 19,
         fontWeight: FontWeight.w700,
-        height: 1.35,
+        color: AppColors.textPrimary,
+        height: 1.4,
       ),
       titleMedium: TextStyle(
+        fontSize: 17,
+        fontWeight: FontWeight.w600,
         color: AppColors.textPrimary,
+        height: 1.4,
+      ),
+      titleSmall: TextStyle(
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+        color: AppColors.textPrimary,
+        height: 1.4,
+      ),
+      bodyLarge: TextStyle(
+        fontSize: 16,
+        color: AppColors.textPrimary,
+        height: 1.5,
+      ),
+      bodyMedium: TextStyle(
+        fontSize: 15,
+        color: AppColors.textSecondary,
+        height: 1.5,
+      ),
+      bodySmall: TextStyle(
+        fontSize: 13,
+        color: AppColors.textSecondary,
+        height: 1.45,
+      ),
+      labelLarge: TextStyle(
+        fontSize: 16,
         fontWeight: FontWeight.w600,
         height: 1.4,
       ),
-      bodyLarge: TextStyle(color: AppColors.textPrimary, height: 1.45),
-      bodyMedium: TextStyle(color: AppColors.textSecondary, height: 1.45),
+    );
+
+    final buttonShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppRadius.md),
+    );
+    const buttonTextStyle = TextStyle(
+      fontFamily: fontFamily,
+      fontSize: 16,
+      fontWeight: FontWeight.w600,
+      height: 1.4,
+    );
+
+    final inputBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      borderSide: const BorderSide(color: AppColors.border),
     );
 
     return ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: AppColors.background,
+      fontFamily: fontFamily,
       textTheme: textTheme,
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: false,
         titleTextStyle: TextStyle(
+          fontFamily: fontFamily,
           color: Colors.white,
-          fontSize: 20,
+          fontSize: 21,
           fontWeight: FontWeight.w700,
+          height: 1.35,
         ),
       ),
       cardTheme: CardThemeData(
@@ -67,47 +133,77 @@ abstract final class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: Color(0xFFF5E6D8)),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          side: const BorderSide(color: AppColors.border),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,
+          disabledBackgroundColor: AppColors.primaryLight,
+          disabledForegroundColor: Colors.white,
           minimumSize: const Size.fromHeight(52),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+          shape: buttonShape,
+          textStyle: buttonTextStyle,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.primaryDark,
+          backgroundColor: AppColors.card,
           minimumSize: const Size.fromHeight(52),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
           side: const BorderSide(color: AppColors.primary),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          shape: buttonShape,
+          textStyle: buttonTextStyle,
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.card,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFE7DDD3)),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.lg,
         ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFE7DDD3)),
+        labelStyle: const TextStyle(
+          fontFamily: fontFamily,
+          color: AppColors.textSecondary,
+          height: 1.4,
         ),
+        hintStyle: const TextStyle(
+          fontFamily: fontFamily,
+          color: AppColors.textSecondary,
+          height: 1.4,
+        ),
+        helperStyle: const TextStyle(fontFamily: fontFamily, height: 1.4),
+        errorStyle: const TextStyle(
+          fontFamily: fontFamily,
+          color: AppColors.error,
+          height: 1.4,
+        ),
+        prefixIconColor: AppColors.primaryDark,
+        border: inputBorder,
+        enabledBorder: inputBorder,
+        disabledBorder: inputBorder,
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           borderSide: const BorderSide(color: AppColors.primary, width: 1.6),
         ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderSide: const BorderSide(color: AppColors.error),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderSide: const BorderSide(color: AppColors.error, width: 1.6),
+        ),
+      ),
+      dividerTheme: const DividerThemeData(
+        color: AppColors.border,
+        thickness: 1,
+        space: 1,
       ),
     );
   }
