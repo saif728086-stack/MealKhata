@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/routes/app_routes.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../core/widgets/widgets.dart';
@@ -32,7 +33,7 @@ class DashboardScreen extends StatelessWidget {
             const SizedBox(height: AppSpacing.xxxl),
             const SectionHeading(title: 'আমার মেস'),
             const SizedBox(height: AppSpacing.lg),
-            const AppCard(
+            AppCard(
               padding: EdgeInsets.symmetric(
                 horizontal: AppSpacing.xl,
                 vertical: AppSpacing.xxxl,
@@ -46,9 +47,8 @@ class DashboardScreen extends StatelessWidget {
                 action: AppPrimaryButton(
                   label: 'মেস তৈরি করুন',
                   icon: Icons.add,
-                  // Mess creation arrives in a later step; the button
-                  // stays disabled so nothing pretends to work yet.
-                  onPressed: null,
+                  onPressed: () =>
+                      Navigator.of(context).pushNamed(AppRoutes.myMess),
                 ),
               ),
             ),
