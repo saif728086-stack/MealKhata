@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/constants/app_spacing.dart';
 import 'app_colors.dart';
 
-/// The single light theme used across MilAdda.
+/// The single light theme used across Mil Adda.
 ///
 /// Material 3 with a clean orange and cream palette, the bundled
 /// Hind Siliguri font for reliable Bengali rendering, rounded
