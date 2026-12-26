@@ -26,4 +26,7 @@ abstract interface class MessRepository {
 
   /// Joins an existing mess using its invitation [code].
   Future<Mess> joinMess({required String code});
+
+  /// Messes the signed-in user actively belongs to, with their role.
+  Future<List<Mess>> myMesses();
 }
