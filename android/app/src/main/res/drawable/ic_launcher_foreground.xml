@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- MilAdda launcher icon foreground: three ascending bars
-     (light orange, orange, cream) on transparent background.
-     The dark background comes from the adaptive icon.
+     (light orange, orange, dark) on transparent background.
+     The white background comes from the adaptive icon.
      Bars are scaled into the adaptive-icon safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
@@ -20,7 +20,7 @@
             android:fillColor="#F97316"
             android:pathData="M43.24,80.16 L59.06,80.16 L71.72,36.91 L59.06,36.91 Z" />
         <path
-            android:fillColor="#FFF7ED"
+            android:fillColor="#292524"
             android:pathData="M62.23,80.16 L78.05,80.16 L90.7,27.42 L78.05,27.42 Z" />
     </group>
 </vector>
