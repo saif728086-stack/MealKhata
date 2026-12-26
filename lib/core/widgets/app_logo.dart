@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../constants/app_spacing.dart';
 
-/// MilAdda logo mark: three ascending bars (light orange, orange,
+/// Mil Adda logo mark: three ascending bars (light orange, orange,
 /// dark) with no background, so it sits directly on the cream
 /// app background.
 ///
@@ -17,7 +17,7 @@ class AppLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'মিলআড্ডা লোগো',
+      label: 'মিল আড্ডা লোগো',
       image: true,
       child: CustomPaint(
         size: Size.square(size),
@@ -88,7 +88,7 @@ class AppLogoWithTitle extends StatelessWidget {
       children: [
         AppLogo(size: logoSize),
         const SizedBox(height: AppSpacing.lg),
-        Text('মিলআড্ডা', style: Theme.of(context).textTheme.displaySmall),
+        Text('মিল আড্ডা', style: Theme.of(context).textTheme.displaySmall),
       ],
     );
   }
