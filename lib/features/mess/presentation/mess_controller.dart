@@ -12,11 +12,35 @@ import '../domain/mess_repository.dart';
 /// (possible only with the mock repository until Supabase lands).
 class MessController extends ChangeNotifier {
   MessController(MessRepository repository)
-    : _createMess = CreateMessUseCase(repository),
+    : _repository = repository,
+      _createMess = CreateMessUseCase(repository),
       _joinMess = JoinMessUseCase(repository);
 
+  final MessRepository _repository;
   final CreateMessUseCase _createMess;
   final JoinMessUseCase _joinMess;
+
+  List<Mess> _myMesses = const [];
+  bool _isLoadingMesses = false;
+
+  List<Mess> get myMesses => _myMesses;
+  bool get isLoadingMesses => _isLoadingMesses;
+
+  Future<void> loadMyMesses() async {
+    _isLoadingMesses = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      _myMesses = await _repository.myMesses();
+    } on MessFailure catch (failure) {
+      _errorMessage = failure.message;
+    } catch (_) {
+      _errorMessage = 'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।';
+    } finally {
+      _isLoadingMesses = false;
+      notifyListeners();
+    }
+  }
 
   bool _isLoading = false;
   String? _errorMessage;
