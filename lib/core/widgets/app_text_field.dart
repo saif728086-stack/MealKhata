@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Standard MilAdda text input with label, hint and error support.
+/// Standard Mil Adda text input with label, hint and error support.
 ///
 /// The visual style comes from the app theme, so every input in
 /// the app looks the same.
