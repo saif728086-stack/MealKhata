@@ -1,4 +1,4 @@
-/// A signed-in MilAdda user, as the UI needs to know them.
+/// A signed-in Mil Adda user, as the UI needs to know them.
 ///
 /// Deliberately contains no password or token: credentials are
 /// handled by the backend (Supabase Auth later) and never stored
