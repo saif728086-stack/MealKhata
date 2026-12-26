@@ -12,8 +12,9 @@ Premium UI foundation, authentication foundation ও mess তৈরি/যোগ
 foundation তৈরি: Orange & Cream design system, Hind Siliguri বাংলা font,
 reusable component, welcome / login / registration / forgot-password,
 আমার মেস / মেস তৈরি / মেসে যোগ দিন স্ক্রিন বাংলা validation সহ।
-আসল লগইন ও মেসের কাজ এখনো চালু নয় — Supabase integration বাকি
-(দেখুন docs/supabase-auth.md), ডাটাবেসও যোগ হয়নি।
+Supabase connect করা হয়েছে: আসল লগইন, মেস তৈরি (কোডসহ) আর কোড দিয়ে
+যোগ দেওয়া server-side RLS দিয়ে সুরক্ষিত। Migration run ও phone-এ
+end-to-end যাচাই বাকি (দেখুন docs/supabase-auth.md)।
 
 ## প্রযুক্তি (Tech stack)
 
