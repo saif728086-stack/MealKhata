@@ -56,6 +56,13 @@ class AuthController extends ChangeNotifier {
     return _run(() => _repository.sendPasswordReset(email: email.trim()));
   }
 
+  Future<bool> signOut() {
+    return _run(() async {
+      await _repository.signOut();
+      _currentUser = null;
+    });
+  }
+
   Future<bool> _run(Future<void> Function() action) async {
     if (_isLoading) {
       return false;
