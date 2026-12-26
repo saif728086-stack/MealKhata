@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher icon fallback for Android below 8.0 (API 26):
+     the mipmap name points to the vector drawable.
+     On API 26+ the adaptive icon in mipmap-anydpi-v26 is used instead. -->
+<resources>
+    <item name="ic_launcher" type="mipmap">@drawable/ic_launcher</item>
+</resources>
