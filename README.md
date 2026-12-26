@@ -8,8 +8,9 @@ daily meals, bazar expenses, deposits and monthly accounts.
 
 ## অবস্থা (Status)
 
-এখন প্রজেক্টের ভিত্তি (foundation) তৈরি: থিম, রঙ, ফোল্ডার কাঠামো
-আর একটি প্রাথমিক ড্যাশবোর্ড স্ক্রিন। লগইন ও ডাটাবেস এখনো যোগ হয়নি।
+Premium UI foundation তৈরি: Orange & Cream design system, Hind Siliguri
+বাংলা font, reusable component (button, card, input, empty/error/loading
+state) আর ড্যাশবোর্ডের empty-state স্ক্রিন। লগইন ও ডাটাবেস এখনো যোগ হয়নি।
 
 ## প্রযুক্তি (Tech stack)
 
@@ -28,14 +29,16 @@ lib/
     theme/        app_colors.dart, app_theme.dart
     routes/       app_routes.dart
   core/
-    constants/    app_constants.dart
+    constants/    app_constants.dart, app_spacing.dart
     utils/
-    widgets/      app_card.dart
+    widgets/      reusable UI components (widgets.dart)
+assets/
+  fonts/          Hind Siliguri (OFL license)
   features/
     dashboard/
       presentation/dashboard_screen.dart
 test/
-  widget_test.dart
+  widget_test.dart, components_test.dart
 ```
 
 ## রঙ (Design system)
