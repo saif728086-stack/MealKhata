@@ -1,0 +1,149 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../app/routes/app_routes.dart';
+import '../../../core/constants/app_spacing.dart';
+import '../../../core/utils/validators.dart';
+import '../../../core/widgets/widgets.dart';
+import 'auth_controller.dart';
+import 'auth_error_banner.dart';
+import 'password_field.dart';
+
+/// Email + password login form.
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key, required this.controller});
+
+  final AuthController controller;
+
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    final success = await widget.controller.signIn(
+      email: _emailController.text,
+      password: _passwordController.text,
+    );
+    if (success && mounted) {
+      Navigator.of(context)
+          .pushNamedAndRemoveUntil(AppRoutes.dashboard, (route) => false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('লগইন')),
+      body: SafeArea(
+        child: ListenableBuilder(
+          listenable: widget.controller,
+          builder: (context, _) {
+            final controller = widget.controller;
+            return SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.screenPadding,
+                AppSpacing.xxl,
+                AppSpacing.screenPadding,
+                AppSpacing.screenPadding +
+                    MediaQuery.viewInsetsOf(context).bottom,
+              ),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Center(child: AppLogo(size: 64)),
+                    const SizedBox(height: AppSpacing.xl),
+                    Text(
+                      'আবার স্বাগতম',
+                      style: textTheme.headlineSmall,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      'আপনার মেসের হিসাবে ঢুকতে লগইন করুন।',
+                      style: textTheme.bodyMedium,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: AppSpacing.xxxl),
+                    if (controller.errorMessage != null) ...[
+                      AuthErrorBanner(message: controller.errorMessage!),
+                      const SizedBox(height: AppSpacing.lg),
+                    ],
+                    AppTextField(
+                      label: 'ইমেইল',
+                      hint: 'you@example.com',
+                      controller: _emailController,
+                      prefixIcon: Icons.email_outlined,
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.next,
+                      enabled: !controller.isLoading,
+                      validator: Validators.email,
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    PasswordField(
+                      label: 'পাসওয়ার্ড',
+                      controller: _passwordController,
+                      textInputAction: TextInputAction.done,
+                      enabled: !controller.isLoading,
+                      validator: Validators.password,
+                      onSubmitted: (_) => _submit(),
+                    ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: controller.isLoading
+                            ? null
+                            : () =>
+                                  Navigator.of(context)
+                                      .pushNamed(AppRoutes.forgotPassword),
+                        child: const Text('পাসওয়ার্ড ভুলে গেছেন?'),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    AppPrimaryButton(
+                      label: 'লগইন করুন',
+                      isLoading: controller.isLoading,
+                      onPressed: _submit,
+                    ),
+                    const SizedBox(height: AppSpacing.xl),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text('অ্যাকাউন্ট নেই?', style: textTheme.bodyMedium),
+                        TextButton(
+                          onPressed: controller.isLoading
+                              ? null
+                              : () => Navigator.of(context)
+                                    .pushReplacementNamed(AppRoutes.register),
+                          child: const Text('নতুন অ্যাকাউন্ট তৈরি করুন'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
