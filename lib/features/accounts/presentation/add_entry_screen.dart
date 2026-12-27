@@ -11,10 +11,10 @@ enum EntryKind { meal, bazar, deposit, expense }
 
 extension EntryKindLabel on EntryKind {
   String get title => switch (this) {
-    EntryKind.meal => 'মিল যোগ করুন',
-    EntryKind.bazar => 'বাজার খরচ যোগ করুন',
-    EntryKind.deposit => 'জমা যোগ করুন',
-    EntryKind.expense => 'অন্যান্য খরচ যোগ করুন',
+    EntryKind.meal => 'মিল যুক্ত',
+    EntryKind.bazar => 'খরচ যুক্ত',
+    EntryKind.deposit => 'টাকা জমা',
+    EntryKind.expense => 'খরচ যুক্ত',
   };
   bool get needsMember => this == EntryKind.deposit;
 }
@@ -22,7 +22,7 @@ extension EntryKindLabel on EntryKind {
 String _fmt(double value) {
   final text = value == value.roundToDouble()
       ? value.toInt().toString()
-      : value.toStringAsFixed(1);
+      : value.toStringAsFixed(2);
   const digits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
   return text.split('').map((c) {
     final i = int.tryParse(c);
@@ -30,9 +30,18 @@ String _fmt(double value) {
   }).join();
 }
 
-/// Entry form: meal (all members, সকাল/দুপুর/রাত steppers), bazar
-/// (buyer select + optional deposit in buyer's name), deposit (note),
-/// shared expense (member multi-select with per-person share).
+String _fmtMoney(double value) {
+  final text = value.toStringAsFixed(2);
+  const digits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+  return text.split('').map((c) {
+    final i = int.tryParse(c);
+    return i == null ? c : digits[i];
+  }).join();
+}
+
+/// Entry form matching the Mess Manager layout in cream/orange:
+/// back box + title, pill tabs for bazar/expense, peach info banner,
+/// label-above white fields, date field, member dropdown sheet.
 class AddEntryScreen extends StatefulWidget {
   const AddEntryScreen({
     super.key,
@@ -55,23 +64,15 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
   final _formKey = GlobalKey<FormState>();
   final _amountController = TextEditingController();
   final _noteController = TextEditingController();
+  final _expenseNoteController = TextEditingController();
+  late EntryKind _kind = widget.kind;
+  DateTime _date = DateTime.now();
   String? _memberId;
   String? _buyerId;
   bool _depositAsBuyer = false;
-  String _category = 'বিদ্যুৎ';
   final Set<String> _shareIds = {};
   bool _sharesTouched = false;
-
-  /// userId -> [breakfast, lunch, dinner]
   final Map<String, List<double>> _meals = {};
-
-  static const _categories = [
-    'বিদ্যুৎ',
-    'গ্যাস',
-    'ওয়াইফাই',
-    'পানি',
-    'অন্যান্য',
-  ];
   static const _mealLabels = ['সকাল', 'দুপুর', 'রাত'];
 
   @override
@@ -86,6 +87,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
   void dispose() {
     _amountController.dispose();
     _noteController.dispose();
+    _expenseNoteController.dispose();
     super.dispose();
   }
 
@@ -95,6 +97,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
   void _reset() {
     _amountController.clear();
     _noteController.clear();
+    _expenseNoteController.clear();
     _meals.clear();
     _depositAsBuyer = false;
     setState(() {});
@@ -166,7 +169,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
     final messId = widget.mess.id;
     final members = widget.messController.members;
     bool ok;
-    if (widget.kind == EntryKind.meal) {
+    if (_kind == EntryKind.meal) {
       final inputs = [
         for (final member in members)
           MealInput(
@@ -182,29 +185,39 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
         ).showSnackBar(const SnackBar(content: Text('অন্তত একজনের মিল বসান')));
         return;
       }
-      ok = await controller.addMeals(messId, inputs);
+      ok = await controller.addMeals(messId, inputs, date: _date);
     } else {
       if (!(_formKey.currentState?.validate() ?? false)) return;
+      if (_kind == EntryKind.deposit && _memberId == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('মেম্বারের নাম সিলেক্ট করুন')),
+        );
+        return;
+      }
       final value = double.parse(_amountController.text.trim());
-      ok = switch (widget.kind) {
+      final expenseText = _expenseNoteController.text.trim();
+      ok = switch (_kind) {
         EntryKind.bazar => await controller.addBazar(
           messId,
           value,
           _note,
           buyerId: _buyerId,
           depositAsBuyer: _depositAsBuyer,
+          date: _date,
         ),
         EntryKind.deposit => await controller.addDeposit(
           messId,
           _memberId!,
           value,
           note: _note,
+          date: _date,
         ),
         EntryKind.expense => await controller.addExpense(
           messId,
           value,
-          _category,
+          expenseText.isEmpty ? 'অন্যান্য' : expenseText,
           shareUserIds: _shareIds.toList(),
+          date: _date,
         ),
         EntryKind.meal => false,
       };
@@ -212,32 +225,355 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
     if (ok && mounted) await _showSuccess();
   }
 
-  Widget _memberChips(List<MessMember> members) {
-    return Wrap(
-      spacing: 10,
-      runSpacing: 10,
+  // ---------- shared pieces ----------
+
+  Widget _label(String text) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(
+      text,
+      style: const TextStyle(
+        fontSize: 15.5,
+        fontWeight: FontWeight.w600,
+        color: Color(0xFF1C1917),
+      ),
+    ),
+  );
+
+  InputDecoration _decoration(String hint) => InputDecoration(
+    hintText: hint,
+    hintStyle: const TextStyle(color: Color(0xFFA8A29E), fontSize: 16),
+    filled: true,
+    fillColor: Colors.white,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(18),
+      borderSide: BorderSide.none,
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(18),
+      borderSide: BorderSide.none,
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(18),
+      borderSide: const BorderSide(color: AppColors.primary, width: 1.6),
+    ),
+    errorBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(18),
+      borderSide: const BorderSide(color: AppColors.error),
+    ),
+    focusedErrorBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(18),
+      borderSide: const BorderSide(color: AppColors.error, width: 1.6),
+    ),
+  );
+
+  Widget _field({
+    required TextEditingController controller,
+    required String hint,
+    TextInputType? keyboardType,
+    int maxLines = 1,
+    String? Function(String?)? validator,
+    ValueChanged<String>? onChanged,
+  }) => TextFormField(
+    controller: controller,
+    keyboardType: keyboardType,
+    maxLines: maxLines,
+    style: const TextStyle(fontSize: 16.5, color: Color(0xFF1C1917)),
+    decoration: _decoration(hint),
+    validator: validator,
+    onChanged: onChanged,
+  );
+
+  String? _amountValidator(String? value) {
+    final parsed = double.tryParse((value ?? '').trim());
+    if (parsed == null || parsed <= 0) return 'সঠিক পরিমাণ দিন';
+    return null;
+  }
+
+  Widget _infoBanner(String text) => Container(
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: const Color(0xFFFFF3E4),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: const Color(0xFFFBE3C5)),
+    ),
+    child: Row(
       children: [
-        for (final member in members)
-          ChoiceChip(
-            avatar: CircleAvatar(
-              backgroundColor: AppColors.primarySoft,
-              child: Text(
-                (member.name.isEmpty ? 'স' : member.name[0]).toUpperCase(),
-                style: const TextStyle(
-                  fontSize: 12,
+        Container(
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFE3D3),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: const Icon(
+            Icons.info_outline,
+            color: AppColors.primaryDark,
+            size: 24,
+          ),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(
+              fontSize: 15.5,
+              height: 1.35,
+              color: Color(0xFF44403C),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  String get _dateText {
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    return '${_date.day} ${months[_date.month - 1]} ${_date.year}';
+  }
+
+  Widget _dateField(String label) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _label(label),
+      Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () async {
+            final picked = await showDatePicker(
+              context: context,
+              initialDate: _date,
+              firstDate: DateTime(2024),
+              lastDate: DateTime.now().add(const Duration(days: 365)),
+            );
+            if (picked != null) setState(() => _date = picked);
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.calendar_month_outlined,
                   color: AppColors.primaryDark,
-                  fontWeight: FontWeight.w700,
+                  size: 26,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Text(
+                    _dateText,
+                    style: const TextStyle(
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF1C1917),
+                    ),
+                  ),
+                ),
+                const Icon(Icons.arrow_drop_down, color: Color(0xFF44403C)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ],
+  );
+
+  Widget _avatar(MessMember member, {double radius = 22}) => CircleAvatar(
+    radius: radius,
+    backgroundColor: AppColors.primarySoft,
+    child: Text(
+      (member.name.isEmpty ? 'স' : member.name[0]).toUpperCase(),
+      style: TextStyle(
+        fontSize: radius * 0.75,
+        color: AppColors.primaryDark,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+  );
+
+  Future<void> _pickMember(
+    List<MessMember> members,
+    String? selectedId,
+    ValueChanged<String> onPick,
+  ) async {
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppColors.background,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'মেম্বারের নাম সিলেক্ট করুন',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 14),
+              for (final member in members)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: ListTile(
+                    leading: _avatar(member),
+                    title: Text(
+                      member.name.isEmpty ? 'সদস্য' : member.name,
+                      style: const TextStyle(
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    trailing: selectedId == member.id
+                        ? const CircleAvatar(
+                            radius: 15,
+                            backgroundColor: AppColors.primary,
+                            child: Icon(
+                              Icons.check,
+                              size: 17,
+                              color: Colors.white,
+                            ),
+                          )
+                        : null,
+                    onTap: () => Navigator.pop(context, member.id),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked != null) onPick(picked);
+  }
+
+  Widget _memberDropdown(
+    List<MessMember> members,
+    String? selectedId,
+    ValueChanged<String> onPick,
+  ) {
+    MessMember? selected;
+    for (final m in members) {
+      if (m.id == selectedId) selected = m;
+    }
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: members.isEmpty
+            ? null
+            : () => _pickMember(members, selectedId, onPick),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+          child: Row(
+            children: [
+              if (selected != null) ...[
+                _avatar(selected, radius: 16),
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: Text(
+                  selected == null
+                      ? 'মেম্বারের নাম সিলেক্ট করুন'
+                      : (selected.name.isEmpty ? 'সদস্য' : selected.name),
+                  style: TextStyle(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w600,
+                    color: selected == null
+                        ? const Color(0xFF78716C)
+                        : const Color(0xFF1C1917),
+                  ),
                 ),
               ),
-            ),
-            label: Text(member.name.isEmpty ? 'সদস্য' : member.name),
-            selected: _memberId == member.id,
-            selectedColor: AppColors.primarySoft,
-            onSelected: (_) => setState(() => _memberId = member.id),
+              const Icon(
+                Icons.arrow_drop_down,
+                color: AppColors.primaryDark,
+                size: 28,
+              ),
+            ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _tabs() {
+    Widget tab(EntryKind kind, String label) {
+      final selected = _kind == kind;
+      return Material(
+        color: selected ? AppColors.primary : Colors.white,
+        borderRadius: BorderRadius.circular(999),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: () => setState(() => _kind = kind),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 15),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 16.5,
+                fontWeight: FontWeight.w600,
+                color: selected ? Colors.white : const Color(0xFF44403C),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        tab(EntryKind.bazar, 'মিল খরচ'),
+        const SizedBox(width: 14),
+        tab(EntryKind.expense, 'অন্যান্য খরচ'),
       ],
     );
   }
+
+  Widget _submitButton(String label) => SizedBox(
+    width: double.infinity,
+    height: 62,
+    child: FilledButton(
+      onPressed: widget.accountsController.isSaving ? null : _submit,
+      style: FilledButton.styleFrom(
+        backgroundColor: AppColors.primary,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+      ),
+      child: widget.accountsController.isSaving
+          ? const SizedBox(
+              width: 24,
+              height: 24,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.6,
+                color: Colors.white,
+              ),
+            )
+          : Text(label),
+    ),
+  );
+
+  // ---------- meal ----------
 
   Widget _stepper(String userId, int part) {
     final values = _meals.putIfAbsent(userId, () => [0, 0, 0]);
@@ -251,7 +587,10 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
       children: [
         Text(
           _mealLabels[part],
-          style: const TextStyle(color: AppColors.textSecondary),
+          style: const TextStyle(
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF1C1917),
+          ),
         ),
         const SizedBox(height: 6),
         Row(
@@ -311,6 +650,10 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        _infoBanner('সকাল, দুপুর, রাত — প্রতিজনের মিল বসিয়ে যুক্ত করুন।'),
+        const SizedBox(height: 20),
+        _dateField('মিলের তারিখ'),
+        const SizedBox(height: 22),
         if (widget.messController.isLoadingMembers)
           const AppLoadingIndicator()
         else
@@ -321,23 +664,12 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: AppColors.border),
               ),
               child: Column(
                 children: [
                   Row(
                     children: [
-                      CircleAvatar(
-                        backgroundColor: AppColors.primarySoft,
-                        child: Text(
-                          (member.name.isEmpty ? 'স' : member.name[0])
-                              .toUpperCase(),
-                          style: const TextStyle(
-                            color: AppColors.primaryDark,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
+                      _avatar(member),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
@@ -372,221 +704,259 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
     );
   }
 
+  // ---------- forms ----------
+
+  List<Widget> _bazarForm(List<MessMember> members) => [
+    _infoBanner('দৈনিক বাজারের খরচ যুক্ত করুন, যার সাথে মিল রেট সম্পর্কিত।'),
+    const SizedBox(height: 22),
+    _dateField('খরচের তারিখ'),
+    const SizedBox(height: 20),
+    _label('বাজার খরচের পরিমাণ'),
+    _field(
+      controller: _amountController,
+      hint: '1000',
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      validator: _amountValidator,
+      onChanged: (_) => setState(() {}),
+    ),
+    const SizedBox(height: 20),
+    _label('বাজার তালিকা (বাধ্যতামূলক নয়)'),
+    _field(controller: _noteController, hint: 'চাল, তেল, মাছ...', maxLines: 4),
+    const SizedBox(height: 20),
+    _label('বাজারকারীর নাম সিলেক্ট করুন'),
+    if (widget.messController.isLoadingMembers)
+      const AppLoadingIndicator()
+    else
+      _memberDropdown(members, _buyerId, (id) => setState(() => _buyerId = id)),
+    const SizedBox(height: 16),
+    InkWell(
+      onTap: () => setState(() => _depositAsBuyer = !_depositAsBuyer),
+      child: Row(
+        children: [
+          Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: _depositAsBuyer ? AppColors.primary : Colors.transparent,
+              border: Border.all(
+                color: _depositAsBuyer
+                    ? AppColors.primary
+                    : AppColors.primaryDark,
+                width: 2,
+              ),
+            ),
+            child: _depositAsBuyer
+                ? const Icon(Icons.check, size: 17, color: Colors.white)
+                : null,
+          ),
+          const SizedBox(width: 12),
+          const Expanded(
+            child: Text(
+              'সমপরিমাণ টাকা বাজারকারীর নামে জমা করুন?',
+              style: TextStyle(fontSize: 15.5, color: Color(0xFF1C1917)),
+            ),
+          ),
+        ],
+      ),
+    ),
+  ];
+
+  List<Widget> _expenseForm(List<MessMember> members, double amount) {
+    final perPerson = _shareIds.isEmpty ? 0.0 : amount / _shareIds.length;
+    return [
+      _infoBanner('অন্যান্য খরচের সাথে মিল হিসাবের কোন সম্পর্ক নেই'),
+      const SizedBox(height: 22),
+      _dateField('খরচের তারিখ'),
+      const SizedBox(height: 20),
+      _label('খরচ তালিকা'),
+      _field(
+        controller: _expenseNoteController,
+        hint: 'e.g. Net bill, Gas bill',
+        maxLines: 3,
+      ),
+      const SizedBox(height: 20),
+      _label('সর্বমোট খরচের পরিমাণ'),
+      _field(
+        controller: _amountController,
+        hint: 'e.g. 500',
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        validator: _amountValidator,
+        onChanged: (_) => setState(() {}),
+      ),
+      const SizedBox(height: 22),
+      Text(
+        'সিলেক্ট করা মেম্বারদের নামে ${_fmtMoney(perPerson)} ৳ অন্যান্য খরচ উঠবে',
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
+          height: 1.4,
+          color: AppColors.primaryDark,
+        ),
+      ),
+      const SizedBox(height: 18),
+      if (widget.messController.isLoadingMembers)
+        const AppLoadingIndicator()
+      else
+        for (final member in members)
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 6,
+              ),
+              leading: _avatar(member, radius: 26),
+              title: Text(
+                member.name.isEmpty ? 'সদস্য' : member.name,
+                style: const TextStyle(
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              trailing: _shareIds.contains(member.id)
+                  ? const CircleAvatar(
+                      radius: 16,
+                      backgroundColor: AppColors.primary,
+                      child: Icon(Icons.check, size: 18, color: Colors.white),
+                    )
+                  : const Icon(
+                      Icons.circle_outlined,
+                      size: 32,
+                      color: Color(0xFFA8A29E),
+                    ),
+              onTap: () => setState(() {
+                _sharesTouched = true;
+                if (_shareIds.contains(member.id)) {
+                  _shareIds.remove(member.id);
+                } else {
+                  _shareIds.add(member.id);
+                }
+              }),
+            ),
+          ),
+    ];
+  }
+
+  List<Widget> _depositForm(List<MessMember> members) => [
+    _infoBanner('যখন মেম্বার মেসে টাকা জমা দেবে, এই অপশন থেকে যুক্ত করুন'),
+    const SizedBox(height: 22),
+    _dateField('টাকা জমাদানের তারিখ'),
+    const SizedBox(height: 20),
+    _label('টাকার পরিমাণ'),
+    _field(
+      controller: _amountController,
+      hint: '3000',
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      validator: _amountValidator,
+      onChanged: (_) => setState(() {}),
+    ),
+    const SizedBox(height: 20),
+    _label('টাকা জমা দানকারী মেম্বার'),
+    if (widget.messController.isLoadingMembers)
+      const AppLoadingIndicator()
+    else
+      _memberDropdown(
+        members,
+        _memberId,
+        (id) => setState(() => _memberId = id),
+      ),
+    const SizedBox(height: 20),
+    _label('টাকা জমা সংক্রান্ত নোট (বাধ্যতামূলক নয়)'),
+    _field(
+      controller: _noteController,
+      hint: 'যেমন: বাসা ভাড়া, মিলের টাকা',
+      maxLines: 4,
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
+    final isExpenseScreen =
+        widget.kind == EntryKind.bazar || widget.kind == EntryKind.expense;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.kind.title)),
-      body: ListenableBuilder(
-        listenable: Listenable.merge([
-          widget.accountsController,
-          widget.messController,
-        ]),
-        builder: (context, _) {
-          final members = widget.messController.members;
-          if (_memberId == null && members.isNotEmpty) {
-            _memberId = members.first.id;
-          }
-          if (_buyerId == null && members.isNotEmpty) {
-            _buyerId = members.first.id;
-          }
-          if (widget.kind == EntryKind.expense &&
-              !_sharesTouched &&
-              members.isNotEmpty) {
-            _shareIds
-              ..clear()
-              ..addAll(members.map((m) => m.id));
-          }
-          final amount = double.tryParse(_amountController.text.trim()) ?? 0;
-          final perPerson = _shareIds.isEmpty ? 0.0 : amount / _shareIds.length;
-          return Form(
-            key: _formKey,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
-              children: [
-                if (widget.kind == EntryKind.meal) _mealForm(members),
-                if (widget.kind == EntryKind.deposit) ...[
-                  const Text(
-                    'সদস্য',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 10),
-                  if (widget.messController.isLoadingMembers)
-                    const AppLoadingIndicator()
-                  else
-                    _memberChips(members),
-                  const SizedBox(height: 22),
-                ],
-                if (widget.kind == EntryKind.bazar) ...[
-                  const Text(
-                    'বাজারকারী',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 10),
-                  if (widget.messController.isLoadingMembers)
-                    const AppLoadingIndicator()
-                  else
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
-                      children: [
-                        for (final member in members)
-                          ChoiceChip(
-                            label: Text(
-                              member.name.isEmpty ? 'সদস্য' : member.name,
-                            ),
-                            selected: _buyerId == member.id,
-                            selectedColor: AppColors.primarySoft,
-                            onSelected: (_) =>
-                                setState(() => _buyerId = member.id),
-                          ),
-                      ],
-                    ),
-                  const SizedBox(height: 22),
-                ],
-                if (widget.kind == EntryKind.expense) ...[
-                  const Text(
-                    'খরচের ধরন',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: ListenableBuilder(
+          listenable: Listenable.merge([
+            widget.accountsController,
+            widget.messController,
+          ]),
+          builder: (context, _) {
+            final members = widget.messController.members;
+            if (_buyerId == null && members.isNotEmpty) {
+              _buyerId = members.first.id;
+            }
+            if (!_sharesTouched && members.isNotEmpty) {
+              _shareIds
+                ..clear()
+                ..addAll(members.map((m) => m.id));
+            }
+            final amount = double.tryParse(_amountController.text.trim()) ?? 0;
+            return Form(
+              key: _formKey,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
+                children: [
+                  Row(
                     children: [
-                      for (final category in _categories)
-                        ChoiceChip(
-                          label: Text(category),
-                          selected: _category == category,
-                          selectedColor: AppColors.primarySoft,
-                          onSelected: (_) =>
-                              setState(() => _category = category),
+                      Material(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: () => Navigator.of(context).maybePop(),
+                          child: const SizedBox(
+                            width: 52,
+                            height: 52,
+                            child: Icon(
+                              Icons.arrow_back,
+                              color: Color(0xFF1C1917),
+                            ),
+                          ),
                         ),
+                      ),
+                      const SizedBox(width: 16),
+                      Text(
+                        _kind.title,
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF1C1917),
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 22),
-                ],
-                if (widget.kind != EntryKind.meal)
-                  AppTextField(
-                    controller: _amountController,
-                    label: 'পরিমাণ',
-                    hint: '1000',
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    onChanged: (_) => setState(() {}),
-                    validator: (value) {
-                      final parsed = double.tryParse((value ?? '').trim());
-                      if (parsed == null || parsed <= 0) {
-                        return 'সঠিক পরিমাণ দিন';
-                      }
-                      return null;
-                    },
-                  ),
-                if (widget.kind == EntryKind.bazar ||
-                    widget.kind == EntryKind.deposit) ...[
-                  const SizedBox(height: 16),
-                  AppTextField(
-                    controller: _noteController,
-                    label: widget.kind == EntryKind.bazar
-                        ? 'বাজার তালিকা (ঐচ্ছিক)'
-                        : 'নোট',
-                    hint: widget.kind == EntryKind.bazar
-                        ? 'চাল, তেল, মাছ...'
-                        : 'নোট লিখুন',
-                  ),
-                ],
-                if (widget.kind == EntryKind.bazar)
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    controlAffinity: ListTileControlAffinity.leading,
-                    title: const Text('বাজারকারীর নামে জমা করুন'),
-                    value: _depositAsBuyer,
-                    onChanged: (v) =>
-                        setState(() => _depositAsBuyer = v ?? false),
-                  ),
-                if (widget.kind == EntryKind.expense) ...[
-                  const SizedBox(height: 22),
-                  const Text(
-                    'সদস্য',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 6),
-                  if (widget.messController.isLoadingMembers)
-                    const AppLoadingIndicator()
-                  else
-                    for (final member in members)
-                      Container(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        child: ListTile(
-                          leading: CircleAvatar(
-                            backgroundColor: AppColors.primarySoft,
-                            child: Text(
-                              (member.name.isEmpty ? 'স' : member.name[0])
-                                  .toUpperCase(),
-                              style: const TextStyle(
-                                color: AppColors.primaryDark,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          title: Text(
-                            member.name.isEmpty ? 'সদস্য' : member.name,
-                            style: const TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                          trailing: _shareIds.contains(member.id)
-                              ? const CircleAvatar(
-                                  radius: 15,
-                                  backgroundColor: AppColors.primary,
-                                  child: Icon(
-                                    Icons.check,
-                                    size: 17,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : const Icon(
-                                  Icons.circle_outlined,
-                                  color: AppColors.textSecondary,
-                                ),
-                          onTap: () => setState(() {
-                            _sharesTouched = true;
-                            if (_shareIds.contains(member.id)) {
-                              _shareIds.remove(member.id);
-                            } else {
-                              _shareIds.add(member.id);
-                            }
-                          }),
-                        ),
-                      ),
-                  if (_shareIds.isNotEmpty && amount > 0)
+                  if (isExpenseScreen) ...[_tabs(), const SizedBox(height: 20)],
+                  if (_kind == EntryKind.meal) _mealForm(members),
+                  if (_kind == EntryKind.bazar) ..._bazarForm(members),
+                  if (_kind == EntryKind.expense)
+                    ..._expenseForm(members, amount),
+                  if (_kind == EntryKind.deposit) ..._depositForm(members),
+                  if (widget.accountsController.errorMessage != null) ...[
+                    const SizedBox(height: 16),
                     Text(
-                      'প্রতিজন ${_fmt(perPerson)}৳',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.primaryDark,
-                      ),
+                      widget.accountsController.errorMessage!,
+                      style: const TextStyle(color: AppColors.error),
                     ),
+                  ],
+                  const SizedBox(height: 26),
+                  _submitButton(switch (_kind) {
+                    EntryKind.meal => 'মিল যুক্ত করুন',
+                    EntryKind.deposit => 'টাকা জমা করুন',
+                    _ => 'খরচ যুক্ত করুন',
+                  }),
                 ],
-                if (widget.accountsController.errorMessage != null) ...[
-                  const SizedBox(height: 16),
-                  Text(
-                    widget.accountsController.errorMessage!,
-                    style: const TextStyle(color: AppColors.error),
-                  ),
-                ],
-                const SizedBox(height: 28),
-                AppPrimaryButton(
-                  label: 'যোগ করুন',
-                  isLoading: widget.accountsController.isSaving,
-                  onPressed: _submit,
-                ),
-              ],
-            ),
-          );
-        },
+              ),
+            );
+          },
+        ),
       ),
     );
   }

@@ -63,11 +63,15 @@ class AccountsController extends ChangeNotifier {
     messId,
   );
 
-  Future<bool> addMeals(String messId, List<MealInput> meals) => _save(
+  Future<bool> addMeals(
+    String messId,
+    List<MealInput> meals, {
+    DateTime? date,
+  }) => _save(
     () => _repository.addMeals(
       messId: messId,
       meals: meals,
-      date: DateTime.now(),
+      date: date ?? DateTime.now(),
     ),
     messId,
   );
@@ -78,6 +82,7 @@ class AccountsController extends ChangeNotifier {
     String? note, {
     String? buyerId,
     bool depositAsBuyer = false,
+    DateTime? date,
   }) => _save(
     () => _repository.addBazar(
       messId: messId,
@@ -85,7 +90,7 @@ class AccountsController extends ChangeNotifier {
       note: note,
       buyerId: buyerId,
       depositAsBuyer: depositAsBuyer,
-      date: DateTime.now(),
+      date: date ?? DateTime.now(),
     ),
     messId,
   );
@@ -95,13 +100,14 @@ class AccountsController extends ChangeNotifier {
     String userId,
     double amount, {
     String? note,
+    DateTime? date,
   }) => _save(
     () => _repository.addDeposit(
       messId: messId,
       userId: userId,
       amount: amount,
       note: note,
-      date: DateTime.now(),
+      date: date ?? DateTime.now(),
     ),
     messId,
   );
@@ -111,13 +117,14 @@ class AccountsController extends ChangeNotifier {
     double amount,
     String category, {
     List<String> shareUserIds = const [],
+    DateTime? date,
   }) => _save(
     () => _repository.addExpense(
       messId: messId,
       amount: amount,
       category: category,
       shareUserIds: shareUserIds,
-      date: DateTime.now(),
+      date: date ?? DateTime.now(),
     ),
     messId,
   );
