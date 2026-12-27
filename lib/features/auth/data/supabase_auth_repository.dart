@@ -22,6 +22,17 @@ class SupabaseAuthRepository implements AuthRepository {
     return Supabase.instance.client;
   }
 
+  @override
+  AuthUser? get restoredUser {
+    if (!SupabaseConfig.isConfigured) return null;
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+      return user == null ? null : _toAuthUser(user);
+    } catch (_) {
+      return null;
+    }
+  }
+
   AuthUser _toAuthUser(User user) {
     final name = user.userMetadata?['full_name'] as String? ?? '';
     return AuthUser(id: user.id, name: name, email: user.email ?? '');

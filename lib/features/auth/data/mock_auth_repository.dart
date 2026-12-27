@@ -60,4 +60,7 @@ class MockAuthRepository implements AuthRepository {
 
   @override
   Future<void> signOut() => _simulate();
+
+  @override
+  AuthUser? get restoredUser => null;
 }

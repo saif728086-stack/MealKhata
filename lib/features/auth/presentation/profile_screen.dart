@@ -93,6 +93,13 @@ class ProfileScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 24),
+          const Center(
+            child: Text(
+              'মিল আড্ডা • সংস্করণ 1.0.0',
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+            ),
+          ),
+          const SizedBox(height: 16),
           AppSecondaryButton(
             label: 'লগআউট করুন',
             icon: Icons.logout,

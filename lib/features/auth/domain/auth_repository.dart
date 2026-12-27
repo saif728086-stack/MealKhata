@@ -54,4 +54,7 @@ abstract interface class AuthRepository {
 
   /// Signs the current user out and clears the saved session.
   Future<void> signOut();
+
+  /// Signed-in user from a restored session, or null.
+  AuthUser? get restoredUser;
 }

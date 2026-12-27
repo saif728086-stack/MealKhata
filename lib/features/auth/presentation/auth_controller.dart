@@ -23,7 +23,7 @@ class AuthController extends ChangeNotifier {
   /// Good-news message (e.g. account created, confirm email).
   /// Shown as a green popup, never as a red error.
   String? get noticeMessage => _noticeMessage;
-  AuthUser? get currentUser => _currentUser;
+  AuthUser? get currentUser => _currentUser ?? _repository.restoredUser;
 
   void clearError() {
     if (_errorMessage != null) {
