@@ -57,18 +57,16 @@ class _SplashScreenState extends State<SplashScreen>
     return AnimatedBuilder(
       animation: _bar(index),
       builder: (context, child) {
-        final t = _bar(index).value.clamp(0.0, 1.0);
-        return Transform.translate(
-          offset: Offset(0, (1 - t) * 26),
-          child: Opacity(
-            opacity: t,
-            child: Container(
-              width: 26,
-              height: height * (0.25 + 0.75 * t),
-              decoration: BoxDecoration(
-                color: color,
-                borderRadius: BorderRadius.circular(9),
-              ),
+        final t = _bar(index).value;
+        return Transform(
+          alignment: Alignment.bottomCenter,
+          transform: Matrix4.diagonal3Values(1, t.clamp(0.0, 1.15), 1),
+          child: Container(
+            width: 24,
+            height: height,
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(8),
             ),
           ),
         );
@@ -97,41 +95,40 @@ class _SplashScreenState extends State<SplashScreen>
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              width: 208,
-              height: 208,
-              decoration: const BoxDecoration(
-                color: Color(0xFFFFEDD5),
-                shape: BoxShape.circle,
-              ),
-              child: Center(
-                child: Container(
-                  width: 154,
-                  height: 154,
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 38),
-                        child: _riseBar(0, 48, AppColors.primaryLight),
-                      ),
-                      const SizedBox(width: 12),
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 38),
-                        child: _riseBar(1, 74, AppColors.primary),
-                      ),
-                      const SizedBox(width: 12),
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 38),
-                        child: _riseBar(2, 104, AppColors.textPrimary),
-                      ),
-                    ],
-                  ),
+            AnimatedBuilder(
+              animation: _fade(0),
+              builder: (context, child) {
+                final t = Curves.easeOutBack.transform(
+                  _fade(0).value.clamp(0.0, 1.0),
+                );
+                return Transform.scale(scale: 0.6 + 0.4 * t, child: child);
+              },
+              child: Container(
+                width: 190,
+                height: 190,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFFFEDD5),
+                  shape: BoxShape.circle,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 52),
+                      child: _riseBar(0, 42, AppColors.primaryLight),
+                    ),
+                    const SizedBox(width: 9),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 52),
+                      child: _riseBar(1, 66, AppColors.primary),
+                    ),
+                    const SizedBox(width: 9),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 52),
+                      child: _riseBar(2, 92, AppColors.textPrimary),
+                    ),
+                  ],
                 ),
               ),
             ),

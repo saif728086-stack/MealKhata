@@ -111,7 +111,10 @@ abstract final class AppTheme {
     return ThemeData(
       useMaterial3: true,
       pageTransitionsTheme: const PageTransitionsTheme(
-        builders: {TargetPlatform.android: FadeUpwardsPageTransitionsBuilder()},
+        builders: {
+          TargetPlatform.android: _SmoothPageTransitionsBuilder(),
+          TargetPlatform.iOS: _SmoothPageTransitionsBuilder(),
+        },
       ),
       colorScheme: colorScheme,
       scaffoldBackgroundColor: AppColors.background,
@@ -207,6 +210,41 @@ abstract final class AppTheme {
         color: AppColors.border,
         thickness: 1,
         space: 1,
+      ),
+    );
+  }
+}
+
+/// Smooth screen-to-screen transition (Rayhan's request): the new
+/// screen fades in while sliding up gently and scaling from 0.98,
+/// instead of appearing with a sudden jump.
+class _SmoothPageTransitionsBuilder extends PageTransitionsBuilder {
+  const _SmoothPageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    return FadeTransition(
+      opacity: curved,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, 0.045),
+          end: Offset.zero,
+        ).animate(curved),
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.985, end: 1).animate(curved),
+          child: child,
+        ),
       ),
     );
   }
