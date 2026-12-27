@@ -185,7 +185,10 @@ class ManagerPanelScreen extends StatelessWidget {
                 'কোড: ${mess.code}',
                 () async {
                   await Clipboard.setData(
-                    ClipboardData(text: 'miladda://join/${mess.code}'),
+                    ClipboardData(
+                      text:
+                          'https://miladda.rayhanabedin.tech/join/${mess.code}',
+                    ),
                   );
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(

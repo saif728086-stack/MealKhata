@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes/app_routes.dart';
 import '../../../core/constants/app_spacing.dart';
+import '../../../core/pending_invite.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/widgets.dart';
 import 'auth_controller.dart';
@@ -40,8 +41,11 @@ class _LoginScreenState extends State<LoginScreen> {
       password: _passwordController.text,
     );
     if (success && mounted) {
-      Navigator.of(context)
-          .pushNamedAndRemoveUntil(AppRoutes.dashboard, (route) => false);
+      // An invite link opened before login continues to the join
+      // screen with its code; otherwise straight to the dashboard.
+      final next = await PendingInvite.routeAfterLogin(AppRoutes.dashboard);
+      if (!mounted) return;
+      Navigator.of(context).pushNamedAndRemoveUntil(next, (route) => false);
     }
   }
 

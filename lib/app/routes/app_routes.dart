@@ -1,4 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../core/config/supabase_config.dart';
 
 import '../../features/auth/presentation/auth_controller.dart';
 import '../../features/auth/presentation/forgot_password_screen.dart';
@@ -18,6 +21,7 @@ import '../../features/auth/presentation/profile_screen.dart';
 import '../../features/mess/presentation/manager_panel_screen.dart';
 import '../../features/mess/presentation/mess_details_screen.dart';
 import '../../features/mess/presentation/my_mess_screen.dart';
+import '../../core/pending_invite.dart';
 import '../../features/splash/presentation/splash_screen.dart';
 
 /// Named routes for Mil Adda.
@@ -58,6 +62,23 @@ abstract final class AppRoutes {
       final name = settings.name ?? '';
       if (name.startsWith('/join/')) {
         final code = Uri.decodeComponent(name.substring('/join/'.length));
+        // Remember the code first: if the user still has to log in
+        // or register (and confirm email), the join continues
+        // automatically after login instead of losing the code.
+        PendingInvite.save(code);
+        // Cold start from a deep link: Supabase.initialize is
+        // awaited in main(), so a restored session is available
+        // here. A signed-in user goes straight to join, never
+        // back to login.
+        final hasSession =
+            SupabaseConfig.initialized &&
+            Supabase.instance.client.auth.currentSession != null;
+        if (!hasSession && authController.currentUser == null) {
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => const WelcomeScreen(),
+          );
+        }
         return MaterialPageRoute<void>(
           settings: settings,
           builder: (_) =>

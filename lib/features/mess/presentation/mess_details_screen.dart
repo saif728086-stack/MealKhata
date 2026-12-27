@@ -76,7 +76,8 @@ class _MessDetailsScreenState extends State<MessDetailsScreen> {
                           onPressed: () async {
                             await Clipboard.setData(
                               ClipboardData(
-                                text: 'miladda://join/${mess.code}',
+                                text:
+                                    'https://miladda.rayhanabedin.tech/join/${mess.code}',
                               ),
                             );
                             if (context.mounted) {

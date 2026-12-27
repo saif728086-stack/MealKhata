@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
+import '../../../core/pending_invite.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/widgets.dart';
 import 'auth_controller.dart';
@@ -49,8 +50,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
     if (success) {
-      Navigator.of(context)
-          .pushNamedAndRemoveUntil(AppRoutes.dashboard, (route) => false);
+      final next = await PendingInvite.routeAfterLogin(AppRoutes.dashboard);
+      if (!mounted) return;
+      Navigator.of(context).pushNamedAndRemoveUntil(next, (route) => false);
       return;
     }
     final notice = widget.controller.noticeMessage;

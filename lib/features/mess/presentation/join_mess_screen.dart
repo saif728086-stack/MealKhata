@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes/app_routes.dart';
 import '../../../core/constants/app_spacing.dart';
+import '../../../core/pending_invite.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/widgets.dart';
 import 'mess_controller.dart';
@@ -45,6 +46,8 @@ class _JoinMessScreenState extends State<JoinMessScreen> {
       code: _codeController.text,
     );
     if (success && mounted) {
+      await PendingInvite.clear();
+      if (!mounted) return;
       Navigator.of(context)
           .pushNamedAndRemoveUntil(AppRoutes.myMess, (route) => route.isFirst);
     }
