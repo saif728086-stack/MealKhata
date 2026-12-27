@@ -7,6 +7,7 @@ import 'package:mealkhata/features/auth/domain/auth_repository.dart';
 
 Future<void> pumpApp(WidgetTester tester, AuthRepository repository) async {
   await tester.pumpWidget(MilAddaApp(authRepository: repository));
+  await tester.pump(const Duration(milliseconds: 2100));
   await tester.pumpAndSettle();
 }
 

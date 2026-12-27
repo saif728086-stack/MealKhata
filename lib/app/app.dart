@@ -69,10 +69,7 @@ class _MilAddaAppState extends State<MilAddaApp> {
     if (joinAt >= 0) {
       return platformRoute.substring(joinAt);
     }
-    final signedIn =
-        SupabaseConfig.initialized &&
-        Supabase.instance.client.auth.currentSession != null;
-    return signedIn ? AppRoutes.dashboard : AppRoutes.welcome;
+    return AppRoutes.splash;
   }
 
   @override
@@ -84,6 +81,21 @@ class _MilAddaAppState extends State<MilAddaApp> {
       // An invite link (miladda://join/CODE) wins over everything;
       // otherwise a signed-in user goes straight to the dashboard.
       initialRoute: _initialRoute(),
+      onGenerateInitialRoutes: (initialRoute) {
+        final signedIn =
+            SupabaseConfig.initialized &&
+            Supabase.instance.client.auth.currentSession != null;
+        final next = initialRoute == AppRoutes.splash
+            ? (signedIn ? AppRoutes.dashboard : AppRoutes.welcome)
+            : initialRoute;
+        return [
+          AppRoutes.onGenerateRoute(
+            _authController,
+            _messController,
+            _accountsController,
+          )(RouteSettings(name: initialRoute, arguments: next)),
+        ];
+      },
       onGenerateRoute: AppRoutes.onGenerateRoute(
         _authController,
         _messController,

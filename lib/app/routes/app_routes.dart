@@ -17,6 +17,7 @@ import '../../features/auth/presentation/profile_screen.dart';
 import '../../features/mess/presentation/manager_panel_screen.dart';
 import '../../features/mess/presentation/mess_details_screen.dart';
 import '../../features/mess/presentation/my_mess_screen.dart';
+import '../../features/splash/presentation/splash_screen.dart';
 
 /// Named routes for Mil Adda.
 ///
@@ -25,6 +26,7 @@ import '../../features/mess/presentation/my_mess_screen.dart';
 /// [AuthController] and [MessController] are injected here into
 /// their screens.
 abstract final class AppRoutes {
+  static const String splash = '/splash';
   static const String welcome = '/';
   static const String login = '/login';
   static const String register = '/register';
@@ -57,6 +59,13 @@ abstract final class AppRoutes {
         );
       }
       switch (settings.name) {
+        case splash:
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => SplashScreen(
+              nextRoute: settings.arguments as String? ?? welcome,
+            ),
+          );
         case login:
           return MaterialPageRoute<void>(
             settings: settings,
