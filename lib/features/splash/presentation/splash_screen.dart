@@ -7,9 +7,13 @@ import '../../../app/theme/app_colors.dart';
 /// Animated splash (cream style chosen by Rayhan): the three logo
 /// bars rise one by one, then the name and tagline fade up.
 class SplashScreen extends StatefulWidget {
-  const SplashScreen({super.key, required this.nextRoute});
+  const SplashScreen({super.key, required this.nextRoute, this.nextBuilder});
 
   final String nextRoute;
+
+  /// Builds the next screen so splash can cross-fade into it
+  /// instead of the default page transition jump.
+  final WidgetBuilder? nextBuilder;
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();
@@ -21,7 +25,8 @@ class _SplashScreenState extends State<SplashScreen>
     vsync: this,
     duration: const Duration(milliseconds: 2000),
   );
-  Timer? _timer;
+  final List<Timer> _timers = [];
+  bool _navigated = false;
 
   Animation<double> _bar(int index) {
     final start = 0.05 + index * 0.16;
@@ -36,33 +41,66 @@ class _SplashScreenState extends State<SplashScreen>
     curve: Interval(start, 1, curve: Curves.easeOut),
   );
 
+  void _goNext() {
+    if (_navigated || !mounted) return;
+    _navigated = true;
+    for (final timer in _timers) {
+      timer.cancel();
+    }
+    final builder = widget.nextBuilder;
+    if (builder == null) {
+      Navigator.of(context).pushReplacementNamed(widget.nextRoute);
+      return;
+    }
+    Navigator.of(context).pushReplacement(
+      PageRouteBuilder<void>(
+        settings: RouteSettings(name: widget.nextRoute),
+        transitionDuration: const Duration(milliseconds: 450),
+        reverseTransitionDuration: const Duration(milliseconds: 300),
+        opaque: false,
+        pageBuilder: (context, animation, secondaryAnimation) =>
+            builder(context),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOut,
+          );
+          return FadeTransition(
+            opacity: curved,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.99, end: 1).animate(curved),
+              child: child,
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _timer = Timer(const Duration(milliseconds: 150), () {
-        if (mounted) _controller.forward();
-      });
+      _timers.add(
+        Timer(const Duration(milliseconds: 150), () {
+          if (mounted) _controller.forward();
+        }),
+      );
     });
     _controller.addStatusListener((status) {
-      if (status == AnimationStatus.completed && mounted) {
-        Timer(const Duration(milliseconds: 250), () {
-          if (mounted) {
-            Navigator.of(context).pushReplacementNamed(widget.nextRoute);
-          }
-        });
+      if (status == AnimationStatus.completed) {
+        _timers.add(Timer(const Duration(milliseconds: 250), _goNext));
       }
     });
-    _timer = Timer(const Duration(milliseconds: 2600), () {
-      if (mounted) {
-        Navigator.of(context).pushReplacementNamed(widget.nextRoute);
-      }
-    });
+    // Safety net only; _goNext guard prevents double navigation.
+    _timers.add(Timer(const Duration(milliseconds: 2800), _goNext));
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    for (final timer in _timers) {
+      timer.cancel();
+    }
     _controller.dispose();
     super.dispose();
   }
@@ -174,6 +212,7 @@ class _SplashScreenState extends State<SplashScreen>
               0.75,
               SizedBox(
                 width: 90,
+                height: 5,
                 child: LinearProgressIndicator(
                   minHeight: 5,
                   borderRadius: BorderRadius.circular(3),

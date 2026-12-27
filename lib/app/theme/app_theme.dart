@@ -149,6 +149,21 @@ abstract final class AppTheme {
           foregroundColor: Colors.white,
           disabledBackgroundColor: AppColors.primaryLight,
           disabledForegroundColor: Colors.white,
+          // Soft orange shadow under every primary button (Rayhan).
+          elevation: 8,
+          shadowColor: AppColors.primary.withValues(alpha: 0.45),
+          minimumSize: const Size.fromHeight(52),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+          shape: buttonShape,
+          textStyle: buttonTextStyle,
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.primary,
+          foregroundColor: Colors.white,
+          elevation: 8,
+          shadowColor: AppColors.primary.withValues(alpha: 0.45),
           minimumSize: const Size.fromHeight(52),
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
           shape: buttonShape,
@@ -159,6 +174,8 @@ abstract final class AppTheme {
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.primaryDark,
           backgroundColor: AppColors.card,
+          elevation: 2,
+          shadowColor: AppColors.primary.withValues(alpha: 0.18),
           minimumSize: const Size.fromHeight(52),
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
           side: const BorderSide(color: AppColors.primary),

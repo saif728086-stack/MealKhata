@@ -66,10 +66,19 @@ abstract final class AppRoutes {
       }
       switch (settings.name) {
         case splash:
-          return MaterialPageRoute<void>(
+          final next = settings.arguments as String? ?? welcome;
+          return PageRouteBuilder<void>(
             settings: settings,
-            builder: (_) => SplashScreen(
-              nextRoute: settings.arguments as String? ?? welcome,
+            transitionDuration: Duration.zero,
+            pageBuilder: (_, _, _) => SplashScreen(
+              nextRoute: next,
+              nextBuilder: (_) => next == dashboard
+                  ? DashboardScreen(
+                      authController: authController,
+                      messController: messController,
+                      accountsController: accountsController,
+                    )
+                  : const WelcomeScreen(),
             ),
           );
         case login:
