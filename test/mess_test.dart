@@ -31,7 +31,29 @@ Future<void> openMyMess(WidgetTester tester) async {
   );
   await tester.tap(find.widgetWithText(FilledButton, 'লগইন করুন'));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('মেস তৈরি করুন'));
+}
+
+Future<void> openCreate(WidgetTester tester) async {
+  await tester.scrollUntilVisible(
+    find.text('মেস তৈরি করুন / মেসে যোগ দিন'),
+    200,
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('মেস তৈরি করুন / মেসে যোগ দিন'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('নতুন মেস তৈরি করুন'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> openJoin(WidgetTester tester) async {
+  await tester.scrollUntilVisible(
+    find.text('মেস তৈরি করুন / মেসে যোগ দিন'),
+    200,
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('মেস তৈরি করুন / মেসে যোগ দিন'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('কোড দিয়ে মেসে যোগ দিন'));
   await tester.pumpAndSettle();
 }
 
@@ -53,35 +75,33 @@ void main() {
   });
 
   group('Mess roles', () {
-    test('owner, admin and member have Bengali labels', () {
-      expect(MessRole.owner.labelBn, 'মালিক');
-      expect(MessRole.admin.labelBn, 'অ্যাডমিন');
+    test('manager and member have Bengali labels', () {
+      expect(MessRole.manager.labelBn, 'ম্যানেজার');
       expect(MessRole.member.labelBn, 'সদস্য');
     });
   });
 
   group('My Mess screen', () {
-    testWidgets('shows empty state and both actions', (tester) async {
+    testWidgets('dashboard shows empty state and combined action', (
+      tester,
+    ) async {
       await pumpApp(tester, MockMessRepository());
       await openMyMess(tester);
       expect(find.text('আমার মেস'), findsOneWidget);
       expect(find.text('এখনো কোনো মেস তৈরি করা হয়নি'), findsOneWidget);
-      expect(find.text('মেস তৈরি করুন'), findsOneWidget);
-      expect(find.text('মেসে যোগ দিন'), findsOneWidget);
+      expect(find.text('মেস তৈরি করুন / মেসে যোগ দিন'), findsOneWidget);
     });
 
     testWidgets('navigates to create and join screens', (tester) async {
       await pumpApp(tester, MockMessRepository());
       await openMyMess(tester);
-      await tester.tap(find.text('মেস তৈরি করুন'));
-      await tester.pumpAndSettle();
+      await openCreate(tester);
       expect(find.text('মেসের নাম'), findsOneWidget);
       expect(find.text('মেসের ঠিকানা (ঐচ্ছিক)'), findsOneWidget);
       expect(find.text('বিবরণ (ঐচ্ছিক)'), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await tester.tap(find.text('মেসে যোগ দিন'));
-      await tester.pumpAndSettle();
+      await openJoin(tester);
       expect(find.text('মেস কোড'), findsOneWidget);
     });
   });
@@ -91,8 +111,7 @@ void main() {
       final repository = MockMessRepository();
       await pumpApp(tester, repository);
       await openMyMess(tester);
-      await tester.tap(find.text('মেস তৈরি করুন'));
-      await tester.pumpAndSettle();
+      await openCreate(tester);
       await tester.tap(find.widgetWithText(FilledButton, 'মেস তৈরি করুন'));
       await tester.pumpAndSettle();
       expect(find.text('মেসের নাম দিন'), findsOneWidget);
@@ -103,8 +122,7 @@ void main() {
       final repository = MockMessRepository();
       await pumpApp(tester, repository);
       await openMyMess(tester);
-      await tester.tap(find.text('মেস তৈরি করুন'));
-      await tester.pumpAndSettle();
+      await openCreate(tester);
       await tester.enterText(
         find.widgetWithText(TextFormField, 'মেসের নাম'),
         'বন্ধু মেস',
@@ -123,8 +141,7 @@ void main() {
       final repository = MockMessRepository(delay: const Duration(seconds: 2));
       await pumpApp(tester, repository);
       await openMyMess(tester);
-      await tester.tap(find.text('মেস তৈরি করুন'));
-      await tester.pumpAndSettle();
+      await openCreate(tester);
       await tester.enterText(
         find.widgetWithText(TextFormField, 'মেসের নাম'),
         'বন্ধু মেস',
@@ -148,8 +165,7 @@ void main() {
       );
       await pumpApp(tester, repository);
       await openMyMess(tester);
-      await tester.tap(find.text('মেস তৈরি করুন'));
-      await tester.pumpAndSettle();
+      await openCreate(tester);
       await tester.enterText(
         find.widgetWithText(TextFormField, 'মেসের নাম'),
         'বন্ধু মেস',
@@ -170,8 +186,7 @@ void main() {
       final repository = MockMessRepository();
       await pumpApp(tester, repository);
       await openMyMess(tester);
-      await tester.tap(find.text('মেসে যোগ দিন'));
-      await tester.pumpAndSettle();
+      await openJoin(tester);
       await tester.tap(find.widgetWithText(FilledButton, 'মেসে যোগ দিন'));
       await tester.pumpAndSettle();
       expect(find.text('মেস কোড দিন'), findsOneWidget);
@@ -189,8 +204,7 @@ void main() {
       final repository = MockMessRepository();
       await pumpApp(tester, repository);
       await openMyMess(tester);
-      await tester.tap(find.text('মেসে যোগ দিন'));
-      await tester.pumpAndSettle();
+      await openJoin(tester);
       await tester.enterText(
         find.widgetWithText(TextFormField, 'মেস কোড'),
         'AB12-CD',
@@ -200,5 +214,32 @@ void main() {
       expect(repository.joinCalls, 1);
       expect(find.text('আমার মেস'), findsOneWidget);
     });
+  });
+
+  testWidgets('created mess shows on dashboard, tap opens details', (
+    tester,
+  ) async {
+    await pumpApp(tester, MockMessRepository());
+    await openMyMess(tester);
+    await openCreate(tester);
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'মেসের নাম'),
+      'বন্ধু মেস',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'মেস তৈরি করুন'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ঠিক আছে'));
+    await tester.pumpAndSettle();
+    // Back to dashboard: mess is visible, create/join is replaced
+    // by the one-user-one-mess note.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('বন্ধু মেস'), findsOneWidget);
+    expect(find.text('আপনি ইতিমধ্যে একটি মেসে আছেন'), findsOneWidget);
+    // Tapping the mess opens details with the member list.
+    await tester.tap(find.text('বন্ধু মেস'));
+    await tester.pumpAndSettle();
+    expect(find.text('সদস্যরা'), findsOneWidget);
+    expect(find.text('নমুনা সদস্য'), findsOneWidget);
   });
 }

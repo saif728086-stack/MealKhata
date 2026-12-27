@@ -49,6 +49,11 @@ class SupabaseMessRepository implements MessRepository {
     if (message.contains('not_signed_in')) {
       return const MessFailure('আগে লগইন করুন।');
     }
+    if (message.contains('already_in_mess')) {
+      return const MessFailure(
+        'আপনি ইতিমধ্যে একটি মেসে আছেন। একজন একটি মেসেই থাকতে পারবেন।',
+      );
+    }
     if (message.contains('mess_name_required')) {
       return const MessFailure('মেসের নাম দিন');
     }
@@ -70,7 +75,7 @@ class SupabaseMessRepository implements MessRepository {
           'p_description': description,
         },
       );
-      return _toMess(row, MessRole.owner);
+      return _toMess(row, MessRole.manager);
     } on MessFailure {
       rethrow;
     } on PostgrestException catch (error) {
@@ -120,8 +125,7 @@ class SupabaseMessRepository implements MessRepository {
           continue;
         }
         final role = switch (row['role'] as String?) {
-          'owner' => MessRole.owner,
-          'admin' => MessRole.admin,
+          'manager' => MessRole.manager,
           _ => MessRole.member,
         };
         String? code;
@@ -146,6 +150,38 @@ class SupabaseMessRepository implements MessRepository {
         );
       }
       return messes;
+    } on MessFailure {
+      rethrow;
+    } on PostgrestException catch (error) {
+      throw _mapError(error);
+    } catch (_) {
+      throw const MessFailure(
+        'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না। আবার চেষ্টা করুন।',
+      );
+    }
+  }
+
+  @override
+  Future<List<MessMember>> members(String messId) async {
+    try {
+      final rows = await _client
+          .from('mess_members')
+          .select('role, profiles(full_name)')
+          .eq('mess_id', messId)
+          .eq('status', 'active');
+      return [
+        for (final row in rows)
+          MessMember(
+            name:
+                (row['profiles'] as Map<String, dynamic>?)?['full_name']
+                    as String? ??
+                '',
+            role: switch (row['role'] as String?) {
+              'manager' => MessRole.manager,
+              _ => MessRole.member,
+            },
+          ),
+      ];
     } on MessFailure {
       rethrow;
     } on PostgrestException catch (error) {

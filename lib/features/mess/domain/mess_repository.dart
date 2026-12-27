@@ -29,4 +29,7 @@ abstract interface class MessRepository {
 
   /// Messes the signed-in user actively belongs to, with their role.
   Future<List<Mess>> myMesses();
+
+  /// Active members of [messId] with their roles.
+  Future<List<MessMember>> members(String messId);
 }

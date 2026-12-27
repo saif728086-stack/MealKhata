@@ -1,13 +1,11 @@
-/// Role of a user inside a mess.
+/// Role of a user inside a mess. There is no owner role
+/// (Rayhan's rule, 2026-12-27).
 ///
-/// - [owner]: created the mess; full control, including removing
-///   members and closing the mess.
-/// - [admin]: trusted member who can manage members, meals, bazar
-///   and deposits, but cannot remove the owner or close the mess.
+/// - [manager]: created the mess or was trusted with managing
+///   members, meals, bazar and deposits.
 /// - [member]: regular member; sees accounts and records own meals.
 enum MessRole {
-  owner('মালিক'),
-  admin('অ্যাডমিন'),
+  manager('ম্যানেজার'),
   member('সদস্য');
 
   const MessRole(this.labelBn);
@@ -40,4 +38,12 @@ class Mess {
 
   /// The signed-in user's role in this mess, when known.
   final MessRole? myRole;
+}
+
+/// One member of a mess, as the UI needs to know them.
+class MessMember {
+  const MessMember({required this.name, required this.role});
+
+  final String name;
+  final MessRole role;
 }

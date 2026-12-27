@@ -8,7 +8,9 @@ import '../../features/auth/presentation/welcome_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
 import '../../features/mess/presentation/create_mess_screen.dart';
 import '../../features/mess/presentation/join_mess_screen.dart';
+import '../../features/mess/domain/mess.dart';
 import '../../features/mess/presentation/mess_controller.dart';
+import '../../features/mess/presentation/mess_details_screen.dart';
 import '../../features/mess/presentation/my_mess_screen.dart';
 
 /// Named routes for Mil Adda.
@@ -26,12 +28,23 @@ abstract final class AppRoutes {
   static const String myMess = '/my-mess';
   static const String createMess = '/create-mess';
   static const String joinMess = '/join-mess';
+  static const String messDetails = '/mess-details';
 
   static Route<dynamic> Function(RouteSettings) onGenerateRoute(
     AuthController authController,
     MessController messController,
   ) {
     return (settings) {
+      // Invite link: miladda://join/CODE arrives as route /join/CODE.
+      final name = settings.name ?? '';
+      if (name.startsWith('/join/')) {
+        final code = Uri.decodeComponent(name.substring('/join/'.length));
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) =>
+              JoinMessScreen(controller: messController, initialCode: code),
+        );
+      }
       switch (settings.name) {
         case login:
           return MaterialPageRoute<void>(
@@ -63,10 +76,21 @@ abstract final class AppRoutes {
             settings: settings,
             builder: (_) => JoinMessScreen(controller: messController),
           );
+        case messDetails:
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => MessDetailsScreen(
+              controller: messController,
+              mess: settings.arguments! as Mess,
+            ),
+          );
         case dashboard:
           return MaterialPageRoute<void>(
             settings: settings,
-            builder: (_) => DashboardScreen(authController: authController),
+            builder: (_) => DashboardScreen(
+              authController: authController,
+              messController: messController,
+            ),
           );
         case welcome:
         default:

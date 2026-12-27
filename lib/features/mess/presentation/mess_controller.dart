@@ -22,9 +22,29 @@ class MessController extends ChangeNotifier {
 
   List<Mess> _myMesses = const [];
   bool _isLoadingMesses = false;
+  List<MessMember> _members = const [];
+  bool _isLoadingMembers = false;
 
   List<Mess> get myMesses => _myMesses;
   bool get isLoadingMesses => _isLoadingMesses;
+  List<MessMember> get members => _members;
+  bool get isLoadingMembers => _isLoadingMembers;
+
+  Future<void> loadMembers(String messId) async {
+    _isLoadingMembers = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      _members = await _repository.members(messId);
+    } on MessFailure catch (failure) {
+      _errorMessage = failure.message;
+    } catch (_) {
+      _errorMessage = 'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।';
+    } finally {
+      _isLoadingMembers = false;
+      notifyListeners();
+    }
+  }
 
   Future<void> loadMyMesses() async {
     _isLoadingMesses = true;
@@ -81,6 +101,14 @@ class MessController extends ChangeNotifier {
     notifyListeners();
     try {
       _resultMess = await action();
+      // Keep the shared mess list fresh so the dashboard and
+      // আমার মেস show the new mess without a manual reload.
+      try {
+        _myMesses = await _repository.myMesses();
+      } catch (_) {
+        // The create/join itself succeeded; a list refresh
+        // failure must not turn it into an error.
+      }
       return true;
     } on MessFailure catch (failure) {
       _errorMessage = failure.message;

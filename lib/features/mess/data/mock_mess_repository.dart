@@ -44,7 +44,7 @@ class MockMessRepository implements MessRepository {
         name: name,
         address: address,
         description: description,
-        myRole: MessRole.owner,
+        myRole: MessRole.manager,
       ),
     );
     _myMesses.add(mess);
@@ -69,5 +69,17 @@ class MockMessRepository implements MessRepository {
       throw error;
     }
     return List.unmodifiable(_myMesses);
+  }
+
+  @override
+  Future<List<MessMember>> members(String messId) async {
+    if (delay > Duration.zero) {
+      await Future<void>.delayed(delay);
+    }
+    final error = failure;
+    if (error != null) {
+      throw error;
+    }
+    return const [MessMember(name: 'নমুনা সদস্য', role: MessRole.manager)];
   }
 }

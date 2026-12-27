@@ -14,9 +14,12 @@ import 'mess_error_banner.dart';
 /// connected. Until then, submitting shows an honest pending
 /// message instead of simulating a join.
 class JoinMessScreen extends StatefulWidget {
-  const JoinMessScreen({super.key, required this.controller});
+  const JoinMessScreen({super.key, required this.controller, this.initialCode});
 
   final MessController controller;
+
+  /// Code from an invite link (miladda://join/CODE), prefilled.
+  final String? initialCode;
 
   @override
   State<JoinMessScreen> createState() => _JoinMessScreenState();
@@ -24,7 +27,9 @@ class JoinMessScreen extends StatefulWidget {
 
 class _JoinMessScreenState extends State<JoinMessScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _codeController = TextEditingController();
+  late final _codeController = TextEditingController(
+    text: widget.initialCode ?? '',
+  );
 
   @override
   void dispose() {
@@ -71,7 +76,7 @@ class _JoinMessScreenState extends State<JoinMessScreen> {
                     Text('কোড দিয়ে যোগ দিন', style: textTheme.headlineMedium),
                     const SizedBox(height: AppSpacing.sm),
                     Text(
-                      'মেসের মালিক বা অ্যাডমিনের কাছ থেকে পাওয়া '
+                      'মেসের ম্যানেজারের কাছ থেকে পাওয়া '
                       'কোডটি এখানে লিখুন।',
                       style: textTheme.bodyMedium,
                     ),
