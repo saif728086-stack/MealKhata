@@ -5,7 +5,7 @@ import 'package:mealkhata/features/auth/data/mock_auth_repository.dart';
 void main() {
   testWidgets('app starts on the welcome screen', (tester) async {
     await tester.pumpWidget(MilAddaApp(authRepository: MockAuthRepository()));
-    await tester.pump(const Duration(milliseconds: 2100));
+    await tester.pump(const Duration(milliseconds: 2800));
     await tester.pumpAndSettle();
 
     expect(find.text('মিল আড্ডা'), findsOneWidget);

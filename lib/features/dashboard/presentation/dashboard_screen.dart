@@ -75,7 +75,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final name = (user?.name.isNotEmpty ?? false) ? user!.name : 'সদস্য';
 
     return Scaffold(
-      drawer: _drawer(name),
+      drawer: ListenableBuilder(
+        listenable: widget.messController,
+        builder: (context, _) => _drawer(name),
+      ),
       body: SafeArea(
         child: ListenableBuilder(
           listenable: Listenable.merge([
@@ -181,7 +184,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 name,
                 style: const TextStyle(
                   fontSize: 17,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF1C1917),
                 ),
               ),
               Text(
@@ -421,7 +425,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   style: const TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w600,
-                                    color: AppColors.textSecondary,
+                                    color: Color(0xFF1C1917),
                                   ),
                                 ),
                               ),
@@ -430,10 +434,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           const SizedBox(height: 18),
                           GestureDetector(
                             onTap: () => _showFormula(
-                              'মেস ব্যালান্স = মোট জমা '
-                              '${_fmt(summary.totalDeposits)} − মোট খরচ '
-                              '${_fmt(totalCost)} = '
-                              '৳${_fmt(summary.messBalance)}',
+                              'মেস ব্যালান্স = মোট জমা − মোট খরচ',
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -443,6 +444,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   style: const TextStyle(
                                     fontSize: 38,
                                     fontWeight: FontWeight.w800,
+                                    color: Color(0xFF1C1917),
                                     height: 1.05,
                                   ),
                                 ),
@@ -451,7 +453,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   'মেস ব্যালান্স',
                                   style: TextStyle(
                                     fontSize: 13,
-                                    color: AppColors.textSecondary,
+                                    color: Color(0xFF1C1917),
                                   ),
                                 ),
                               ],
@@ -464,11 +466,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     Transform.rotate(
                       angle: 0.10,
                       child: GestureDetector(
-                        onTap: () => _showFormula(
-                          'মিল রেট = মোট বাজার ${_fmt(summary.totalBazar)}'
-                          ' ÷ মোট মিল ${_fmtInt(summary.totalMeals)}'
-                          ' = ৳${_fmt(summary.mealRate)}',
-                        ),
+                        onTap: () =>
+                            _showFormula('মিল রেট = মোট বাজার ÷ মোট মিল'),
                         child: Container(
                           width: 112,
                           padding: const EdgeInsets.symmetric(
@@ -501,6 +500,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   style: const TextStyle(
                                     fontSize: 21,
                                     fontWeight: FontWeight.w800,
+                                    color: Color(0xFF1C1917),
                                   ),
                                 ),
                               ),
@@ -508,7 +508,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 'মিল রেট',
                                 style: TextStyle(
                                   fontSize: 12.5,
-                                  color: AppColors.textSecondary,
+                                  color: Color(0xFF1C1917),
                                 ),
                               ),
                             ],
@@ -542,9 +542,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       const SizedBox(width: 16),
                       Expanded(
                         child: GestureDetector(
-                          onTap: () => _showFormula(
-                            'মোট বাজার = ৳${_fmt(summary.totalBazar)}',
-                          ),
+                          onTap: () => _showFormula('মিল খরচ = মোট বাজার'),
                           child: _stat(
                             Icons.shopping_cart_outlined,
                             const Color(0xFFFFE4E6),
@@ -568,7 +566,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     Expanded(
                       child: GestureDetector(
                         onTap: () => _showFormula(
-                          'অন্যান্য খরচ = ৳${_fmt(summary.totalExpenses)}',
+                          'অন্যান্য খরচ = বিদ্যুৎ, গ্যাস, ওয়াইফাই ইত্যাদি',
                         ),
                         child: _labelAmount(
                           'অন্যান্য খরচ',
@@ -590,9 +588,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   children: [
                     Expanded(
                       child: GestureDetector(
-                        onTap: () => _showFormula(
-                          'মোট জমা = ৳${_fmt(summary.totalDeposits)}',
-                        ),
+                        onTap: () =>
+                            _showFormula('মেসের মোট জমা = সবার জমা একসাথে'),
                         child: _labelAmount(
                           '↓ মেসের মোট জমা',
                           '${_fmt(summary.totalDeposits)}৳',
@@ -638,6 +635,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
+                    color: Color(0xFF1C1917),
                   ),
                 ),
               ),
@@ -645,7 +643,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 label,
                 style: const TextStyle(
                   fontSize: 12.5,
-                  color: AppColors.textSecondary,
+                  color: Color(0xFF1C1917),
                 ),
               ),
             ],
@@ -663,17 +661,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
       children: [
         Text(
           label,
-          style: const TextStyle(
-            fontSize: 12.5,
-            color: AppColors.textSecondary,
-          ),
+          style: const TextStyle(fontSize: 12.5, color: Color(0xFF1C1917)),
         ),
         const SizedBox(height: 3),
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
             value,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF1C1917),
+            ),
           ),
         ),
       ],
@@ -681,13 +680,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _myAccountCard() {
-    final summary = widget.accountsController.summary;
     return GestureDetector(
-      onTap: () => _showFormula(
-        'আমার ব্যালান্স = আমার জমা ${_fmt(summary.myDeposits)}'
-        ' − আমার খরচ ${_fmt(summary.myCost)}'
-        ' = ৳${_fmt(summary.myBalance)}',
-      ),
+      onTap: () => _showFormula('আমার ব্যালান্স = আমার জমা − আমার খরচ'),
       child: _myAccountCardBody(),
     );
   }

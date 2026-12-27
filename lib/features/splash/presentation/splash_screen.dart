@@ -19,8 +19,8 @@ class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1500),
-  )..forward();
+    duration: const Duration(milliseconds: 2000),
+  );
   Timer? _timer;
 
   Animation<double> _bar(int index) {
@@ -39,7 +39,21 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   void initState() {
     super.initState();
-    _timer = Timer(const Duration(milliseconds: 1900), () {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _timer = Timer(const Duration(milliseconds: 150), () {
+        if (mounted) _controller.forward();
+      });
+    });
+    _controller.addStatusListener((status) {
+      if (status == AnimationStatus.completed && mounted) {
+        Timer(const Duration(milliseconds: 250), () {
+          if (mounted) {
+            Navigator.of(context).pushReplacementNamed(widget.nextRoute);
+          }
+        });
+      }
+    });
+    _timer = Timer(const Duration(milliseconds: 2600), () {
       if (mounted) {
         Navigator.of(context).pushReplacementNamed(widget.nextRoute);
       }
@@ -58,15 +72,18 @@ class _SplashScreenState extends State<SplashScreen>
       animation: _bar(index),
       builder: (context, child) {
         final t = _bar(index).value;
-        return Transform(
-          alignment: Alignment.bottomCenter,
-          transform: Matrix4.diagonal3Values(1, t.clamp(0.0, 1.15), 1),
-          child: Container(
-            width: 24,
-            height: height,
-            decoration: BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.circular(8),
+        return Transform.translate(
+          offset: Offset(0, (1 - t.clamp(0.0, 1.0)) * 46),
+          child: Transform(
+            alignment: Alignment.bottomCenter,
+            transform: Matrix4.diagonal3Values(1, t.clamp(0.02, 1.25), 1),
+            child: Container(
+              width: 24,
+              height: height,
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.circular(8),
+              ),
             ),
           ),
         );
@@ -80,7 +97,7 @@ class _SplashScreenState extends State<SplashScreen>
       builder: (context, _) {
         final t = _fade(start).value;
         return Transform.translate(
-          offset: Offset(0, (1 - t) * 18),
+          offset: Offset(0, (1 - t) * 42),
           child: Opacity(opacity: t, child: child),
         );
       },
@@ -101,7 +118,7 @@ class _SplashScreenState extends State<SplashScreen>
                 final t = Curves.easeOutBack.transform(
                   _fade(0).value.clamp(0.0, 1.0),
                 );
-                return Transform.scale(scale: 0.6 + 0.4 * t, child: child);
+                return Transform.scale(scale: 0.35 + 0.65 * t, child: child);
               },
               child: Container(
                 width: 190,
