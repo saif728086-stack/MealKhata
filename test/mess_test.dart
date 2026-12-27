@@ -211,6 +211,10 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'মেসে যোগ দিন'));
       await tester.pumpAndSettle();
       expect(repository.joinCalls, 1);
+      // Join now waits for manager approval.
+      expect(find.text('অনুরোধ পাঠানো হয়েছে'), findsOneWidget);
+      await tester.tap(find.text('ঠিক আছে'));
+      await tester.pumpAndSettle();
       expect(find.text('আমার মেস'), findsOneWidget);
     });
   });

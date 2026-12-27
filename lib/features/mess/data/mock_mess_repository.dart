@@ -51,12 +51,44 @@ class MockMessRepository implements MessRepository {
     return mess;
   }
 
+  Mess? pending;
+  final List<MessMember> pendingList = [];
+
   @override
-  Future<Mess> joinMess({required String code}) {
+  Future<Mess> joinMess({required String code}) async {
     joinCalls++;
-    return _respond(
-      const Mess(id: 'mock-mess', name: 'নমুনা মেস', myRole: MessRole.member),
+    final mess = await _respond(
+      const Mess(
+        id: 'mock-mess',
+        name: 'নমুনা মেস',
+        myRole: MessRole.member,
+        myStatus: 'pending',
+      ),
     );
+    pending = mess;
+    return mess;
+  }
+
+  @override
+  Future<Mess?> pendingRequest() async => pending;
+
+  @override
+  Future<List<MessMember>> pendingMembers(String messId) async =>
+      List.unmodifiable(pendingList);
+
+  @override
+  Future<void> approveMember(String messId, String userId) async {
+    pendingList.removeWhere((m) => m.id == userId);
+  }
+
+  @override
+  Future<void> rejectMember(String messId, String userId) async {
+    pendingList.removeWhere((m) => m.id == userId);
+  }
+
+  @override
+  Future<void> cancelJoinRequest() async {
+    pending = null;
   }
 
   @override

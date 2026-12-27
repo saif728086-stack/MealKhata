@@ -23,6 +23,11 @@ class MessController extends ChangeNotifier {
   List<Mess> _myMesses = const [];
   bool _isLoadingMesses = false;
   List<MessMember> _members = const [];
+  Mess? _pendingRequest;
+  List<MessMember> _pendingMembers = const [];
+
+  Mess? get pendingRequest => _pendingRequest;
+  List<MessMember> get pendingMembers => _pendingMembers;
   bool _isLoadingMembers = false;
 
   List<Mess> get myMesses => _myMesses;
@@ -52,6 +57,18 @@ class MessController extends ChangeNotifier {
     notifyListeners();
     try {
       _myMesses = await _repository.myMesses();
+      _pendingRequest = await _repository.pendingRequest();
+      if (_myMesses.isNotEmpty && _myMesses.first.myRole == MessRole.manager) {
+        try {
+          _pendingMembers = await _repository.pendingMembers(
+            _myMesses.first.id,
+          );
+        } catch (_) {
+          _pendingMembers = const [];
+        }
+      } else {
+        _pendingMembers = const [];
+      }
     } on MessFailure catch (failure) {
       _errorMessage = failure.message;
     } catch (_) {
@@ -91,6 +108,58 @@ class MessController extends ChangeNotifier {
     return _run(() => _joinMess(code: code));
   }
 
+  Future<void> loadPendingMembers(String messId) async {
+    try {
+      _pendingMembers = await _repository.pendingMembers(messId);
+    } catch (_) {
+      _pendingMembers = const [];
+    }
+    notifyListeners();
+  }
+
+  Future<bool> approveMember(String messId, String userId) async {
+    try {
+      await _repository.approveMember(messId, userId);
+      await loadPendingMembers(messId);
+      return true;
+    } on MessFailure catch (failure) {
+      _errorMessage = failure.message;
+      notifyListeners();
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> rejectMember(String messId, String userId) async {
+    try {
+      await _repository.rejectMember(messId, userId);
+      await loadPendingMembers(messId);
+      return true;
+    } on MessFailure catch (failure) {
+      _errorMessage = failure.message;
+      notifyListeners();
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> cancelJoinRequest() async {
+    try {
+      await _repository.cancelJoinRequest();
+      _pendingRequest = null;
+      notifyListeners();
+      return true;
+    } on MessFailure catch (failure) {
+      _errorMessage = failure.message;
+      notifyListeners();
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<bool> _run(Future<Mess> Function() action) async {
     if (_isLoading) {
       return false;
@@ -105,6 +174,7 @@ class MessController extends ChangeNotifier {
       // আমার মেস show the new mess without a manual reload.
       try {
         _myMesses = await _repository.myMesses();
+        _pendingRequest = await _repository.pendingRequest();
       } catch (_) {
         // The create/join itself succeeded; a list refresh
         // failure must not turn it into an error.

@@ -54,6 +54,12 @@ class SupabaseMessRepository implements MessRepository {
         'আপনি ইতিমধ্যে একটি মেসে আছেন। একজন একটি মেসেই থাকতে পারবেন।',
       );
     }
+    if (message.contains('manager_only')) {
+      return const MessFailure('শুধু ম্যানেজার এই কাজটি করতে পারবেন।');
+    }
+    if (message.contains('request_not_found')) {
+      return const MessFailure('অনুরোধটি আর নেই।');
+    }
     if (message.contains('mess_name_required')) {
       return const MessFailure('মেসের নাম দিন');
     }
@@ -94,7 +100,16 @@ class SupabaseMessRepository implements MessRepository {
         'join_mess',
         params: {'p_code': code},
       );
-      return _toMess(row, MessRole.member);
+      final mess = _toMess(row, MessRole.member);
+      return Mess(
+        id: mess.id,
+        name: mess.name,
+        address: mess.address,
+        description: mess.description,
+        code: mess.code,
+        myRole: MessRole.member,
+        myStatus: row['member_status'] as String? ?? 'pending',
+      );
     } on MessFailure {
       rethrow;
     } on PostgrestException catch (error) {
@@ -204,4 +219,95 @@ class SupabaseMessRepository implements MessRepository {
       );
     }
   }
+
+  Future<void> _rpcVoid(String fn, [Map<String, dynamic>? params]) async {
+    try {
+      await _client.rpc<void>(fn, params: params);
+    } on MessFailure {
+      rethrow;
+    } on PostgrestException catch (error) {
+      throw _mapError(error);
+    } catch (_) {
+      throw const MessFailure(
+        'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না। আবার চেষ্টা করুন।',
+      );
+    }
+  }
+
+  @override
+  Future<Mess?> pendingRequest() async {
+    try {
+      final userId = _client.auth.currentUser?.id;
+      if (userId == null) return null;
+      final row = await _client
+          .from('mess_members')
+          .select('messes(id, name, address, description)')
+          .eq('user_id', userId)
+          .eq('status', 'pending')
+          .maybeSingle();
+      final messRow = row?['messes'] as Map<String, dynamic>?;
+      if (messRow == null) return null;
+      return Mess(
+        id: messRow['id'] as String,
+        name: messRow['name'] as String,
+        address: messRow['address'] as String?,
+        description: messRow['description'] as String?,
+        myRole: MessRole.member,
+        myStatus: 'pending',
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<List<MessMember>> pendingMembers(String messId) async {
+    try {
+      final rows = await _client
+          .from('mess_members')
+          .select('user_id')
+          .eq('mess_id', messId)
+          .eq('status', 'pending')
+          .order('joined_at');
+      final ids = [for (final row in rows) row['user_id'] as String];
+      final names = <String, String>{};
+      if (ids.isNotEmpty) {
+        final profiles = await _client
+            .from('profiles')
+            .select('id, full_name')
+            .inFilter('id', ids);
+        for (final profile in profiles) {
+          names[profile['id'] as String] =
+              profile['full_name'] as String? ?? '';
+        }
+      }
+      return [
+        for (final row in rows)
+          MessMember(
+            id: row['user_id'] as String,
+            name: names[row['user_id'] as String] ?? '',
+            role: MessRole.member,
+          ),
+      ];
+    } on MessFailure {
+      rethrow;
+    } on PostgrestException catch (error) {
+      throw _mapError(error);
+    } catch (_) {
+      throw const MessFailure(
+        'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না। আবার চেষ্টা করুন।',
+      );
+    }
+  }
+
+  @override
+  Future<void> approveMember(String messId, String userId) =>
+      _rpcVoid('approve_member', {'p_mess_id': messId, 'p_user_id': userId});
+
+  @override
+  Future<void> rejectMember(String messId, String userId) =>
+      _rpcVoid('reject_member', {'p_mess_id': messId, 'p_user_id': userId});
+
+  @override
+  Future<void> cancelJoinRequest() => _rpcVoid('cancel_join_request');
 }

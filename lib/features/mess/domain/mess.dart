@@ -25,6 +25,7 @@ class Mess {
     this.description,
     this.code,
     this.myRole,
+    this.myStatus = 'active',
   });
 
   final String id;
@@ -38,6 +39,11 @@ class Mess {
 
   /// The signed-in user's role in this mess, when known.
   final MessRole? myRole;
+
+  /// 'active' or 'pending' (join request awaiting manager approval).
+  final String myStatus;
+
+  bool get isPending => myStatus == 'pending';
 }
 
 /// One member of a mess, as the UI needs to know them.

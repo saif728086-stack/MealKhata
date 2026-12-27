@@ -32,4 +32,20 @@ abstract interface class MessRepository {
 
   /// Active members of [messId] with their roles.
   Future<List<MessMember>> members(String messId);
+
+  /// Own pending join request (mess awaiting manager approval),
+  /// or null when there is none.
+  Future<Mess?> pendingRequest();
+
+  /// Pending join requests for [messId] (manager only server-side).
+  Future<List<MessMember>> pendingMembers(String messId);
+
+  /// Manager approves a pending request.
+  Future<void> approveMember(String messId, String userId);
+
+  /// Manager rejects a pending request.
+  Future<void> rejectMember(String messId, String userId);
+
+  /// Cancels own pending join request.
+  Future<void> cancelJoinRequest();
 }

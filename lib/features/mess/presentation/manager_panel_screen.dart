@@ -12,7 +12,7 @@ import 'mess_controller.dart';
 ///
 /// Actions whose steps have not landed yet say so honestly instead
 /// of pretending to work.
-class ManagerPanelScreen extends StatelessWidget {
+class ManagerPanelScreen extends StatefulWidget {
   const ManagerPanelScreen({
     super.key,
     required this.mess,
@@ -23,6 +23,23 @@ class ManagerPanelScreen extends StatelessWidget {
   final Mess mess;
   final AccountsController accountsController;
   final MessController messController;
+
+  @override
+  State<ManagerPanelScreen> createState() => _ManagerPanelScreenState();
+}
+
+class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
+  Mess get mess => widget.mess;
+  AccountsController get accountsController => widget.accountsController;
+  MessController get messController => widget.messController;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => messController.loadPendingMembers(mess.id),
+    );
+  }
 
   VoidCallback _add(BuildContext context, EntryKind kind) =>
       () =>
@@ -142,6 +159,120 @@ class ManagerPanelScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 24),
+          if (isManager)
+            ListenableBuilder(
+              listenable: messController,
+              builder: (context, _) {
+                final pending = messController.pendingMembers;
+                if (pending.isEmpty) return const SizedBox.shrink();
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(left: 4, bottom: 12),
+                      child: Text(
+                        'যোগ দেওয়ার অনুরোধ (${pending.length})',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.6,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                    for (final member in pending)
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(22),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x0D292524),
+                              blurRadius: 12,
+                              offset: Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          children: [
+                            CircleAvatar(
+                              backgroundColor: AppColors.primarySoft,
+                              child: Text(
+                                (member.name.isEmpty
+                                        ? 'স'
+                                        : member.name.characters.first)
+                                    .toUpperCase(),
+                                style: const TextStyle(
+                                  color: AppColors.primaryDark,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                member.name.isEmpty ? 'সদস্য' : member.name,
+                                style: const TextStyle(
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              icon: const Icon(
+                                Icons.close_rounded,
+                                color: AppColors.error,
+                              ),
+                              tooltip: 'বাতিল করুন',
+                              onPressed: () async {
+                                final ok = await messController.rejectMember(
+                                  mess.id,
+                                  member.id,
+                                );
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        ok
+                                            ? 'অনুরোধ বাতিল হয়েছে'
+                                            : 'কাজটি হয়নি',
+                                      ),
+                                    ),
+                                  );
+                                }
+                              },
+                            ),
+                            FilledButton(
+                              onPressed: () async {
+                                final ok = await messController.approveMember(
+                                  mess.id,
+                                  member.id,
+                                );
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        ok ? 'অনুমোদন হয়েছে' : 'কাজটি হয়নি',
+                                      ),
+                                    ),
+                                  );
+                                }
+                              },
+                              child: const Text('অনুমোদন'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    const SizedBox(height: 16),
+                  ],
+                );
+              },
+            ),
           if (isManager)
             _section(context, 'প্রতিদিনের কাজ', [
               (

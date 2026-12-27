@@ -620,6 +620,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     'deposit' => ('💰', const Color(0xFFDCFCE7), 'জমা'),
     'bazar' => ('🛒', const Color(0xFFFFE4E6), 'বাজার খরচ'),
     'expense' => ('🧾', const Color(0xFFFFEDD5), 'অন্যান্য খরচ'),
+    'join_request' => ('🙋', const Color(0xFFFEF3C7), 'যোগ দেওয়ার অনুরোধ'),
+    'join_approved' => ('🎉', const Color(0xFFDCFCE7), 'অনুমোদিত'),
     _ => ('📢', const Color(0xFFDBEAFE), 'নোটিশ'),
   };
 
@@ -783,7 +785,8 @@ class HelpScreen extends StatelessWidget {
       (
         'মেস তৈরি / যোগ দেবো কীভাবে?',
         'ম্যানেজার মেস তৈরি করে invite link পাঠাবেন। link-এ tap করে '
-            'register/login করলেই সদস্য হিসেবে যোগ দেওয়া যাবে। '
+            'register/login করলে যোগ দেওয়ার অনুরোধ যাবে, '
+            'ম্যানেজার অনুমোদন করলেই সদস্য হবেন। '
             'একজন একটি মেসেই থাকতে পারবেন।',
       ),
       (

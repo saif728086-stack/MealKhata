@@ -100,7 +100,48 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     padding: EdgeInsets.symmetric(vertical: 48),
                     child: AppLoadingIndicator(),
                   )
-                else if (mess == null) ...[
+                else if (mess == null && controller.pendingRequest != null) ...[
+                  AppCard(
+                    padding: const EdgeInsets.all(AppSpacing.xl),
+                    child: Column(
+                      children: [
+                        const Icon(
+                          Icons.hourglass_top_rounded,
+                          size: 44,
+                          color: AppColors.primary,
+                        ),
+                        const SizedBox(height: 14),
+                        const Text(
+                          'অনুরোধ পাঠানো হয়েছে',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          '${controller.pendingRequest!.name} মেসে যোগ '
+                          'দেওয়ার অনুরোধ ম্যানেজারের অনুমোদনের '
+                          'অপেক্ষায় আছে।',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                            height: 1.45,
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        AppSecondaryButton(
+                          label: 'অনুরোধ বাতিল করুন',
+                          icon: Icons.close,
+                          onPressed: () async {
+                            await controller.cancelJoinRequest();
+                            await controller.loadMyMesses();
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ] else if (mess == null) ...[
                   const AppCard(
                     padding: EdgeInsets.symmetric(
                       horizontal: AppSpacing.xl,
@@ -117,6 +158,43 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   const SizedBox(height: AppSpacing.xl),
                   MessActionButton(controller: controller),
                 ] else ...[
+                  if (mess.myRole == MessRole.manager &&
+                      controller.pendingMembers.isNotEmpty) ...[
+                    Material(
+                      color: AppColors.primarySoft,
+                      borderRadius: BorderRadius.circular(20),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(20),
+                        onTap: () => Navigator.of(context)
+                            .pushNamed(AppRoutes.managerPanel, arguments: mess),
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.person_add_alt_1_outlined,
+                                color: AppColors.primaryDark,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  'যোগ দেওয়ার অনুরোধ '
+                                  '(${controller.pendingMembers.length}) — '
+                                  'অনুমোদন করুন',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF1C1917),
+                                  ),
+                                ),
+                              ),
+                              const Icon(Icons.chevron_right),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   _monthRow(mess),
                   const SizedBox(height: 16),
                   _summaryCards(mess),
