@@ -156,7 +156,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }).join();
   }
 
-  String _fmtInt(double value) => _fmt(value).split('.')[0];
+  String _fmtInt(double value) =>
+      value == value.roundToDouble() ? _fmt(value).split('.')[0] : _fmt(value);
 
   Widget _header(String name, Mess? mess) {
     return Row(
