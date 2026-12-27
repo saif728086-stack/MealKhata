@@ -61,3 +61,11 @@ jobs:
           path: build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+      - name: Build release APKs (split per ABI)
+        run: flutter build apk --release --split-per-abi
+      - name: Upload release APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: miladda-release-apks
+          path: build/app/outputs/flutter-apk/app-*-release.apk
+          retention-days: 14
