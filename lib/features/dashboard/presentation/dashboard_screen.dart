@@ -270,7 +270,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _summaryCards(Mess mess) {
     return SizedBox(
-      height: 266,
+      height: 340,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -374,7 +374,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               children: [
                 Expanded(
                   child: Container(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       color: const Color(0xFFEBF4FF),
                       borderRadius: BorderRadius.circular(24),
@@ -455,7 +455,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 const SizedBox(height: 14),
                 Expanded(
                   child: Container(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       color: const Color(0xFFE8FAF0),
                       borderRadius: BorderRadius.circular(24),
