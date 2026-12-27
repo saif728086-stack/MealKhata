@@ -14,15 +14,27 @@ class AuthController extends ChangeNotifier {
 
   bool _isLoading = false;
   String? _errorMessage;
+  String? _noticeMessage;
   AuthUser? _currentUser;
 
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
+
+  /// Good-news message (e.g. account created, confirm email).
+  /// Shown as a green popup, never as a red error.
+  String? get noticeMessage => _noticeMessage;
   AuthUser? get currentUser => _currentUser;
 
   void clearError() {
     if (_errorMessage != null) {
       _errorMessage = null;
+      notifyListeners();
+    }
+  }
+
+  void clearNotice() {
+    if (_noticeMessage != null) {
+      _noticeMessage = null;
       notifyListeners();
     }
   }
@@ -69,12 +81,17 @@ class AuthController extends ChangeNotifier {
     }
     _isLoading = true;
     _errorMessage = null;
+    _noticeMessage = null;
     notifyListeners();
     try {
       await action();
       return true;
     } on AuthFailure catch (failure) {
-      _errorMessage = failure.message;
+      if (failure.isNotice) {
+        _noticeMessage = failure.message;
+      } else {
+        _errorMessage = failure.message;
+      }
       return false;
     } catch (_) {
       _errorMessage = 'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।';

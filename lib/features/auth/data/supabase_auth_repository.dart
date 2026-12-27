@@ -100,6 +100,7 @@ class SupabaseAuthRepository implements AuthRepository {
       if (response.session == null) {
         throw const AuthFailure(
           'অ্যাকাউন্ট তৈরি হয়েছে। ইমেইলের link-এ tap করে confirm করে লগইন করুন।',
+          isNotice: true,
         );
       }
       return _toAuthUser(user);

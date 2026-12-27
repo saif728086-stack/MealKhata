@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes/app_routes.dart';
+import '../../../app/theme/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/widgets.dart';
@@ -44,9 +45,47 @@ class _RegisterScreenState extends State<RegisterScreen> {
       email: _emailController.text,
       password: _passwordController.text,
     );
-    if (success && mounted) {
+    if (!mounted) {
+      return;
+    }
+    if (success) {
       Navigator.of(context)
           .pushNamedAndRemoveUntil(AppRoutes.dashboard, (route) => false);
+      return;
+    }
+    final notice = widget.controller.noticeMessage;
+    if (notice != null) {
+      widget.controller.clearNotice();
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          icon: const Icon(
+            Icons.check_circle,
+            color: AppColors.success,
+            size: 56,
+          ),
+          title: const Text(
+            'অ্যাকাউন্ট তৈরি হয়েছে',
+            textAlign: TextAlign.center,
+          ),
+          content: const Text(
+            'আপনার Gmail-এ একটা confirm mail গেছে। '
+            'ওই mail-এর link-এ tap করে অ্যাকাউন্ট confirm করুন, '
+            'তারপর লগইন করুন।',
+            textAlign: TextAlign.center,
+          ),
+          actionsAlignment: MainAxisAlignment.center,
+          actions: [
+            FilledButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop();
+                Navigator.of(context).pushReplacementNamed(AppRoutes.login);
+              },
+              child: const Text('লগইন করুন'),
+            ),
+          ],
+        ),
+      );
     }
   }
 

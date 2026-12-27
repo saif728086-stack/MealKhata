@@ -209,4 +209,42 @@ void main() {
     // Still on the login screen, not the dashboard.
     expect(find.text('আবার স্বাগতম'), findsOneWidget);
   });
+
+  testWidgets('register notice shows green success popup, not red error', (
+    tester,
+  ) async {
+    await pumpApp(
+      tester,
+      MockAuthRepository(
+        failure: const AuthFailure(
+          'অ্যাকাউন্ট তৈরি হয়েছে। ইমেইলের link-এ tap করে confirm করে লগইন করুন।',
+          isNotice: true,
+        ),
+      ),
+    );
+    await tester.tap(find.text('নতুন অ্যাকাউন্ট খুলুন'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'Test User');
+    await tester.enterText(
+      find.byType(TextFormField).at(1),
+      'user@example.com',
+    );
+    await tester.enterText(find.byType(TextFormField).at(2), 'longenough');
+    await tester.enterText(find.byType(TextFormField).at(3), 'longenough');
+    await tester.ensureVisible(
+      find.widgetWithText(FilledButton, 'অ্যাকাউন্ট তৈরি করুন'),
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'অ্যাকাউন্ট তৈরি করুন'));
+    await tester.pumpAndSettle();
+
+    // Green success popup with a login action; no red banner text.
+    expect(find.byIcon(Icons.check_circle), findsOneWidget);
+    expect(find.text('অ্যাকাউন্ট তৈরি হয়েছে'), findsOneWidget);
+    expect(find.textContaining('confirm mail গেছে'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'লগইন করুন'));
+    await tester.pumpAndSettle();
+    expect(find.text('আবার স্বাগতম'), findsOneWidget);
+  });
 }

@@ -14,9 +14,14 @@ class AuthUser {
 /// A user-facing authentication failure with a Bengali message
 /// that is safe to show on screen.
 class AuthFailure implements Exception {
-  const AuthFailure(this.message);
+  const AuthFailure(this.message, {this.isNotice = false});
 
   final String message;
+
+  /// True when this is good news, not an error — e.g. the account
+  /// was created and only email confirmation is left. Screens show
+  /// notices as a green popup, never as a red error banner.
+  final bool isNotice;
 
   @override
   String toString() => 'AuthFailure: $message';
