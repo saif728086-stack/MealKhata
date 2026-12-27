@@ -39,14 +39,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     });
   }
 
-  Future<void> _logout() async {
-    await widget.authController.signOut();
-    if (mounted) {
-      Navigator.of(context)
-          .pushNamedAndRemoveUntil(AppRoutes.welcome, (route) => false);
-    }
-  }
-
   void _comingSoon() {
     ScaffoldMessenger.of(context)
         .showSnackBar(const SnackBar(content: Text('এই সুবিধা শীঘ্রই আসছে')));
@@ -680,14 +672,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
               IconButton(
                 icon: const Icon(Icons.person_outline),
                 color: AppColors.textSecondary,
-                onPressed: () {
-                  if (mess != null) {
+                onPressed: () =>
                     Navigator.of(context)
-                        .pushNamed(AppRoutes.managerPanel, arguments: mess);
-                  } else {
-                    _logout();
-                  }
-                },
+                        .pushNamed(AppRoutes.profile, arguments: mess),
               ),
             ],
           ),
