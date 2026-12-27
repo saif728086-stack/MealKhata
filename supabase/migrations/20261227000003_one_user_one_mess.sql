@@ -5,6 +5,10 @@
 -- 2. A user can belong to only one mess at a time, enforced
 --    server-side in both RPCs.
 
+-- Drop the old last-owner guard first, or it blocks the role update.
+drop trigger if exists mess_members_last_owner on public.mess_members;
+drop function if exists public.prevent_last_owner_removal() cascade;
+
 update public.mess_members
 set role = 'manager'
 where role in ('owner', 'admin');
@@ -25,9 +29,6 @@ drop policy if exists "invites: read by owner or admin" on public.mess_invites;
 drop policy if exists "invites: read by manager" on public.mess_invites;
 create policy "invites: read by manager" on public.mess_invites
   for select using (public.mess_role_of(mess_id) = 'manager');
-
-drop trigger if exists mess_members_last_owner on public.mess_members;
-drop function if exists public.prevent_last_owner_removal() cascade;
 
 create or replace function public.prevent_last_manager_removal()
 returns trigger
