@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_colors.dart';
-import '../../../core/widgets/widgets.dart';
 import '../../mess/domain/mess.dart';
 import 'auth_controller.dart';
 
@@ -31,7 +30,7 @@ class ProfileScreen extends StatelessWidget {
     final user = authController.currentUser;
     final name = (user?.name.isNotEmpty ?? false) ? user!.name : 'সদস্য';
     return Scaffold(
-      appBar: AppBar(title: const Text('প্রোফাইল')),
+      appBar: AppBar(title: const Text('Profile')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
         children: [
@@ -54,8 +53,9 @@ class ProfileScreen extends StatelessWidget {
                 Text(
                   name,
                   style: const TextStyle(
-                    fontSize: 20,
+                    fontSize: 24,
                     fontWeight: FontWeight.w700,
+                    color: AppColors.primaryDark,
                   ),
                 ),
                 if (user?.email.isNotEmpty ?? false)
@@ -78,6 +78,10 @@ class ProfileScreen extends StatelessWidget {
             ),
             child: Column(
               children: [
+                if (user?.email.isNotEmpty ?? false) ...[
+                  _row(Icons.mail_outline, 'ইমেইল', user!.email),
+                  const Divider(height: 1, indent: 68, endIndent: 16),
+                ],
                 _row(Icons.home_outlined, 'আমার মেস', mess?.name ?? 'নেই'),
                 const Divider(height: 1, indent: 68, endIndent: 16),
                 _row(
@@ -93,6 +97,20 @@ class ProfileScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 24),
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: () =>
+                  Navigator.of(context).pushNamed(AppRoutes.forgotPassword),
+              child: _row(Icons.lock_outline, 'পাসওয়ার্ড পরিবর্তন', ''),
+            ),
+          ),
+          const SizedBox(height: 24),
           const Center(
             child: Text(
               'মিল আড্ডা • সংস্করণ 1.0.0',
@@ -100,10 +118,15 @@ class ProfileScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          AppSecondaryButton(
-            label: 'লগআউট করুন',
-            icon: Icons.logout,
+          FilledButton(
             onPressed: () => _logout(context),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(56),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+              ),
+            ),
+            child: const Text('Logout'),
           ),
         ],
       ),

@@ -42,6 +42,7 @@ class _ChatScreenState extends State<ChatScreen> {
   List<dynamic> _rows = [];
   Map<String, String> _nameMap = {};
   bool _loading = true;
+  bool _error = false;
 
   @override
   void initState() {
@@ -63,10 +64,16 @@ class _ChatScreenState extends State<ChatScreen> {
           _rows = rows;
           _nameMap = names;
           _loading = false;
+          _error = false;
         });
       }
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = true;
+        });
+      }
     }
   }
 
@@ -95,18 +102,120 @@ class _ChatScreenState extends State<ChatScreen> {
     final myId = _db.auth.currentUser?.id;
     return Scaffold(
       appBar: AppBar(
-        title: Text('${widget.mess.name} — চ্যাট'),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('মেস চ্যাট'),
+            Text(
+              widget.mess.name,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.primaryDark,
+              ),
+            ),
+          ],
+        ),
         actions: [
           IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
         ],
+      ),
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          color: AppColors.background,
+          border: Border(top: BorderSide(color: AppColors.border)),
+        ),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _input,
+                    decoration: InputDecoration(
+                      hintText: 'মেসেজ লিখুন...',
+                      filled: true,
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(26),
+                        borderSide: const BorderSide(color: AppColors.border),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(26),
+                        borderSide: const BorderSide(color: AppColors.border),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 12,
+                      ),
+                    ),
+                    onSubmitted: (_) => _send(),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                CircleAvatar(
+                  radius: 24,
+                  backgroundColor: AppColors.primary,
+                  child: IconButton(
+                    icon: const Icon(Icons.send, color: Colors.white, size: 20),
+                    onPressed: _send,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
       body: Column(
         children: [
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
+                : _error
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('বার্তা আনা যায়নি'),
+                        const SizedBox(height: 10),
+                        FilledButton(
+                          onPressed: _load,
+                          child: const Text('আবার চেষ্টা করুন'),
+                        ),
+                      ],
+                    ),
+                  )
                 : _rows.isEmpty
-                ? const Center(child: Text('এখনো কোনো বার্তা নেই'))
+                ? const Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CircleAvatar(
+                          radius: 42,
+                          backgroundColor: Color(0xFFFFE4E6),
+                          child: Icon(
+                            Icons.chat_bubble_outline,
+                            size: 38,
+                            color: AppColors.primaryDark,
+                          ),
+                        ),
+                        SizedBox(height: 16),
+                        Text(
+                          'এখনো কোনো মেসেজ নেই',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        SizedBox(height: 4),
+                        Text(
+                          'মেসের আড্ডা হোক জমজমাট! সদস্যদের মেসেজ দিন 👋',
+                          style: TextStyle(color: AppColors.textSecondary),
+                        ),
+                      ],
+                    ),
+                  )
                 : ListView.builder(
                     reverse: true,
                     padding: const EdgeInsets.all(16),
@@ -165,26 +274,6 @@ class _ChatScreenState extends State<ChatScreen> {
                       );
                     },
                   ),
-          ),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 6, 14, 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _input,
-                      decoration: const InputDecoration(
-                        hintText: 'বার্তা লিখুন...',
-                      ),
-                      onSubmitted: (_) => _send(),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  FilledButton(onPressed: _send, child: const Text('পাঠান')),
-                ],
-              ),
-            ),
           ),
         ],
       ),
@@ -589,9 +678,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 margin: const EdgeInsets.only(bottom: 12),
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: AppColors.border),
+                  color: const Color(0xFFF1F1F1),
+                  borderRadius: BorderRadius.circular(26),
                   boxShadow: const [
                     BoxShadow(
                       color: Color(0x0F292524),
@@ -625,18 +713,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                row.title,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
                                 row.body,
                                 style: const TextStyle(
-                                  color: AppColors.textSecondary,
-                                  height: 1.35,
+                                  fontSize: 15.5,
+                                  height: 1.4,
                                 ),
                               ),
                             ],

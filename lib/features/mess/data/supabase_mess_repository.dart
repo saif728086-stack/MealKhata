@@ -16,7 +16,7 @@ class SupabaseMessRepository implements MessRepository {
   const SupabaseMessRepository();
 
   static const String pendingMessage =
-      'মেসের সুবিধা এখনো চালু হয়নি। শীঘ্রই আসছে।';
+      'মেসের তথ্য আনা যাচ্ছে না। আবার চেষ্টা করুন।';
 
   SupabaseClient get _client {
     if (!SupabaseConfig.isConfigured) {

@@ -12,8 +12,7 @@ import '../domain/auth_repository.dart';
 class SupabaseAuthRepository implements AuthRepository {
   const SupabaseAuthRepository();
 
-  static const String pendingMessage =
-      'লগইন সুবিধা এখনো চালু হয়নি। শীঘ্রই আসছে।';
+  static const String pendingMessage = 'লগইন করা যাচ্ছে না। আবার চেষ্টা করুন।';
 
   SupabaseClient get _client {
     if (!SupabaseConfig.isConfigured) {

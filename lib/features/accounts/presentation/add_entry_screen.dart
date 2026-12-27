@@ -219,6 +219,17 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
       children: [
         for (final member in members)
           ChoiceChip(
+            avatar: CircleAvatar(
+              backgroundColor: AppColors.primarySoft,
+              child: Text(
+                (member.name.isEmpty ? 'স' : member.name[0]).toUpperCase(),
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.primaryDark,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
             label: Text(member.name.isEmpty ? 'সদস্য' : member.name),
             selected: _memberId == member.id,
             selectedColor: AppColors.primarySoft,
@@ -248,7 +259,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
           children: [
             _roundButton(Icons.remove, value > 0 ? () => change(-0.5) : null),
             Container(
-              width: 46,
+              width: 38,
               padding: const EdgeInsets.symmetric(vertical: 7),
               margin: const EdgeInsets.symmetric(horizontal: 4),
               decoration: BoxDecoration(
@@ -282,11 +293,11 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
         customBorder: const CircleBorder(),
         onTap: onTap,
         child: SizedBox(
-          width: 36,
-          height: 36,
+          width: 30,
+          height: 30,
           child: Icon(
             icon,
-            size: 19,
+            size: 16,
             color: enabled && icon == Icons.add
                 ? Colors.white
                 : AppColors.textPrimary,
@@ -300,11 +311,6 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'সবার মিল বসান — প্রতিবার + চাপলে ০.৫ বাড়বে',
-          style: TextStyle(color: AppColors.textSecondary),
-        ),
-        const SizedBox(height: 16),
         if (widget.messController.isLoadingMembers)
           const AppLoadingIndicator()
         else
@@ -353,11 +359,10 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
                   ),
                   const SizedBox(height: 14),
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      _stepper(member.id, 0),
-                      _stepper(member.id, 1),
-                      _stepper(member.id, 2),
+                      Expanded(child: _stepper(member.id, 0)),
+                      Expanded(child: _stepper(member.id, 1)),
+                      Expanded(child: _stepper(member.id, 2)),
                     ],
                   ),
                 ],
@@ -463,8 +468,8 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
                 if (widget.kind != EntryKind.meal)
                   AppTextField(
                     controller: _amountController,
-                    label: 'টাকার পরিমাণ',
-                    hint: 'যেমন: ৫০০',
+                    label: 'পরিমাণ',
+                    hint: '1000',
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
@@ -484,10 +489,10 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
                     controller: _noteController,
                     label: widget.kind == EntryKind.bazar
                         ? 'বাজার তালিকা (ঐচ্ছিক)'
-                        : 'নোট (ঐচ্ছিক)',
+                        : 'নোট',
                     hint: widget.kind == EntryKind.bazar
-                        ? 'যেমন: চাল, ডিম, সবজি'
-                        : 'যেমন: বাসা ভাড়া, মিলের টাকা',
+                        ? 'চাল, তেল, মাছ...'
+                        : 'নোট লিখুন',
                   ),
                 ],
                 if (widget.kind == EntryKind.bazar)
@@ -495,9 +500,6 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
                     contentPadding: EdgeInsets.zero,
                     controlAffinity: ListTileControlAffinity.leading,
                     title: const Text('বাজারকারীর নামে জমা করুন'),
-                    subtitle: const Text(
-                      'সমপরিমাণ টাকা বাজারকারীর জমা হিসেবে ধরা হবে',
-                    ),
                     value: _depositAsBuyer,
                     onChanged: (v) =>
                         setState(() => _depositAsBuyer = v ?? false),
@@ -505,7 +507,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
                 if (widget.kind == EntryKind.expense) ...[
                   const SizedBox(height: 22),
                   const Text(
-                    'কার কার মধ্যে ভাগ হবে?',
+                    'সদস্য',
                     style: TextStyle(fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 6),
@@ -513,34 +515,59 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
                     const AppLoadingIndicator()
                   else
                     for (final member in members)
-                      CheckboxListTile(
-                        contentPadding: EdgeInsets.zero,
-                        controlAffinity: ListTileControlAffinity.leading,
-                        title: Text(
-                          member.name.isEmpty ? 'সদস্য' : member.name,
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(18),
                         ),
-                        value: _shareIds.contains(member.id),
-                        onChanged: (v) => setState(() {
-                          _sharesTouched = true;
-                          if (v == true) {
-                            _shareIds.add(member.id);
-                          } else {
-                            _shareIds.remove(member.id);
-                          }
-                        }),
+                        child: ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: AppColors.primarySoft,
+                            child: Text(
+                              (member.name.isEmpty ? 'স' : member.name[0])
+                                  .toUpperCase(),
+                              style: const TextStyle(
+                                color: AppColors.primaryDark,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          title: Text(
+                            member.name.isEmpty ? 'সদস্য' : member.name,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          trailing: _shareIds.contains(member.id)
+                              ? const CircleAvatar(
+                                  radius: 15,
+                                  backgroundColor: AppColors.primary,
+                                  child: Icon(
+                                    Icons.check,
+                                    size: 17,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.circle_outlined,
+                                  color: AppColors.textSecondary,
+                                ),
+                          onTap: () => setState(() {
+                            _sharesTouched = true;
+                            if (_shareIds.contains(member.id)) {
+                              _shareIds.remove(member.id);
+                            } else {
+                              _shareIds.add(member.id);
+                            }
+                          }),
+                        ),
                       ),
                   if (_shareIds.isNotEmpty && amount > 0)
                     Text(
-                      'প্রতিজনের ভাগে পড়বে ${_fmt(perPerson)} টাকা',
+                      'প্রতিজন ${_fmt(perPerson)}৳',
                       style: const TextStyle(
                         fontWeight: FontWeight.w600,
                         color: AppColors.primaryDark,
                       ),
-                    ),
-                  if (_shareIds.isEmpty)
-                    const Text(
-                      'কাউকে select না করলে সবার মধ্যে ভাগ হবে',
-                      style: TextStyle(color: AppColors.textSecondary),
                     ),
                 ],
                 if (widget.accountsController.errorMessage != null) ...[
