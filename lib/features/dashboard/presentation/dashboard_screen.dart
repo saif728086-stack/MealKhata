@@ -484,7 +484,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     String? chip,
   }) {
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: color,
         borderRadius: BorderRadius.circular(24),
@@ -511,7 +511,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           const Spacer(),
           Text(
             value,
-            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
           ),
           Text(
             label,
