@@ -297,18 +297,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _summaryCards(Mess mess) {
-    return SizedBox(
-      height: 312,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            flex: 11,
+    return Column(
+      children: [
+        SizedBox(
+          height: 312,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  width: 218,
             child: Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
                 color: const Color(0xFFFFF3E8),
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(28),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFFC2783C).withValues(alpha: 0.12),
+                    blurRadius: 18,
+                    offset: const Offset(0, 7),
+                  ),
+                ],
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -335,9 +347,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                   ),
                   const Spacer(),
-                  const Text(
-                    '০.০০',
-                    style: TextStyle(fontSize: 32, fontWeight: FontWeight.w700),
+                  Text(
+                    _fmt(widget.accountsController.summary.messBalance),
+                    style: const TextStyle(
+                      fontSize: 32,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   const Text(
                     'মেস ব্যালান্স (টাকা)',
@@ -395,10 +410,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ),
           ),
-          const SizedBox(width: 14),
-          Expanded(
-            flex: 8,
-            child: Column(
+                const SizedBox(width: 14),
+                SizedBox(
+                  width: 168,
+                  child: Column(
               children: [
                 Expanded(
                   child: Container(
@@ -524,8 +539,104 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ],
                     ),
                   ),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                SizedBox(
+                  width: 168,
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: _miniCard(
+                          color: const Color(0xFFFFF3E8),
+                          icon: Icons.shopping_cart_outlined,
+                          label: 'মোট বাজার (টাকা)',
+                          value: _fmt(
+                            widget.accountsController.summary.totalBazar,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Expanded(
+                        child: _miniCard(
+                          color: const Color(0xFFFFF9C4),
+                          icon: Icons.receipt_long_outlined,
+                          label: 'অন্যান্য খরচ (টাকা)',
+                          value: _fmt(
+                            widget.accountsController.summary.totalExpenses,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 0; i < 3; i++)
+              Container(
+                width: 7,
+                height: 7,
+                margin: const EdgeInsets.symmetric(horizontal: 4),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: i == 0
+                      ? AppColors.primary
+                      : const Color(0xFFE7E5E4),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _miniCard({
+    required Color color,
+    required IconData icon,
+    required String label,
+    required String value,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFC2783C).withValues(alpha: 0.10),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(icon, size: 18),
+          ),
+          const Spacer(),
+          Text(
+            value,
+            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+          ),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.textSecondary,
             ),
           ),
         ],
@@ -538,9 +649,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [AppColors.primaryDark, AppColors.primary],
+          colors: [AppColors.primary, AppColors.primaryDark],
         ),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(28),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.35),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       child: Row(
         children: [
