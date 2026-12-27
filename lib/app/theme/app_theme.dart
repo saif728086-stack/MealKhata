@@ -111,9 +111,7 @@ abstract final class AppTheme {
     return ThemeData(
       useMaterial3: true,
       pageTransitionsTheme: const PageTransitionsTheme(
-        builders: {
-          TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
-        },
+        builders: {TargetPlatform.android: FadeUpwardsPageTransitionsBuilder()},
       ),
       colorScheme: colorScheme,
       scaffoldBackgroundColor: AppColors.background,
