@@ -63,9 +63,42 @@ class AccountsController extends ChangeNotifier {
     messId,
   );
 
-  Future<bool> addBazar(String messId, double amount, String? note) => _save(
+  Future<bool> addMeals(String messId, List<MealInput> meals) => _save(
+    () => _repository.addMeals(
+      messId: messId,
+      meals: meals,
+      date: DateTime.now(),
+    ),
+    messId,
+  );
+
+  Future<bool> addBazar(
+    String messId,
+    double amount,
+    String? note, {
+    String? buyerId,
+    bool depositAsBuyer = false,
+  }) => _save(
     () => _repository.addBazar(
       messId: messId,
+      amount: amount,
+      note: note,
+      buyerId: buyerId,
+      depositAsBuyer: depositAsBuyer,
+      date: DateTime.now(),
+    ),
+    messId,
+  );
+
+  Future<bool> addDeposit(
+    String messId,
+    String userId,
+    double amount, {
+    String? note,
+  }) => _save(
+    () => _repository.addDeposit(
+      messId: messId,
+      userId: userId,
       amount: amount,
       note: note,
       date: DateTime.now(),
@@ -73,26 +106,24 @@ class AccountsController extends ChangeNotifier {
     messId,
   );
 
-  Future<bool> addDeposit(String messId, String userId, double amount) => _save(
-    () => _repository.addDeposit(
+  Future<bool> addExpense(
+    String messId,
+    double amount,
+    String category, {
+    List<String> shareUserIds = const [],
+  }) => _save(
+    () => _repository.addExpense(
       messId: messId,
-      userId: userId,
       amount: amount,
+      category: category,
+      shareUserIds: shareUserIds,
       date: DateTime.now(),
     ),
     messId,
   );
 
-  Future<bool> addExpense(String messId, double amount, String category) =>
-      _save(
-        () => _repository.addExpense(
-          messId: messId,
-          amount: amount,
-          category: category,
-          date: DateTime.now(),
-        ),
-        messId,
-      );
+  Future<List<MessNotification>> notifications(String messId) =>
+      _repository.notifications(messId);
 
   Future<List<AccountEntry>> history(String messId) =>
       _repository.history(messId);

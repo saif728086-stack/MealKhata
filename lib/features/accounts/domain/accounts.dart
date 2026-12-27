@@ -110,6 +110,37 @@ class MemberBalance {
   final double balance;
 }
 
+/// One member's meal for one day, split by সকাল/দুপুর/রাত.
+class MealInput {
+  const MealInput({
+    required this.userId,
+    this.breakfast = 0,
+    this.lunch = 0,
+    this.dinner = 0,
+  });
+  final String userId;
+  final double breakfast;
+  final double lunch;
+  final double dinner;
+  double get total => breakfast + lunch + dinner;
+}
+
+/// One row of the auto notification feed.
+class MessNotification {
+  const MessNotification({
+    required this.id,
+    required this.kind,
+    required this.title,
+    required this.body,
+    required this.createdAt,
+  });
+  final String id;
+  final String kind;
+  final String title;
+  final String body;
+  final DateTime createdAt;
+}
+
 abstract interface class AccountsRepository {
   Future<DashboardSummary> summary(String messId, DateTime month);
   Future<void> addMeal({
@@ -118,16 +149,26 @@ abstract interface class AccountsRepository {
     required double quantity,
     required DateTime date,
   });
+
+  /// Batch meal entry: one row per member with total > 0.
+  Future<void> addMeals({
+    required String messId,
+    required List<MealInput> meals,
+    required DateTime date,
+  });
   Future<void> addBazar({
     required String messId,
     required double amount,
     String? note,
+    String? buyerId,
+    bool depositAsBuyer = false,
     required DateTime date,
   });
   Future<void> addDeposit({
     required String messId,
     required String userId,
     required double amount,
+    String? note,
     required DateTime date,
   });
   Future<List<AccountEntry>> history(String messId);
@@ -141,8 +182,10 @@ abstract interface class AccountsRepository {
     required String messId,
     required double amount,
     required String category,
+    List<String> shareUserIds = const [],
     required DateTime date,
   });
+  Future<List<MessNotification>> notifications(String messId);
 }
 
 class AccountsFailure implements Exception {

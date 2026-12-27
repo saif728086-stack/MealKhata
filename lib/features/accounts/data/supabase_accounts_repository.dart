@@ -72,21 +72,61 @@ class SupabaseAccountsRepository implements AccountsRepository {
   }
 
   @override
+  Future<void> addMeals({
+    required String messId,
+    required List<MealInput> meals,
+    required DateTime date,
+  }) async {
+    final rows = [
+      for (final meal in meals)
+        if (meal.total > 0)
+          {
+            'mess_id': messId,
+            'user_id': meal.userId,
+            'entry_date': _date(date),
+            'quantity': meal.total,
+            'breakfast': meal.breakfast,
+            'lunch': meal.lunch,
+            'dinner': meal.dinner,
+            'created_by': _uid,
+          },
+    ];
+    if (rows.isEmpty) return;
+    try {
+      await _client.from('meal_entries').insert(rows);
+    } catch (error) {
+      throw _map(error);
+    }
+  }
+
+  @override
   Future<void> addBazar({
     required String messId,
     required double amount,
     String? note,
+    String? buyerId,
+    bool depositAsBuyer = false,
     required DateTime date,
   }) async {
     try {
       await _client.from('bazar_entries').insert({
         'mess_id': messId,
-        'buyer_id': _uid,
+        'buyer_id': buyerId ?? _uid,
         'entry_date': _date(date),
         'amount': amount,
         'note': note,
         'created_by': _uid,
       });
+      if (depositAsBuyer && buyerId != null) {
+        await _client.from('deposits').insert({
+          'mess_id': messId,
+          'user_id': buyerId,
+          'entry_date': _date(date),
+          'amount': amount,
+          'note': 'বাজারের টাকা',
+          'created_by': _uid,
+        });
+      }
     } catch (error) {
       throw _map(error);
     }
@@ -97,6 +137,7 @@ class SupabaseAccountsRepository implements AccountsRepository {
     required String messId,
     required String userId,
     required double amount,
+    String? note,
     required DateTime date,
   }) async {
     try {
@@ -105,6 +146,7 @@ class SupabaseAccountsRepository implements AccountsRepository {
         'user_id': userId,
         'entry_date': _date(date),
         'amount': amount,
+        'note': note,
         'created_by': _uid,
       });
     } catch (error) {
@@ -117,16 +159,56 @@ class SupabaseAccountsRepository implements AccountsRepository {
     required String messId,
     required double amount,
     required String category,
+    List<String> shareUserIds = const [],
     required DateTime date,
   }) async {
     try {
-      await _client.from('expenses').insert({
-        'mess_id': messId,
-        'entry_date': _date(date),
-        'amount': amount,
-        'category': category,
-        'created_by': _uid,
-      });
+      final row = await _client
+          .from('expenses')
+          .insert({
+            'mess_id': messId,
+            'entry_date': _date(date),
+            'amount': amount,
+            'category': category,
+            'created_by': _uid,
+          })
+          .select('id')
+          .single();
+      if (shareUserIds.isNotEmpty) {
+        await _client.from('expense_shares').insert([
+          for (final userId in shareUserIds)
+            {'expense_id': row['id'], 'user_id': userId},
+        ]);
+      }
+    } catch (error) {
+      throw _map(error);
+    }
+  }
+
+  @override
+  Future<List<MessNotification>> notifications(String messId) async {
+    try {
+      final rows = await _client
+          .from('mess_notifications')
+          .select()
+          .eq('mess_id', messId)
+          .order('created_at', ascending: false)
+          .limit(100);
+      return [
+        for (final row in rows as List)
+          () {
+            final map = Map<String, dynamic>.from(row as Map);
+            return MessNotification(
+              id: map['id'] as String,
+              kind: (map['kind'] as String?) ?? 'notice',
+              title: (map['title'] as String?) ?? '',
+              body: (map['body'] as String?) ?? '',
+              createdAt:
+                  DateTime.tryParse(map['created_at'] as String? ?? '') ??
+                  DateTime.now(),
+            );
+          }(),
+      ];
     } catch (error) {
       throw _map(error);
     }
@@ -321,10 +403,19 @@ class MockAccountsRepository implements AccountsRepository {
   }) async => addCalls++;
 
   @override
+  Future<void> addMeals({
+    required String messId,
+    required List<MealInput> meals,
+    required DateTime date,
+  }) async => addCalls += meals.where((m) => m.total > 0).length;
+
+  @override
   Future<void> addBazar({
     required String messId,
     required double amount,
     String? note,
+    String? buyerId,
+    bool depositAsBuyer = false,
     required DateTime date,
   }) async => addCalls++;
 
@@ -333,6 +424,7 @@ class MockAccountsRepository implements AccountsRepository {
     required String messId,
     required String userId,
     required double amount,
+    String? note,
     required DateTime date,
   }) async => addCalls++;
 
@@ -341,6 +433,13 @@ class MockAccountsRepository implements AccountsRepository {
     required String messId,
     required double amount,
     required String category,
+    List<String> shareUserIds = const [],
     required DateTime date,
   }) async => addCalls++;
+
+  List<MessNotification> notificationRows = const [];
+
+  @override
+  Future<List<MessNotification>> notifications(String messId) async =>
+      notificationRows;
 }

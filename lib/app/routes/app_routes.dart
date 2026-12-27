@@ -46,6 +46,7 @@ abstract final class AppRoutes {
   static const String duty = '/duty';
   static const String notice = '/notice';
   static const String help = '/help';
+  static const String notifications = '/notifications';
 
   static Route<dynamic> Function(RouteSettings) onGenerateRoute(
     AuthController authController,
@@ -170,6 +171,14 @@ abstract final class AppRoutes {
           return MaterialPageRoute<void>(
             settings: settings,
             builder: (_) => NoticeScreen(mess: settings.arguments! as Mess),
+          );
+        case notifications:
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => NotificationsScreen(
+              mess: settings.arguments! as Mess,
+              accountsController: accountsController,
+            ),
           );
         case help:
           return MaterialPageRoute<void>(

@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../accounts/domain/accounts.dart';
+import '../../accounts/presentation/accounts_controller.dart';
 import '../../mess/domain/mess.dart';
 import '../../mess/presentation/mess_controller.dart';
 
@@ -499,7 +501,193 @@ class _NoticeScreenState extends State<NoticeScreen> {
   }
 }
 
-/// Simple help page.
+/// Auto notification feed: every meal/bazar/deposit/expense entry
+/// creates one card (trigger in the database). Mess Manager-style
+/// cards: colored circle with emoji, title, footer kind + time.
+class NotificationsScreen extends StatefulWidget {
+  const NotificationsScreen({
+    super.key,
+    required this.mess,
+    required this.accountsController,
+  });
+  final Mess mess;
+  final AccountsController accountsController;
+  @override
+  State<NotificationsScreen> createState() => _NotificationsScreenState();
+}
+
+class _NotificationsScreenState extends State<NotificationsScreen> {
+  late Future<List<MessNotification>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = widget.accountsController.notifications(widget.mess.id);
+  }
+
+  (String, Color, String) _style(String kind) => switch (kind) {
+    'meal' => ('🍲', const Color(0xFFEDE9FE), 'মিল'),
+    'deposit' => ('💰', const Color(0xFFDCFCE7), 'জমা'),
+    'bazar' => ('🛒', const Color(0xFFFFE4E6), 'বাজার খরচ'),
+    'expense' => ('🧾', const Color(0xFFFFEDD5), 'অন্যান্য খরচ'),
+    _ => ('📢', const Color(0xFFDBEAFE), 'নোটিশ'),
+  };
+
+  String _when(DateTime t) {
+    final local = t.toLocal();
+    final h = local.hour % 12 == 0 ? 12 : local.hour % 12;
+    final m = local.minute.toString().padLeft(2, '0');
+    return '${local.day}/${local.month}/${local.year} '
+        '$h:$m ${local.hour < 12 ? 'AM' : 'PM'}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Notification'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: () => setState(() {
+              _future = widget.accountsController.notifications(widget.mess.id);
+            }),
+          ),
+        ],
+      ),
+      body: FutureBuilder<List<MessNotification>>(
+        future: _future,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return const Center(
+              child: Text('Notification আনা যায়নি। আবার চেষ্টা করুন।'),
+            );
+          }
+          final rows = snapshot.data ?? const [];
+          if (rows.isEmpty) {
+            return const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text(
+                  'এখনো কোনো notification নেই।\nমিল, বাজার, জমা বা খরচ যোগ হলেই এখানে দেখা যাবে।',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: AppColors.textSecondary),
+                ),
+              ),
+            );
+          }
+          return ListView.builder(
+            padding: const EdgeInsets.all(16),
+            itemCount: rows.length,
+            itemBuilder: (context, i) {
+              final row = rows[i];
+              final (emoji, circleColor, kindLabel) = _style(row.kind);
+              return Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: AppColors.border),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x0F292524),
+                      blurRadius: 14,
+                      offset: Offset(0, 5),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 58,
+                          height: 58,
+                          decoration: BoxDecoration(
+                            color: circleColor,
+                            shape: BoxShape.circle,
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            emoji,
+                            style: const TextStyle(fontSize: 27),
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                row.title,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                row.body,
+                                style: const TextStyle(
+                                  color: AppColors.textSecondary,
+                                  height: 1.35,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.notifications_none,
+                          size: 15,
+                          color: AppColors.textSecondary,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          kindLabel,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        const Spacer(),
+                        const Icon(
+                          Icons.schedule,
+                          size: 15,
+                          color: AppColors.textSecondary,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          _when(row.createdAt),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Help page with expandable FAQ.
 class HelpScreen extends StatelessWidget {
   const HelpScreen({super.key});
 
@@ -507,23 +695,56 @@ class HelpScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     const items = [
       (
-        'মেস তৈরি / যোগ দেওয়া',
-        'ম্যানেজার মেস তৈরি করে invite link পাঠাবেন। link-এ tap করলেই সদস্য যোগ দিতে পারবে।',
+        'মিল আড্ডা কি সম্পূর্ণ free?',
+        'হ্যাঁ। মিল, বাজার, জমা, PDF রিপোর্ট, চ্যাট, বাজার ডিউটি, নোটিশ — '
+            'সব feature সবার জন্য free। কোনো subscription বা premium প্যাকেজ নেই।',
       ),
       (
-        'মিল, বাজার, জমা',
-        'শুধু ম্যানেজার হিসাব যোগ করতে পারবেন। সদস্যরা সব হিসাব দেখতে পারবেন।',
+        'মেস তৈরি / যোগ দেবো কীভাবে?',
+        'ম্যানেজার মেস তৈরি করে invite link পাঠাবেন। link-এ tap করে '
+            'register/login করলেই সদস্য হিসেবে যোগ দেওয়া যাবে। '
+            'একজন একটি মেসেই থাকতে পারবেন।',
       ),
       (
-        'মিল রেট',
-        'মোট বাজার ÷ মোট মিল = মিল রেট। সবার খরচ অটোমেটিক হিসাব হয়।',
+        'কে হিসাব যোগ করতে পারবে?',
+        'শুধু ম্যানেজার মিল, বাজার, জমা আর খরচ যোগ করতে পারবেন। '
+            'সাধারণ সদস্যরা সব হিসাব, নিজের ব্যালান্স, রিপোর্ট আর '
+            'notification দেখতে পারবেন, কিন্তু হিসাব বদলাতে পারবেন না।',
       ),
-      ('পাওনা / বাকি', 'জমা থেকে খরচ বাদ দিলে পাওনা বা বাকি বের হয়।'),
       (
-        'মাস বন্ধ',
-        'মাস শেষে ম্যানেজার হিসাব বন্ধ করলে ওই মাসে আর বদলানো যাবে না।',
+        'মিল রেট কীভাবে হিসাব হয়?',
+        'মিল রেট = মোট বাজার খরচ ÷ মোট মিল। যেমন বাজার ১৮,০০০ টাকা '
+            'আর মোট মিল ৩০০ হলে রেট ৬০ টাকা। প্রত্যেকের মিল খরচ = '
+            'নিজের মিল × রেট।',
       ),
-      ('যোগাযোগ', 'miladda@rayhanabedin.tech'),
+      (
+        'সকাল/দুপুর/রাত মিল কীভাবে বসাবো?',
+        'মিল যোগ করার screen-এ সবার নামের নিচে সকাল, দুপুর, রাত — '
+            'তিন বেলায় +/− button আছে। প্রতিবার + চাপলে ০.৫ মিল বাড়ে। '
+            'যে বেলা খায়নি সেখানে ০ রাখুন।',
+      ),
+      (
+        'অন্যান্য খরচ কার মধ্যে ভাগ হবে?',
+        'খরচ যোগ করার সময় select করা সদস্যদের মধ্যেই খরচটা সমান ভাগ হবে। '
+            'কাউকে select না করলে সবার মধ্যে ভাগ হবে।',
+      ),
+      (
+        'পাওনা / বাকি মানে কী?',
+        'জমা থেকে মিল খরচ আর অন্যান্য খরচের ভাগ বাদ দিলে ব্যালান্স বের হয়। '
+            'ধনাত্মক হলে পাওনা (সে মেস থেকে টাকা ফেরত পাবে), '
+            'ঋণাত্মক হলে বাকি (তাকে টাকা দিতে হবে)।',
+      ),
+      (
+        'মাস বন্ধ করলে কী হয়?',
+        'মাস শেষে ম্যানেজার হিসাব বন্ধ করলে ওই মাসে আর কোনো হিসাব '
+            'যোগ বা মোছা যাবে না। দরকার হলে ম্যানেজার আবার মাস খুলতে পারবেন।',
+      ),
+      (
+        'PDF রিপোর্ট কীভাবে পাবো?',
+        'মেনু থেকে মাসিক রিপোর্টে যান, তারপর PDF রিপোর্ট button-এ tap করুন। '
+            'সবার মিল, জমা, খরচ আর পাওনা-বাকি এক PDF-এ share করা যাবে।',
+      ),
+      ('যোগাযোগ', 'কোনো সমস্যা হলে mail করুন: miladda@rayhanabedin.tech'),
     ];
     return Scaffold(
       appBar: AppBar(title: const Text('সাহায্য')),
@@ -533,26 +754,30 @@ class HelpScreen extends StatelessWidget {
           for (final item in items)
             Container(
               margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(color: AppColors.border),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: ExpansionTile(
+                shape: const Border(),
+                collapsedShape: const Border(),
+                title: Text(
+                  item.$1,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                expandedCrossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    item.$1,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
                     item.$2,
-                    style: const TextStyle(color: AppColors.textSecondary),
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      height: 1.45,
+                    ),
                   ),
                 ],
               ),
