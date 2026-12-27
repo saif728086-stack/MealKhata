@@ -49,18 +49,28 @@ class _MilAddaAppState extends State<MilAddaApp> {
     super.dispose();
   }
 
+  String _initialRoute() {
+    final platformRoute =
+        WidgetsBinding.instance.platformDispatcher.defaultRouteName;
+    final joinAt = platformRoute.indexOf('/join/');
+    if (joinAt >= 0) {
+      return platformRoute.substring(joinAt);
+    }
+    final signedIn =
+        SupabaseConfig.initialized &&
+        Supabase.instance.client.auth.currentSession != null;
+    return signedIn ? AppRoutes.dashboard : AppRoutes.welcome;
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: AppConstants.appNameBn,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      // A signed-in user goes straight to the dashboard.
-      initialRoute:
-          SupabaseConfig.initialized &&
-              Supabase.instance.client.auth.currentSession != null
-          ? AppRoutes.dashboard
-          : AppRoutes.welcome,
+      // An invite link (miladda://join/CODE) wins over everything;
+      // otherwise a signed-in user goes straight to the dashboard.
+      initialRoute: _initialRoute(),
       onGenerateRoute: AppRoutes.onGenerateRoute(
         _authController,
         _messController,

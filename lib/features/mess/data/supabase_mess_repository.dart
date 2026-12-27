@@ -164,18 +164,29 @@ class SupabaseMessRepository implements MessRepository {
   @override
   Future<List<MessMember>> members(String messId) async {
     try {
+      // No direct foreign key mess_members -> profiles, so the
+      // names come from a second query instead of an embed.
       final rows = await _client
           .from('mess_members')
-          .select('role, profiles(full_name)')
+          .select('user_id, role')
           .eq('mess_id', messId)
           .eq('status', 'active');
+      final ids = [for (final row in rows) row['user_id'] as String];
+      final names = <String, String>{};
+      if (ids.isNotEmpty) {
+        final profiles = await _client
+            .from('profiles')
+            .select('id, full_name')
+            .inFilter('id', ids);
+        for (final profile in profiles) {
+          names[profile['id'] as String] =
+              profile['full_name'] as String? ?? '';
+        }
+      }
       return [
         for (final row in rows)
           MessMember(
-            name:
-                (row['profiles'] as Map<String, dynamic>?)?['full_name']
-                    as String? ??
-                '',
+            name: names[row['user_id'] as String] ?? '',
             role: switch (row['role'] as String?) {
               'manager' => MessRole.manager,
               _ => MessRole.member,
