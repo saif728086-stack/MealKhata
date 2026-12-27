@@ -17,11 +17,15 @@ alter table public.mess_members
   check (status in ('active', 'pending', 'removed'));
 
 -- 2. Notification kinds for join requests / approvals.
+-- Live table predates migration 00007 (has type/actor_id/is_read,
+-- no kind), so add kind first; existing rows get 'notice'.
+alter table public.mess_notifications
+  add column if not exists kind text not null default 'notice';
 alter table public.mess_notifications
   drop constraint if exists mess_notifications_kind_check;
 alter table public.mess_notifications
   add constraint mess_notifications_kind_check
-  check (kind in ('meal', 'bazar', 'deposit', 'expense',
+  check (kind in ('meal', 'bazar', 'deposit', 'expense', 'notice',
                   'join_request', 'join_approved'));
 
 -- 3. Pending user can see own membership row and the mess name
