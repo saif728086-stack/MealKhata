@@ -10,6 +10,8 @@ import '../../features/mess/presentation/create_mess_screen.dart';
 import '../../features/mess/presentation/join_mess_screen.dart';
 import '../../features/mess/domain/mess.dart';
 import '../../features/mess/presentation/mess_controller.dart';
+import '../../features/accounts/presentation/accounts_controller.dart';
+import '../../features/accounts/presentation/add_entry_screen.dart';
 import '../../features/auth/presentation/profile_screen.dart';
 import '../../features/mess/presentation/manager_panel_screen.dart';
 import '../../features/mess/presentation/mess_details_screen.dart';
@@ -33,10 +35,12 @@ abstract final class AppRoutes {
   static const String messDetails = '/mess-details';
   static const String managerPanel = '/manager-panel';
   static const String profile = '/profile';
+  static const String addEntry = '/add-entry';
 
   static Route<dynamic> Function(RouteSettings) onGenerateRoute(
     AuthController authController,
     MessController messController,
+    AccountsController accountsController,
   ) {
     return (settings) {
       // Invite link: miladda://join/CODE arrives as route /join/CODE.
@@ -91,8 +95,11 @@ abstract final class AppRoutes {
         case managerPanel:
           return MaterialPageRoute<void>(
             settings: settings,
-            builder: (_) =>
-                ManagerPanelScreen(mess: settings.arguments! as Mess),
+            builder: (_) => ManagerPanelScreen(
+              mess: settings.arguments! as Mess,
+              accountsController: accountsController,
+              messController: messController,
+            ),
           );
         case profile:
           return MaterialPageRoute<void>(
@@ -102,12 +109,24 @@ abstract final class AppRoutes {
               mess: settings.arguments as Mess?,
             ),
           );
+        case addEntry:
+          final args = settings.arguments! as (EntryKind, Mess);
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => AddEntryScreen(
+              kind: args.$1,
+              mess: args.$2,
+              accountsController: accountsController,
+              messController: messController,
+            ),
+          );
         case dashboard:
           return MaterialPageRoute<void>(
             settings: settings,
             builder: (_) => DashboardScreen(
               authController: authController,
               messController: messController,
+              accountsController: accountsController,
             ),
           );
         case welcome:

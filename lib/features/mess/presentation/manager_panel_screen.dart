@@ -3,16 +3,31 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../accounts/presentation/accounts_controller.dart';
+import '../../accounts/presentation/add_entry_screen.dart';
 import '../domain/mess.dart';
+import 'mess_controller.dart';
 
 /// Manager panel: daily work, member management, month & settings.
 ///
 /// Actions whose steps have not landed yet say so honestly instead
 /// of pretending to work.
 class ManagerPanelScreen extends StatelessWidget {
-  const ManagerPanelScreen({super.key, required this.mess});
+  const ManagerPanelScreen({
+    super.key,
+    required this.mess,
+    required this.accountsController,
+    required this.messController,
+  });
 
   final Mess mess;
+  final AccountsController accountsController;
+  final MessController messController;
+
+  VoidCallback _add(BuildContext context, EntryKind kind) =>
+      () =>
+          Navigator.of(context)
+              .pushNamed(AppRoutes.addEntry, arguments: (kind, mess));
 
   void _comingSoon(BuildContext context) {
     ScaffoldMessenger.of(context)
@@ -48,7 +63,12 @@ class ManagerPanelScreen extends StatelessWidget {
               'বাজারের টাকার হিসাব',
               null,
             ),
-            (Icons.payments_outlined, 'জমা যোগ করুন', 'সদস্যের টাকা জমা', null),
+            (
+              Icons.payments_outlined,
+              'জমা যোগ করুন',
+              'সদস্যের টাকা জমা',
+              _add(context, EntryKind.deposit),
+            ),
             (
               Icons.receipt_long_outlined,
               'অন্যান্য খরচ',

@@ -42,7 +42,9 @@ class Mess {
 
 /// One member of a mess, as the UI needs to know them.
 class MessMember {
-  const MessMember({required this.name, required this.role});
+  const MessMember({this.id = '', required this.name, required this.role});
+
+  final String id;
 
   final String name;
   final MessRole role;

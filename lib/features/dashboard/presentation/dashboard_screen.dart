@@ -4,6 +4,8 @@ import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../accounts/presentation/accounts_controller.dart';
+import '../../accounts/presentation/add_entry_screen.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../mess/domain/mess.dart';
 import '../../mess/presentation/mess_action_button.dart';
@@ -21,10 +23,12 @@ class DashboardScreen extends StatefulWidget {
     super.key,
     required this.authController,
     required this.messController,
+    required this.accountsController,
   });
 
   final AuthController authController;
   final MessController messController;
+  final AccountsController accountsController;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -34,8 +38,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      widget.messController.loadMyMesses();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await widget.messController.loadMyMesses();
+      final messes = widget.messController.myMesses;
+      if (messes.isNotEmpty) {
+        await widget.accountsController.loadSummary(messes.first.id);
+      }
     });
   }
 
@@ -71,7 +79,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Scaffold(
       body: SafeArea(
         child: ListenableBuilder(
-          listenable: widget.messController,
+          listenable: Listenable.merge([
+            widget.messController,
+            widget.accountsController,
+          ]),
           builder: (context, _) {
             final controller = widget.messController;
             final mess = controller.myMesses.isEmpty
@@ -135,6 +146,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
       bottomNavigationBar: _bottomNav(),
     );
   }
+
+  String _fmt(double value) {
+    const digits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+    final text = value.toStringAsFixed(2);
+    return text.split('').map((c) {
+      final i = int.tryParse(c);
+      return i == null ? c : digits[i];
+    }).join();
+  }
+
+  String _fmtInt(double value) => _fmt(value).split('.')[0];
 
   Widget _header(String name, Mess? mess) {
     return Row(
@@ -241,7 +263,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             color: const Color(0xFFDCFCE7),
             borderRadius: BorderRadius.circular(18),
           ),
-          child: const Row(
+          child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.circle, size: 8, color: AppColors.success),
@@ -270,7 +292,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _summaryCards(Mess mess) {
     return SizedBox(
-      height: 340,
+      height: 312,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -404,10 +426,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ],
                         ),
                         const Spacer(),
-                        const Text(
-                          '০.০০',
-                          style: TextStyle(
-                            fontSize: 26,
+                        Text(
+                          _fmt(widget.accountsController.summary.mealRate),
+                          style: const TextStyle(
+                            fontSize: 22,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -418,17 +440,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             color: AppColors.textSecondary,
                           ),
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 6),
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 10,
-                            vertical: 6,
+                            vertical: 4,
                           ),
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: const Row(
+                          child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
@@ -439,7 +461,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 ),
                               ),
                               Text(
-                                '০',
+                                _fmtInt(
+                                  widget.accountsController.summary.totalMeals,
+                                ),
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
@@ -477,9 +501,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ),
                         ),
                         const Spacer(),
-                        const Text(
-                          '০.০০',
-                          style: TextStyle(
+                        Text(
+                          _fmt(widget.accountsController.summary.totalDeposits),
+                          style: const TextStyle(
                             fontSize: 24,
                             fontWeight: FontWeight.w700,
                           ),
@@ -523,9 +547,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   style: TextStyle(fontSize: 14, color: Color(0xFFFFEDD5)),
                 ),
                 const SizedBox(height: 6),
-                const Text(
-                  '০.০০',
-                  style: TextStyle(
+                Text(
+                  _fmt(widget.accountsController.summary.myBalance),
+                  style: const TextStyle(
                     fontSize: 31,
                     fontWeight: FontWeight.w700,
                     color: Colors.white,
@@ -538,9 +562,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 const SizedBox(height: 14),
                 Row(
                   children: [
-                    _chip('জমা ০.০০'),
+                    _chip(
+                      'জমা ${_fmt(widget.accountsController.summary.myDeposits)}',
+                    ),
                     const SizedBox(width: 10),
-                    _chip('খরচ ০.০০'),
+                    _chip(
+                      'খরচ ${_fmt(widget.accountsController.summary.myCost)}',
+                    ),
                   ],
                 ),
               ],
@@ -562,12 +590,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     valueColor: const AlwaysStoppedAnimation(Colors.white),
                   ),
                 ),
-                const Column(
+                Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      '০.০০',
-                      style: TextStyle(
+                      _fmt(widget.accountsController.summary.myMeals),
+                      style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
@@ -606,19 +634,42 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _quickActions() {
+    final mess = widget.messController.myMesses.first;
     final actions = [
-      (Icons.soup_kitchen_outlined, 'মিল দিন', const Color(0xFFEDE9FF)),
-      (Icons.payments_outlined, 'টাকা জমা', const Color(0xFFE8FAF0)),
-      (Icons.shopping_cart_outlined, 'বাজার খরচ', const Color(0xFFFFE4E6)),
-      (Icons.restaurant_outlined, 'মিল হিসাব', const Color(0xFFFEF9C3)),
+      (
+        Icons.soup_kitchen_outlined,
+        'মিল দিন',
+        const Color(0xFFEDE9FF),
+        EntryKind.meal,
+      ),
+      (
+        Icons.payments_outlined,
+        'টাকা জমা',
+        const Color(0xFFE8FAF0),
+        EntryKind.deposit,
+      ),
+      (
+        Icons.shopping_cart_outlined,
+        'বাজার খরচ',
+        const Color(0xFFFFE4E6),
+        EntryKind.bazar,
+      ),
+      (
+        Icons.receipt_long_outlined,
+        'অন্যান্য খরচ',
+        const Color(0xFFFEF9C3),
+        EntryKind.expense,
+      ),
     ];
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        for (final (icon, label, color) in actions)
+        for (final (icon, label, color, kind) in actions)
           InkWell(
             borderRadius: BorderRadius.circular(36),
-            onTap: _comingSoon,
+            onTap: () =>
+                Navigator.of(context)
+                    .pushNamed(AppRoutes.addEntry, arguments: (kind, mess)),
             child: Column(
               children: [
                 Container(

@@ -3,6 +3,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/config/supabase_config.dart';
 import '../core/constants/app_constants.dart';
+import '../features/accounts/data/supabase_accounts_repository.dart';
+import '../features/accounts/domain/accounts.dart';
+import '../features/accounts/presentation/accounts_controller.dart';
 import '../features/auth/data/supabase_auth_repository.dart';
 import '../features/auth/domain/auth_repository.dart';
 import '../features/auth/presentation/auth_controller.dart';
@@ -24,11 +27,17 @@ import 'theme/app_theme.dart';
 /// available yet and the app says so honestly instead of
 /// pretending they worked.
 class MilAddaApp extends StatefulWidget {
-  const MilAddaApp({super.key, this.authRepository, this.messRepository});
+  const MilAddaApp({
+    super.key,
+    this.authRepository,
+    this.messRepository,
+    this.accountsRepository,
+  });
 
   /// Optional repository overrides, used by tests and previews.
   final AuthRepository? authRepository;
   final MessRepository? messRepository;
+  final AccountsRepository? accountsRepository;
 
   @override
   State<MilAddaApp> createState() => _MilAddaAppState();
@@ -41,11 +50,15 @@ class _MilAddaAppState extends State<MilAddaApp> {
   late final MessController _messController = MessController(
     widget.messRepository ?? const SupabaseMessRepository(),
   );
+  late final AccountsController _accountsController = AccountsController(
+    widget.accountsRepository ?? const SupabaseAccountsRepository(),
+  );
 
   @override
   void dispose() {
     _authController.dispose();
     _messController.dispose();
+    _accountsController.dispose();
     super.dispose();
   }
 
@@ -74,6 +87,7 @@ class _MilAddaAppState extends State<MilAddaApp> {
       onGenerateRoute: AppRoutes.onGenerateRoute(
         _authController,
         _messController,
+        _accountsController,
       ),
     );
   }

@@ -186,6 +186,7 @@ class SupabaseMessRepository implements MessRepository {
       return [
         for (final row in rows)
           MessMember(
+            id: row['user_id'] as String,
             name: names[row['user_id'] as String] ?? '',
             role: switch (row['role'] as String?) {
               'manager' => MessRole.manager,
