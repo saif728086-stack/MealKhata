@@ -53,7 +53,9 @@ class SupabaseAuthRepository implements AuthRepository {
         'ইমেইল confirm করা হয়নি। ইমেইলের link-এ tap করুন।',
       );
     }
-    if (message.contains('password')) {
+    if (message.contains('weak') ||
+        message.contains('at least') ||
+        message.contains('too short')) {
       return const AuthFailure('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।');
     }
     if (message.contains('rate limit') || message.contains('too many')) {
