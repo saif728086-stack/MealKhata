@@ -1,0 +1,203 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../app/routes/app_routes.dart';
+import '../../../app/theme/app_colors.dart';
+import '../domain/mess.dart';
+
+/// Manager panel: daily work, member management, month & settings.
+///
+/// Actions whose steps have not landed yet say so honestly instead
+/// of pretending to work.
+class ManagerPanelScreen extends StatelessWidget {
+  const ManagerPanelScreen({super.key, required this.mess});
+
+  final Mess mess;
+
+  void _comingSoon(BuildContext context) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('এই সুবিধা শীঘ্রই আসছে')));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isManager = mess.myRole == MessRole.manager;
+    return Scaffold(
+      appBar: AppBar(title: const Text('ম্যানেজার প্যানেল')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
+        children: [
+          Text(
+            mess.name,
+            style: const TextStyle(
+              fontSize: 15,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 18),
+          _section(context, 'প্রতিদিনের কাজ', [
+            (
+              Icons.soup_kitchen_outlined,
+              'মিল যোগ করুন',
+              'আজকের মিল বসান',
+              null,
+            ),
+            (
+              Icons.shopping_cart_outlined,
+              'বাজার খরচ যোগ করুন',
+              'বাজারের টাকার হিসাব',
+              null,
+            ),
+            (Icons.payments_outlined, 'জমা যোগ করুন', 'সদস্যের টাকা জমা', null),
+            (
+              Icons.receipt_long_outlined,
+              'অন্যান্য খরচ',
+              'বিদ্যুৎ, গ্যাস, ওয়াইফাই',
+              null,
+            ),
+          ]),
+          _section(context, 'সদস্য ব্যবস্থাপনা', [
+            (
+              Icons.people_outline,
+              'সব সদস্য',
+              'তালিকা ও ব্যালান্স',
+              () =>
+                  Navigator.of(context)
+                      .pushNamed(AppRoutes.messDetails, arguments: mess),
+            ),
+            if (mess.code != null)
+              (
+                Icons.link,
+                'যোগ দেওয়ার link কপি করুন',
+                'কোড: ${mess.code}',
+                () async {
+                  await Clipboard.setData(
+                    ClipboardData(text: 'miladda://join/${mess.code}'),
+                  );
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Link কপি হয়েছে')),
+                    );
+                  }
+                },
+              ),
+            if (isManager)
+              (
+                Icons.person_remove_outlined,
+                'সদস্য সরান',
+                'মেস থেকে বাদ দিন',
+                null,
+              ),
+            if (isManager)
+              (
+                Icons.workspace_premium_outlined,
+                'ম্যানেজার বদলান',
+                'দায়িত্ব হস্তান্তর',
+                null,
+              ),
+          ]),
+          _section(context, 'মাস ও সেটিংস', [
+            (
+              Icons.calendar_month_outlined,
+              'নতুন মাস শুরু করুন',
+              'হিসাব বন্ধ করে নতুন মাস',
+              null,
+            ),
+            (Icons.campaign_outlined, 'নোটিশ দিন', 'সব সদস্যকে জানান', null),
+            (Icons.settings_outlined, 'মেস সেটিংস', 'নাম, ঠিকানা বদলান', null),
+          ]),
+        ],
+      ),
+    );
+  }
+
+  Widget _section(
+    BuildContext context,
+    String title,
+    List<(IconData, String, String, VoidCallback?)> items,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: AppColors.primaryDark,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            children: [
+              for (var i = 0; i < items.length; i++) ...[
+                InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: items[i].$4 ?? () => _comingSoon(context),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 13,
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 38,
+                          height: 38,
+                          decoration: const BoxDecoration(
+                            color: AppColors.primarySoft,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            items[i].$1,
+                            size: 19,
+                            color: AppColors.primaryDark,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                items[i].$2,
+                                style: const TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              Text(
+                                items[i].$3,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(
+                          Icons.chevron_right,
+                          color: AppColors.textSecondary,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (i < items.length - 1)
+                  const Divider(height: 1, indent: 68, endIndent: 16),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 22),
+      ],
+    );
+  }
+}

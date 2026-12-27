@@ -87,7 +87,6 @@ void main() {
     ) async {
       await pumpApp(tester, MockMessRepository());
       await openMyMess(tester);
-      expect(find.text('আমার মেস'), findsOneWidget);
       expect(find.text('এখনো কোনো মেস তৈরি করা হয়নি'), findsOneWidget);
       expect(find.text('মেস তৈরি করুন / মেসে যোগ দিন'), findsOneWidget);
     });
@@ -235,11 +234,14 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('বন্ধু মেস'), findsOneWidget);
-    expect(find.text('আপনি ইতিমধ্যে একটি মেসে আছেন'), findsOneWidget);
-    // Tapping the mess opens details with the member list.
-    await tester.tap(find.text('বন্ধু মেস'));
+    // Details link opens the member list.
+    await tester.tap(find.text('বিস্তারিত হিসাব →'));
     await tester.pumpAndSettle();
     expect(find.text('সদস্যরা'), findsOneWidget);
     expect(find.text('নমুনা সদস্য'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('কুইক অ্যাকশন'), 200);
+    expect(find.text('কুইক অ্যাকশন'), findsOneWidget);
   });
 }

@@ -157,7 +157,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'লগইন করুন'));
     await tester.pumpAndSettle();
 
-    expect(find.text('আমার মেস'), findsOneWidget);
+    expect(find.text('এখনো কোনো মেস তৈরি করা হয়নি'), findsOneWidget);
     expect(find.text('এখনো কোনো মেস তৈরি করা হয়নি'), findsOneWidget);
   });
 
@@ -182,7 +182,7 @@ void main() {
 
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
-    expect(find.text('আমার মেস'), findsOneWidget);
+    expect(find.text('এখনো কোনো মেস তৈরি করা হয়নি'), findsOneWidget);
   });
 
   testWidgets('auth failure shows Bengali error banner', (tester) async {

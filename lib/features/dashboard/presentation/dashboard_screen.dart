@@ -1,20 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes/app_routes.dart';
-import '../../../core/constants/app_constants.dart';
+import '../../../app/theme/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../auth/presentation/auth_controller.dart';
+import '../../mess/domain/mess.dart';
 import '../../mess/presentation/mess_action_button.dart';
-import '../../mess/presentation/mess_card.dart';
 import '../../mess/presentation/mess_controller.dart';
 import '../../mess/presentation/mess_error_banner.dart';
 
-/// Dashboard: welcome plus the user's real messes.
+/// Dashboard in the approved design (2026-12-27): profile header,
+/// month pill, pastel summary cards, gradient "আমার হিসাব" card,
+/// quick actions and bottom navigation.
 ///
-/// Loads the signed-in user's messes from the backend and shows
-/// them right away; the empty state appears only when the user
-/// truly has no mess. No figures are invented here.
+/// Figures show ০.০০ until the meal/bazar/deposit steps land;
+/// nothing is invented.
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
     super.key,
@@ -46,45 +47,55 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  void _comingSoon() {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('এই সুবিধা শীঘ্রই আসছে')));
+  }
+
+  String get _monthLabel {
+    const months = [
+      'জানুয়ারি',
+      'ফেব্রুয়ারি',
+      'মার্চ',
+      'এপ্রিল',
+      'মে',
+      'জুন',
+      'জুলাই',
+      'আগস্ট',
+      'সেপ্টেম্বর',
+      'অক্টোবর',
+      'নভেম্বর',
+      'ডিসেম্বর',
+    ];
+    final now = DateTime.now();
+    return '${months[now.month - 1]} ${now.year}';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
+    final user = widget.authController.currentUser;
+    final name = (user?.name.isNotEmpty ?? false) ? user!.name : 'সদস্য';
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(AppConstants.appNameBn),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.logout),
-            tooltip: 'লগআউট',
-            onPressed: _logout,
-          ),
-        ],
-      ),
       body: SafeArea(
         child: ListenableBuilder(
           listenable: widget.messController,
           builder: (context, _) {
             final controller = widget.messController;
+            final mess = controller.myMesses.isEmpty
+                ? null
+                : controller.myMesses.first;
             return ListView(
-              padding: const EdgeInsets.all(AppSpacing.screenPadding),
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
               children: [
-                Text('মিল আড্ডায় স্বাগতম', style: textTheme.headlineMedium),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  'মেসের সদস্য, প্রতিদিনের মিল, বাজার খরচ আর জমা টাকার '
-                  'হিসাব এক জায়গায় সহজে রাখুন।',
-                  style: textTheme.bodyMedium,
-                ),
-                const SizedBox(height: AppSpacing.xxxl),
-                const SectionHeading(title: 'আমার মেস'),
-                const SizedBox(height: AppSpacing.lg),
+                _header(name, mess),
+                const SizedBox(height: 18),
                 if (controller.isLoadingMesses)
                   const Padding(
-                    padding: EdgeInsets.symmetric(vertical: AppSpacing.xxxl),
+                    padding: EdgeInsets.symmetric(vertical: 48),
                     child: AppLoadingIndicator(),
                   )
-                else if (controller.myMesses.isEmpty)
+                else if (mess == null) ...[
                   const AppCard(
                     padding: EdgeInsets.symmetric(
                       horizontal: AppSpacing.xl,
@@ -97,12 +108,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           'মেস তৈরি করলেই এখানে সদস্য, মিল আর মাসের '
                           'হিসাবের সারসংক্ষেপ দেখা যাবে।',
                     ),
-                  )
-                else
-                  for (final mess in controller.myMesses) ...[
-                    MessCard(mess: mess),
-                    const SizedBox(height: AppSpacing.md),
-                  ],
+                  ),
+                  const SizedBox(height: AppSpacing.xl),
+                  MessActionButton(controller: controller),
+                ] else ...[
+                  _monthRow(mess),
+                  const SizedBox(height: 16),
+                  _summaryCards(mess),
+                  const SizedBox(height: 16),
+                  _myAccountCard(),
+                  const SizedBox(height: 22),
+                  const Text(
+                    'কুইক অ্যাকশন',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 14),
+                  _quickActions(),
+                ],
                 if (controller.errorMessage != null) ...[
                   const SizedBox(height: AppSpacing.lg),
                   MessErrorBanner(message: controller.errorMessage!),
@@ -113,11 +135,562 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     onPressed: controller.loadMyMesses,
                   ),
                 ],
-                const SizedBox(height: AppSpacing.xxl),
-                MessActionButton(controller: controller),
               ],
             );
           },
+        ),
+      ),
+      bottomNavigationBar: _bottomNav(),
+    );
+  }
+
+  Widget _header(String name, Mess? mess) {
+    return Row(
+      children: [
+        _iconBox(
+          Icons.menu,
+          onTap: () {
+            if (mess != null) {
+              Navigator.of(context)
+                  .pushNamed(AppRoutes.managerPanel, arguments: mess);
+            }
+          },
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                name,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              Text(
+                mess?.myRole?.labelBn ?? 'মিল আড্ডা',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.primaryDark,
+                ),
+              ),
+            ],
+          ),
+        ),
+        _iconBox(Icons.chat_bubble_outline, onTap: _comingSoon),
+        const SizedBox(width: 10),
+        CircleAvatar(
+          radius: 22,
+          backgroundColor: AppColors.primary,
+          child: Text(
+            name.characters.first,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w700,
+              fontSize: 17,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _iconBox(IconData icon, {required VoidCallback onTap}) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Icon(icon, size: 21, color: AppColors.textPrimary),
+        ),
+      ),
+    );
+  }
+
+  Widget _monthRow(Mess mess) {
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: AppColors.textPrimary,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.calendar_month, size: 15, color: Colors.white),
+              const SizedBox(width: 6),
+              Text(
+                _monthLabel,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 10),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: const Color(0xFFDCFCE7),
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.circle, size: 8, color: AppColors.success),
+              SizedBox(width: 6),
+              Text(
+                'চলমান',
+                style: TextStyle(
+                  color: AppColors.success,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const Spacer(),
+        TextButton(
+          onPressed: () =>
+              Navigator.of(context)
+                  .pushNamed(AppRoutes.messDetails, arguments: mess),
+          child: const Text('বিস্তারিত হিসাব →'),
+        ),
+      ],
+    );
+  }
+
+  Widget _summaryCards(Mess mess) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            flex: 11,
+            child: Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF3E8),
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Icon(
+                      Icons.shield_outlined,
+                      color: Colors.white,
+                      size: 21,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    mess.name,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const Spacer(),
+                  const Text(
+                    '০.০০',
+                    style: TextStyle(fontSize: 32, fontWeight: FontWeight.w700),
+                  ),
+                  const Text(
+                    'মেস ব্যালান্স (টাকা)',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Material(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => Navigator.of(context)
+                          .pushNamed(AppRoutes.messDetails, arguments: mess),
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.people_outline,
+                              size: 19,
+                              color: AppColors.primaryDark,
+                            ),
+                            SizedBox(width: 8),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'সকল সদস্যের',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                                Text(
+                                  'হিসাব',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            flex: 8,
+            child: Column(
+              children: [
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEBF4FF),
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(11),
+                              ),
+                              child: const Icon(
+                                Icons.calculate_outlined,
+                                size: 18,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            const Text(
+                              'মিল রেট',
+                              style: TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                          ],
+                        ),
+                        const Spacer(),
+                        const Text(
+                          '০.০০',
+                          style: TextStyle(
+                            fontSize: 26,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const Text(
+                          'টাকা / মিল',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'মোট মিল',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                              Text(
+                                '০',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE8FAF0),
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                          child: const Icon(
+                            Icons.savings_outlined,
+                            size: 18,
+                            color: AppColors.success,
+                          ),
+                        ),
+                        const Spacer(),
+                        const Text(
+                          '০.০০',
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const Text(
+                          'মোট জমা (টাকা)',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _myAccountCard() {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [AppColors.primaryDark, AppColors.primary],
+        ),
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'আমার হিসাব',
+                  style: TextStyle(fontSize: 14, color: Color(0xFFFFEDD5)),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  '০.০০',
+                  style: TextStyle(
+                    fontSize: 31,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+                const Text(
+                  'আমার ব্যালান্স (টাকা)',
+                  style: TextStyle(fontSize: 13, color: Color(0xFFFFEDD5)),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    _chip('জমা ০.০০'),
+                    const SizedBox(width: 10),
+                    _chip('খরচ ০.০০'),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          SizedBox(
+            width: 84,
+            height: 84,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                SizedBox(
+                  width: 84,
+                  height: 84,
+                  child: CircularProgressIndicator(
+                    value: 0,
+                    strokeWidth: 7,
+                    backgroundColor: Colors.white.withValues(alpha: 0.35),
+                    valueColor: const AlwaysStoppedAnimation(Colors.white),
+                  ),
+                ),
+                const Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '০.০০',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                    Text(
+                      'মোট মিল',
+                      style: TextStyle(fontSize: 11, color: Color(0xFFFFEDD5)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _chip(String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.25),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+          color: Colors.white,
+        ),
+      ),
+    );
+  }
+
+  Widget _quickActions() {
+    final actions = [
+      (Icons.soup_kitchen_outlined, 'মিল দিন', const Color(0xFFEDE9FF)),
+      (Icons.payments_outlined, 'টাকা জমা', const Color(0xFFE8FAF0)),
+      (Icons.shopping_cart_outlined, 'বাজার খরচ', const Color(0xFFFFE4E6)),
+      (Icons.restaurant_outlined, 'মিল হিসাব', const Color(0xFFFEF9C3)),
+    ];
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        for (final (icon, label, color) in actions)
+          InkWell(
+            borderRadius: BorderRadius.circular(36),
+            onTap: _comingSoon,
+            child: Column(
+              children: [
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: color,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(icon, size: 27, color: AppColors.textPrimary),
+                ),
+                const SizedBox(height: 8),
+                Text(label, style: const TextStyle(fontSize: 12.5)),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _bottomNav() {
+    final mess = widget.messController.myMesses.isEmpty
+        ? null
+        : widget.messController.myMesses.first;
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: AppColors.border)),
+      ),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              const Icon(Icons.grid_view_rounded, color: AppColors.primary),
+              IconButton(
+                icon: const Icon(Icons.home_outlined),
+                color: AppColors.textSecondary,
+                onPressed: () {},
+              ),
+              IconButton(
+                icon: const Icon(Icons.help_outline),
+                color: AppColors.textSecondary,
+                onPressed: _comingSoon,
+              ),
+              IconButton(
+                icon: const Icon(Icons.notifications_none),
+                color: AppColors.textSecondary,
+                onPressed: _comingSoon,
+              ),
+              IconButton(
+                icon: const Icon(Icons.person_outline),
+                color: AppColors.textSecondary,
+                onPressed: () {
+                  if (mess != null) {
+                    Navigator.of(context)
+                        .pushNamed(AppRoutes.managerPanel, arguments: mess);
+                  } else {
+                    _logout();
+                  }
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );

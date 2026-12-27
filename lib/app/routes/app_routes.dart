@@ -10,6 +10,7 @@ import '../../features/mess/presentation/create_mess_screen.dart';
 import '../../features/mess/presentation/join_mess_screen.dart';
 import '../../features/mess/domain/mess.dart';
 import '../../features/mess/presentation/mess_controller.dart';
+import '../../features/mess/presentation/manager_panel_screen.dart';
 import '../../features/mess/presentation/mess_details_screen.dart';
 import '../../features/mess/presentation/my_mess_screen.dart';
 
@@ -29,6 +30,7 @@ abstract final class AppRoutes {
   static const String createMess = '/create-mess';
   static const String joinMess = '/join-mess';
   static const String messDetails = '/mess-details';
+  static const String managerPanel = '/manager-panel';
 
   static Route<dynamic> Function(RouteSettings) onGenerateRoute(
     AuthController authController,
@@ -83,6 +85,12 @@ abstract final class AppRoutes {
               controller: messController,
               mess: settings.arguments! as Mess,
             ),
+          );
+        case managerPanel:
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) =>
+                ManagerPanelScreen(mess: settings.arguments! as Mess),
           );
         case dashboard:
           return MaterialPageRoute<void>(
