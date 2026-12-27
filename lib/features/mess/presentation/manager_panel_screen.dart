@@ -189,6 +189,30 @@ class ManagerPanelScreen extends StatelessWidget {
                   Navigator.of(context)
                       .pushNamed(AppRoutes.report, arguments: mess),
             ),
+            (
+              Icons.chat_bubble_outline,
+              'মেস চ্যাট',
+              'সদস্যদের সাথে কথা বলুন',
+              () =>
+                  Navigator.of(context)
+                      .pushNamed(AppRoutes.chat, arguments: mess),
+            ),
+            (
+              Icons.shopping_basket_outlined,
+              'বাজার ডিউটি',
+              'কার কবে বাজার',
+              () =>
+                  Navigator.of(context)
+                      .pushNamed(AppRoutes.duty, arguments: mess),
+            ),
+            (
+              Icons.campaign_outlined,
+              'নোটিশ বোর্ড',
+              'মেসের ঘোষণা',
+              () =>
+                  Navigator.of(context)
+                      .pushNamed(AppRoutes.notice, arguments: mess),
+            ),
             if (isManager)
               (
                 Icons.lock_outline,

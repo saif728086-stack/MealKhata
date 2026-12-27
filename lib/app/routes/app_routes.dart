@@ -13,6 +13,7 @@ import '../../features/mess/presentation/mess_controller.dart';
 import '../../features/accounts/presentation/accounts_controller.dart';
 import '../../features/accounts/presentation/add_entry_screen.dart';
 import '../../features/accounts/presentation/history_report_screens.dart';
+import '../../features/community/presentation/community_screens.dart';
 import '../../features/auth/presentation/profile_screen.dart';
 import '../../features/mess/presentation/manager_panel_screen.dart';
 import '../../features/mess/presentation/mess_details_screen.dart';
@@ -41,6 +42,10 @@ abstract final class AppRoutes {
   static const String addEntry = '/add-entry';
   static const String history = '/history';
   static const String report = '/report';
+  static const String chat = '/chat';
+  static const String duty = '/duty';
+  static const String notice = '/notice';
+  static const String help = '/help';
 
   static Route<dynamic> Function(RouteSettings) onGenerateRoute(
     AuthController authController,
@@ -147,6 +152,29 @@ abstract final class AppRoutes {
               mess: settings.arguments! as Mess,
               accountsController: accountsController,
             ),
+          );
+        case chat:
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => ChatScreen(mess: settings.arguments! as Mess),
+          );
+        case duty:
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => DutyScreen(
+              mess: settings.arguments! as Mess,
+              messController: messController,
+            ),
+          );
+        case notice:
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => NoticeScreen(mess: settings.arguments! as Mess),
+          );
+        case help:
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => const HelpScreen(),
           );
         case dashboard:
           return MaterialPageRoute<void>(

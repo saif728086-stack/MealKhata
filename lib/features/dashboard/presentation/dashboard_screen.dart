@@ -199,7 +199,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ],
           ),
         ),
-        _iconBox(Icons.chat_bubble_outline, onTap: _comingSoon),
+        _iconBox(
+          Icons.chat_bubble_outline,
+          onTap: mess == null
+              ? _comingSoon
+              : () =>
+                    Navigator.of(context)
+                        .pushNamed(AppRoutes.chat, arguments: mess),
+        ),
         const SizedBox(width: 10),
         CircleAvatar(
           radius: 22,
@@ -738,12 +745,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
               IconButton(
                 icon: const Icon(Icons.help_outline),
                 color: AppColors.textSecondary,
-                onPressed: _comingSoon,
+                onPressed: () =>
+                    Navigator.of(context).pushNamed(AppRoutes.help),
               ),
               IconButton(
                 icon: const Icon(Icons.notifications_none),
                 color: AppColors.textSecondary,
-                onPressed: _comingSoon,
+                onPressed: mess == null
+                    ? _comingSoon
+                    : () =>
+                          Navigator.of(context)
+                              .pushNamed(AppRoutes.notice, arguments: mess),
               ),
               IconButton(
                 icon: const Icon(Icons.person_outline),
