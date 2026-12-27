@@ -15,6 +15,17 @@ class SupabaseAccountsRepository implements AccountsRepository {
 
   AccountsFailure _map(Object error) {
     final text = error.toString();
+    if (text.contains('month_closed')) {
+      return const AccountsFailure(
+        'এই মাসের হিসাব বন্ধ করা হয়েছে। আগে মাস খুলুন।',
+      );
+    }
+    if (text.contains('manager_only')) {
+      return const AccountsFailure('শুধু ম্যানেজার এই কাজ করতে পারবেন।');
+    }
+    if (text.contains('cannot_remove_self')) {
+      return const AccountsFailure('নিজেকে সরানো যাবে না।');
+    }
     if (text.contains('row-level security') || text.contains('42501')) {
       return const AccountsFailure('শুধু ম্যানেজার হিসাব যোগ করতে পারবেন।');
     }
@@ -120,6 +131,148 @@ class SupabaseAccountsRepository implements AccountsRepository {
       throw _map(error);
     }
   }
+
+  @override
+  Future<List<AccountEntry>> history(String messId) async {
+    try {
+      final entries = <AccountEntry>[];
+      Future<void> load(String table, String title, String amountKey) async {
+        final rows = await _client
+            .from(table)
+            .select('id, entry_date, $amountKey')
+            .eq('mess_id', messId)
+            .order('entry_date', ascending: false)
+            .limit(50);
+        for (final row in rows as List) {
+          final map = Map<String, dynamic>.from(row as Map);
+          entries.add(
+            AccountEntry(
+              id: map['id'] as String,
+              table: table,
+              title: title,
+              amount: (map[amountKey] as num).toDouble(),
+              date: map['entry_date'] as String,
+            ),
+          );
+        }
+      }
+
+      await load('meal_entries', 'মিল', 'quantity');
+      await load('bazar_entries', 'বাজার খরচ', 'amount');
+      await load('deposits', 'জমা', 'amount');
+      await load('expenses', 'অন্যান্য খরচ', 'amount');
+      entries.sort((a, b) => b.date.compareTo(a.date));
+      return entries;
+    } catch (error) {
+      throw _map(error);
+    }
+  }
+
+  @override
+  Future<void> deleteEntry(String table, String id) async {
+    try {
+      await _client.from(table).delete().eq('id', id);
+    } catch (error) {
+      throw _map(error);
+    }
+  }
+
+  @override
+  Future<List<MemberBalance>> memberBalances(
+    String messId,
+    DateTime month,
+  ) async {
+    try {
+      final result = await _client.rpc(
+        'member_balances',
+        params: {
+          'p_mess_id': messId,
+          'p_year': month.year,
+          'p_month': month.month,
+        },
+      );
+      return [
+        for (final row in result as List)
+          () {
+            final map = Map<String, dynamic>.from(row as Map);
+            double n(String k) => (map[k] as num?)?.toDouble() ?? 0;
+            return MemberBalance(
+              userId: map['user_id'] as String,
+              name: (map['name'] as String?) ?? '',
+              role: (map['role'] as String?) ?? 'member',
+              meals: n('meals'),
+              deposits: n('deposits'),
+              cost: n('cost'),
+              balance: n('balance'),
+            );
+          }(),
+      ];
+    } catch (error) {
+      throw _map(error);
+    }
+  }
+
+  @override
+  Future<bool> monthClosed(String messId, DateTime month) async {
+    try {
+      final rows = await _client
+          .from('accounting_months')
+          .select('status')
+          .eq('mess_id', messId)
+          .eq('year', month.year)
+          .eq('month', month.month)
+          .limit(1);
+      if ((rows as List).isEmpty) return false;
+      return (rows.first as Map)['status'] == 'closed';
+    } catch (error) {
+      throw _map(error);
+    }
+  }
+
+  @override
+  Future<void> setMonthStatus(
+    String messId,
+    DateTime month,
+    bool closed,
+  ) async {
+    try {
+      await _client.rpc(
+        'set_month_status',
+        params: {
+          'p_mess_id': messId,
+          'p_year': month.year,
+          'p_month': month.month,
+          'p_status': closed ? 'closed' : 'open',
+        },
+      );
+    } catch (error) {
+      throw _map(error);
+    }
+  }
+
+  @override
+  Future<void> removeMember(String messId, String userId) async {
+    try {
+      await _client.rpc(
+        'remove_member',
+        params: {'p_mess_id': messId, 'p_user_id': userId},
+      );
+    } catch (error) {
+      throw _map(error);
+    }
+  }
+
+  @override
+  Future<void> setMemberRole(String messId, String userId, String role) async {
+    try {
+      await _client.rpc(
+        'set_member_role',
+        params: {'p_mess_id': messId, 'p_user_id': userId, 'p_role': role},
+      );
+    } catch (error) {
+      throw _map(error);
+    }
+  }
 }
 
 class MockAccountsRepository implements AccountsRepository {
@@ -129,6 +282,35 @@ class MockAccountsRepository implements AccountsRepository {
   @override
   Future<DashboardSummary> summary(String messId, DateTime month) async =>
       value;
+
+  @override
+  Future<List<AccountEntry>> history(String messId) async => const [];
+
+  @override
+  Future<void> deleteEntry(String table, String id) async => addCalls++;
+
+  @override
+  Future<List<MemberBalance>> memberBalances(
+    String messId,
+    DateTime month,
+  ) async => const [];
+
+  @override
+  Future<bool> monthClosed(String messId, DateTime month) async => false;
+
+  @override
+  Future<void> setMonthStatus(
+    String messId,
+    DateTime month,
+    bool closed,
+  ) async => addCalls++;
+
+  @override
+  Future<void> removeMember(String messId, String userId) async => addCalls++;
+
+  @override
+  Future<void> setMemberRole(String messId, String userId, String role) async =>
+      addCalls++;
 
   @override
   Future<void> addMeal({

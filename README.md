@@ -3,76 +3,75 @@
 মেসের সদস্য, প্রতিদিনের মিল, বাজার খরচ, জমা টাকা আর মাসের হিসাব
 সহজে রাখার বাংলা অ্যাপ।
 
-A simple Bengali mess management Android app for managing members,
-daily meals, bazar expenses, deposits and monthly accounts.
+A Bengali-first mess management Android app: members, daily meals,
+bazar expenses, deposits and monthly accounts with real Supabase
+authentication and row-level security.
 
-## অবস্থা (Status)
+## Features
 
-Premium UI foundation, authentication foundation ও mess তৈরি/যোগ দেওয়ার
-foundation তৈরি: Orange & Cream design system, Hind Siliguri বাংলা font,
-reusable component, welcome / login / registration / forgot-password,
-আমার মেস / মেস তৈরি / মেসে যোগ দিন স্ক্রিন বাংলা validation সহ।
-Supabase connect করা হয়েছে: আসল লগইন, মেস তৈরি (কোডসহ) আর কোড দিয়ে
-যোগ দেওয়া server-side RLS দিয়ে সুরক্ষিত। Migration run ও phone-এ
-end-to-end যাচাই বাকি (দেখুন docs/supabase-auth.md)।
+- Email/password registration, login, password reset, persistent
+  session, Bengali error messages, green registration-success popup.
+- Create a mess (creator becomes ম্যানেজার) or join with an invite
+  code / `miladda://join/CODE` link. One user belongs to one mess.
+  Roles are ম্যানেজার (manager) and সদস্য (member) only.
+- Meal, bazar, deposit and shared-expense entry (manager writes,
+  members read; enforced by RLS, not just UI).
+- Dashboard with real monthly figures, manager panel, profile page.
+- History with manager delete, monthly per-member report with
+  copy-as-text export, member remove / role change, month
+  close/reopen (closed months reject entry writes server-side).
 
-## প্রযুক্তি (Tech stack)
+## Accounting rules
 
-- Flutter (stable) + Dart
-- Android first
-- Supabase (পরে যোগ হবে)
-- GitHub Actions দিয়ে analyze, test ও debug APK build
+- Meal rate = total bazar ÷ total meals (0 when there are no meals;
+  no division by zero).
+- Member meal cost = member meals × meal rate.
+- Shared expenses are split equally among active members.
+- Member balance = deposits − meal cost − shared expense share.
+  Positive = পাওনা, negative = বাকি.
+- Money is PostgreSQL `numeric(12,2)`; meal quantity `numeric(6,2)`.
+  Calculations run server-side in `dashboard_summary` /
+  `member_balances` RPCs and are unit-tested against the blueprint
+  fixture (5 members, bazar ৳18,000, 300 meals, rate ৳60).
 
-## প্রজেক্ট কাঠামো (Project structure)
+## Tech stack
 
-```text
-lib/
-  main.dart
-  app/
-    app.dart
-    theme/        app_colors.dart, app_theme.dart
-    routes/       app_routes.dart
-  core/
-    constants/    app_constants.dart, app_spacing.dart
-    utils/
-    widgets/      reusable UI components (widgets.dart)
-assets/
-  fonts/          Hind Siliguri (OFL license)
-  features/
-    dashboard/
-      presentation/dashboard_screen.dart
-test/
-  widget_test.dart, components_test.dart
-```
+Flutter (Material 3), Dart, Supabase (PostgreSQL, Auth, RLS),
+GitHub Actions for format/analyze/test/debug APK.
+Android application ID `com.mealkhata.app`.
+Design: orange `#F97316`, cream `#FFF8F2`, Hind Siliguri font,
+three ascending bars logo.
 
-## রঙ (Design system)
+## Supabase setup
 
-| কাজ | রঙ |
-| --- | --- |
-| Primary orange | `#F97316` |
-| Dark orange | `#EA580C` |
-| Light orange | `#FDBA74` |
-| Background cream | `#FFF8F2` |
-| Card | `#FFFFFF` |
-| Primary text | `#292524` |
-| Secondary text | `#78716C` |
-| Success | `#16A34A` |
-| Error | `#DC2626` |
+1. Create a Supabase project; enable Email auth.
+2. Add redirect URL `miladda://auth-callback`
+   (Authentication → URL Configuration).
+3. Run migrations in `supabase/migrations/` in order via SQL Editor.
+4. Put the project URL and publishable key in
+   `lib/core/config/supabase_config.dart` (or `--dart-define`).
+   Never commit the service-role key or database password.
 
-## চালানো (Run locally)
+## Build
 
 ```bash
 flutter pub get
+dart format lib test
 flutter analyze
 flutter test
-flutter run
-```
-
-Debug APK বানাতে:
-
-```bash
 flutter build apk --debug
 ```
 
-GitHub-এ push করলেই **Android Build** workflow চলবে এবং তৈরি
-debug APK artifact হিসেবে পাওয়া যাবে।
+CI (`.github/workflows/android-build.yml`) runs the same checks and
+uploads the `miladda-debug-apk` artifact on every push to `main`.
+Release signing is not configured yet; the debug APK is for direct
+testing, not Play Store release.
+
+## Known limitations
+
+- Custom SMTP email not configured yet (Supabase default email only
+  reaches project team addresses, rate-limited).
+- No PDF export, push notifications, chat, duty schedule or offline
+  sync yet; nothing in the UI pretends otherwise.
+- Header name can fall back to 'সদস্য' after an app restart with a
+  restored session.

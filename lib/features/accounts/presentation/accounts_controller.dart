@@ -93,4 +93,27 @@ class AccountsController extends ChangeNotifier {
         ),
         messId,
       );
+
+  Future<List<AccountEntry>> history(String messId) =>
+      _repository.history(messId);
+
+  Future<bool> deleteEntry(String messId, AccountEntry entry) =>
+      _save(() => _repository.deleteEntry(entry.table, entry.id), messId);
+
+  Future<List<MemberBalance>> memberBalances(String messId) =>
+      _repository.memberBalances(messId, DateTime.now());
+
+  Future<bool> monthClosed(String messId) =>
+      _repository.monthClosed(messId, DateTime.now());
+
+  Future<bool> setMonthStatus(String messId, bool closed) => _save(
+    () => _repository.setMonthStatus(messId, DateTime.now(), closed),
+    messId,
+  );
+
+  Future<bool> removeMember(String messId, String userId) =>
+      _save(() => _repository.removeMember(messId, userId), messId);
+
+  Future<bool> setMemberRole(String messId, String userId, String role) =>
+      _save(() => _repository.setMemberRole(messId, userId, role), messId);
 }

@@ -76,6 +76,40 @@ DashboardSummary calculateSummary({
   );
 }
 
+class AccountEntry {
+  const AccountEntry({
+    required this.id,
+    required this.table,
+    required this.title,
+    required this.amount,
+    required this.date,
+  });
+  final String id;
+  final String table;
+  final String title;
+  final double amount;
+  final String date;
+}
+
+class MemberBalance {
+  const MemberBalance({
+    required this.userId,
+    required this.name,
+    required this.role,
+    required this.meals,
+    required this.deposits,
+    required this.cost,
+    required this.balance,
+  });
+  final String userId;
+  final String name;
+  final String role;
+  final double meals;
+  final double deposits;
+  final double cost;
+  final double balance;
+}
+
 abstract interface class AccountsRepository {
   Future<DashboardSummary> summary(String messId, DateTime month);
   Future<void> addMeal({
@@ -96,6 +130,13 @@ abstract interface class AccountsRepository {
     required double amount,
     required DateTime date,
   });
+  Future<List<AccountEntry>> history(String messId);
+  Future<void> deleteEntry(String table, String id);
+  Future<List<MemberBalance>> memberBalances(String messId, DateTime month);
+  Future<bool> monthClosed(String messId, DateTime month);
+  Future<void> setMonthStatus(String messId, DateTime month, bool closed);
+  Future<void> removeMember(String messId, String userId);
+  Future<void> setMemberRole(String messId, String userId, String role);
   Future<void> addExpense({
     required String messId,
     required double amount,

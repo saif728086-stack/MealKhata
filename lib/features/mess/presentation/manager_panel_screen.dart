@@ -29,6 +29,61 @@ class ManagerPanelScreen extends StatelessWidget {
           Navigator.of(context)
               .pushNamed(AppRoutes.addEntry, arguments: (kind, mess));
 
+  Future<void> _memberAction(
+    BuildContext context, {
+    required bool remove,
+  }) async {
+    await messController.loadMembers(mess.id);
+    if (!context.mounted) return;
+    final members = messController.members;
+    final picked = await showModalBottomSheet<MessMember>(
+      context: context,
+      builder: (context) => ListView(
+        shrinkWrap: true,
+        children: [
+          for (final member in members)
+            ListTile(
+              title: Text(member.name.isEmpty ? 'সদস্য' : member.name),
+              subtitle: Text(member.role.labelBn),
+              onTap: () => Navigator.pop(context, member),
+            ),
+        ],
+      ),
+    );
+    if (picked == null || !context.mounted) return;
+    final ok = remove
+        ? await accountsController.removeMember(mess.id, picked.id)
+        : await accountsController.setMemberRole(
+            mess.id,
+            picked.id,
+            picked.role == MessRole.manager ? 'member' : 'manager',
+          );
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok ? 'হয়ে গেছে' : (accountsController.errorMessage ?? 'কাজটি হয়নি'),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _toggleMonth(BuildContext context) async {
+    final closed = await accountsController.monthClosed(mess.id);
+    if (!context.mounted) return;
+    final ok = await accountsController.setMonthStatus(mess.id, !closed);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? (closed ? 'মাস খোলা হয়েছে' : 'মাসের হিসাব বন্ধ হয়েছে')
+              : (accountsController.errorMessage ?? 'কাজটি হয়নি'),
+        ),
+      ),
+    );
+  }
+
   void _comingSoon(BuildContext context) {
     ScaffoldMessenger.of(context)
         .showSnackBar(const SnackBar(content: Text('এই সুবিধা শীঘ্রই আসছে')));
@@ -55,13 +110,13 @@ class ManagerPanelScreen extends StatelessWidget {
               Icons.soup_kitchen_outlined,
               'মিল যোগ করুন',
               'আজকের মিল বসান',
-              null,
+              _add(context, EntryKind.meal),
             ),
             (
               Icons.shopping_cart_outlined,
               'বাজার খরচ যোগ করুন',
               'বাজারের টাকার হিসাব',
-              null,
+              _add(context, EntryKind.bazar),
             ),
             (
               Icons.payments_outlined,
@@ -73,7 +128,7 @@ class ManagerPanelScreen extends StatelessWidget {
               Icons.receipt_long_outlined,
               'অন্যান্য খরচ',
               'বিদ্যুৎ, গ্যাস, ওয়াইফাই',
-              null,
+              _add(context, EntryKind.expense),
             ),
           ]),
           _section(context, 'সদস্য ব্যবস্থাপনা', [
@@ -106,25 +161,40 @@ class ManagerPanelScreen extends StatelessWidget {
                 Icons.person_remove_outlined,
                 'সদস্য সরান',
                 'মেস থেকে বাদ দিন',
-                null,
+                () => _memberAction(context, remove: true),
               ),
             if (isManager)
               (
                 Icons.workspace_premium_outlined,
                 'ম্যানেজার বদলান',
                 'দায়িত্ব হস্তান্তর',
-                null,
+                () => _memberAction(context, remove: false),
               ),
           ]),
           _section(context, 'মাস ও সেটিংস', [
             (
-              Icons.calendar_month_outlined,
-              'নতুন মাস শুরু করুন',
-              'হিসাব বন্ধ করে নতুন মাস',
-              null,
+              Icons.history,
+              'হিসাবের ইতিহাস',
+              'সব হিসাব দেখুন ও মুছুন',
+              () =>
+                  Navigator.of(context)
+                      .pushNamed(AppRoutes.history, arguments: mess),
             ),
-            (Icons.campaign_outlined, 'নোটিশ দিন', 'সব সদস্যকে জানান', null),
-            (Icons.settings_outlined, 'মেস সেটিংস', 'নাম, ঠিকানা বদলান', null),
+            (
+              Icons.summarize_outlined,
+              'মাসিক রিপোর্ট',
+              'সবার ব্যালান্স একসাথে',
+              () =>
+                  Navigator.of(context)
+                      .pushNamed(AppRoutes.report, arguments: mess),
+            ),
+            if (isManager)
+              (
+                Icons.lock_outline,
+                'মাসের হিসাব বন্ধ/খুলুন',
+                'বন্ধ মাসে হিসাব বদলানো যাবে না',
+                () => _toggleMonth(context),
+              ),
           ]),
         ],
       ),
