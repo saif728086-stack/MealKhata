@@ -105,32 +105,33 @@ class ManagerPanelScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 18),
-          _section(context, 'প্রতিদিনের কাজ', [
-            (
-              Icons.soup_kitchen_outlined,
-              'মিল যোগ করুন',
-              'আজকের মিল বসান',
-              _add(context, EntryKind.meal),
-            ),
-            (
-              Icons.shopping_cart_outlined,
-              'বাজার খরচ যোগ করুন',
-              'বাজারের টাকার হিসাব',
-              _add(context, EntryKind.bazar),
-            ),
-            (
-              Icons.payments_outlined,
-              'জমা যোগ করুন',
-              'সদস্যের টাকা জমা',
-              _add(context, EntryKind.deposit),
-            ),
-            (
-              Icons.receipt_long_outlined,
-              'অন্যান্য খরচ',
-              'বিদ্যুৎ, গ্যাস, ওয়াইফাই',
-              _add(context, EntryKind.expense),
-            ),
-          ]),
+          if (isManager)
+            _section(context, 'প্রতিদিনের কাজ', [
+              (
+                Icons.soup_kitchen_outlined,
+                'মিল যোগ করুন',
+                'আজকের মিল বসান',
+                _add(context, EntryKind.meal),
+              ),
+              (
+                Icons.shopping_cart_outlined,
+                'বাজার খরচ যোগ করুন',
+                'বাজারের টাকার হিসাব',
+                _add(context, EntryKind.bazar),
+              ),
+              (
+                Icons.payments_outlined,
+                'জমা যোগ করুন',
+                'সদস্যের টাকা জমা',
+                _add(context, EntryKind.deposit),
+              ),
+              (
+                Icons.receipt_long_outlined,
+                'অন্যান্য খরচ',
+                'বিদ্যুৎ, গ্যাস, ওয়াইফাই',
+                _add(context, EntryKind.expense),
+              ),
+            ]),
           _section(context, 'সদস্য ব্যবস্থাপনা', [
             (
               Icons.people_outline,

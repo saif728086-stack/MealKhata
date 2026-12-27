@@ -120,13 +120,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   _summaryCards(mess),
                   const SizedBox(height: 16),
                   _myAccountCard(),
-                  const SizedBox(height: 22),
-                  const Text(
-                    'কুইক অ্যাকশন',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 14),
-                  _quickActions(),
+                  if (mess.myRole == MessRole.manager) ...[
+                    const SizedBox(height: 22),
+                    const Text(
+                      'কুইক অ্যাকশন',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    _quickActions(),
+                  ],
                 ],
                 if (controller.errorMessage != null) ...[
                   const SizedBox(height: AppSpacing.lg),
