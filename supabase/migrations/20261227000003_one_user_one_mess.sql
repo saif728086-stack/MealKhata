@@ -9,12 +9,13 @@
 drop trigger if exists mess_members_last_owner on public.mess_members;
 drop function if exists public.prevent_last_owner_removal() cascade;
 
+alter table public.mess_members
+  drop constraint if exists mess_members_role_check;
+
 update public.mess_members
 set role = 'manager'
 where role in ('owner', 'admin');
 
-alter table public.mess_members
-  drop constraint if exists mess_members_role_check;
 alter table public.mess_members
   add constraint mess_members_role_check
   check (role in ('manager', 'member'));
