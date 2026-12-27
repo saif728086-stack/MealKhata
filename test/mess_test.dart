@@ -241,7 +241,11 @@ void main() {
     expect(find.text('নমুনা সদস্য'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('কুইক অ্যাকশন'), 200);
+    await tester.scrollUntilVisible(
+      find.text('কুইক অ্যাকশন'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('কুইক অ্যাকশন'), findsOneWidget);
   });
 }

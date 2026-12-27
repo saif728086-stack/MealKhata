@@ -385,11 +385,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                     color: AppColors.primaryDark,
                                   ),
                                   SizedBox(width: 8),
-                                  Text(
-                                    'সকল সদস্যের হিসাব',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
+                                  Expanded(
+                                    child: Text(
+                                      'সকল সদস্যের হিসাব',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
                                   ),
                                 ],
