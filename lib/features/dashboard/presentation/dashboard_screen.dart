@@ -269,7 +269,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _summaryCards(Mess mess) {
-    return IntrinsicHeight(
+    return SizedBox(
+      height: 252,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
