@@ -117,6 +117,7 @@ class _MessMembersBodyState extends State<MessMembersBody> {
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   bool _emailEdited = false;
+  final Set<String> _permissionBusy = {};
   final String _fallbackSlug = 'member${1000 + Random().nextInt(9000)}';
 
   String _defaultEmail(String name) {
@@ -594,6 +595,231 @@ class _MessMembersBodyState extends State<MessMembersBody> {
     );
   }
 
+  /// One tap never grants/revokes directly: confirm first.
+  Future<bool> _confirmPermission(
+    MessMember member, {
+    required bool grant,
+  }) async {
+    final name = member.name.isEmpty ? 'এই সদস্য' : member.name;
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: grant ? const Color(0xFFDCFCE7) : AppColors.primarySoft,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                grant ? Icons.check_rounded : Icons.lock_outline,
+                color: grant ? AppColors.success : AppColors.primaryDark,
+                size: 22,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                grant ? 'অনুমতি দিতে চান?' : 'অনুমতি বাতিল করবেন?',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF1C1917),
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          grant
+              ? '$name ম্যানেজারের মতো মিল, বাজার, টাকা জমা আর অন্যান্য খরচের হিসাব যোগ করতে পারবে।'
+              : '$name আর হিসাব যোগ করতে পারবে না, শুধু হিসাব দেখতে পারবে।',
+          style: const TextStyle(
+            fontSize: 14.5,
+            height: 1.45,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        actions: [
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(false),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF1C1917),
+                    side: const BorderSide(color: AppColors.border),
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: const Text(
+                    'বাতিল',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(true),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: grant
+                        ? AppColors.success
+                        : AppColors.primary,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: Text(
+                    grant ? 'অনুমতি দিন' : 'বাতিল করুন',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    return result ?? false;
+  }
+
+  /// বিশেষ অনুমতি: a tappable chip instead of a plain switch.
+  /// Green + check when the member may add entries, soft orange
+  /// outline + lock when they can only view.
+  Widget _permissionChip(MessMember member) {
+    final on = member.canAdd;
+    final busy = _permissionBusy.contains(member.id);
+    final bg = on ? const Color(0xFFDCFCE7) : AppColors.background;
+    final border = on
+        ? AppColors.success.withValues(alpha: 0.45)
+        : AppColors.primaryLight;
+    final iconBg = on ? AppColors.success : AppColors.primarySoft;
+    final iconColor = on ? Colors.white : AppColors.primaryDark;
+    final titleColor = on ? const Color(0xFF166534) : const Color(0xFF1C1917);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: busy
+            ? null
+            : () async {
+                final confirmed = await _confirmPermission(member, grant: !on);
+                if (!confirmed || !mounted) return;
+                setState(() => _permissionBusy.add(member.id));
+                final ok = await widget.controller.setMemberCanAdd(
+                  widget.mess.id,
+                  member.id,
+                  !on,
+                );
+                if (!mounted) return;
+                setState(() => _permissionBusy.remove(member.id));
+                _snack(
+                  ok
+                      ? (!on
+                            ? 'বিশেষ অনুমতি দেওয়া হয়েছে'
+                            : 'বিশেষ অনুমতি বাতিল হয়েছে')
+                      : 'কাজটি হয়নি',
+                );
+              },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 280),
+          curve: Curves.easeOut,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: border, width: 1.2),
+          ),
+          child: Row(
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 280),
+                curve: Curves.easeOut,
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: iconBg,
+                  shape: BoxShape.circle,
+                ),
+                child: busy
+                    ? const Padding(
+                        padding: EdgeInsets.all(9),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.2,
+                          color: AppColors.primaryDark,
+                        ),
+                      )
+                    : AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 220),
+                        transitionBuilder: (child, animation) =>
+                            ScaleTransition(
+                              scale: animation,
+                              child: FadeTransition(
+                                opacity: animation,
+                                child: child,
+                              ),
+                            ),
+                        child: Icon(
+                          on ? Icons.check_rounded : Icons.lock_outline,
+                          key: ValueKey(on),
+                          size: 19,
+                          color: iconColor,
+                        ),
+                      ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 220),
+                      child: Text(
+                        on
+                            ? 'হিসাব যোগ করতে পারে'
+                            : 'শুধু হিসাব দেখতে পারে — অনুমতি দিন',
+                        key: ValueKey(on),
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: titleColor,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      on
+                          ? 'বিশেষ অনুমতি চালু আছে, বন্ধ করতে চাপ দিন'
+                          : 'বিশেষ অনুমতি বন্ধ আছে',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                on ? Icons.toggle_on_rounded : Icons.toggle_off_outlined,
+                size: 26,
+                color: on ? AppColors.success : AppColors.primaryLight,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _memberCard(MessMember member) {
     return _card(
       child: Column(
@@ -652,40 +878,8 @@ class _MessMembersBodyState extends State<MessMembersBody> {
             ],
           ),
           if (_isManager && member.role != MessRole.manager) ...[
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    member.canAdd
-                        ? 'বিশেষ অনুমতি: ম্যানেজারের মতো হিসাব যোগ করতে পারে'
-                        : 'বিশেষ অনুমতি: শুধু হিসাব দেখতে পারে',
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ),
-                Switch(
-                  value: member.canAdd,
-                  activeTrackColor: AppColors.primary,
-                  onChanged: (value) async {
-                    final ok = await widget.controller.setMemberCanAdd(
-                      widget.mess.id,
-                      member.id,
-                      value,
-                    );
-                    _snack(
-                      ok
-                          ? (value
-                                ? 'বিশেষ অনুমতি দেওয়া হয়েছে'
-                                : 'বিশেষ অনুমতি বাতিল হয়েছে')
-                          : 'কাজটি হয়নি',
-                    );
-                  },
-                ),
-              ],
-            ),
+            const SizedBox(height: 12),
+            _permissionChip(member),
           ],
           if (_isManager) ...[
             const SizedBox(height: 4),

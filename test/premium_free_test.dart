@@ -1,11 +1,13 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mealkhata/features/auth/data/mock_auth_repository.dart';
 import 'package:mealkhata/features/auth/presentation/auth_controller.dart';
 import 'package:mealkhata/features/mess/data/mock_mess_repository.dart';
 import 'package:mealkhata/features/mess/domain/mess.dart';
 import 'package:mealkhata/features/mess/presentation/mess_controller.dart';
+import 'package:mealkhata/features/mess/presentation/mess_members_screen.dart';
 
 void main() {
   group('special permission (can_add)', () {
@@ -36,6 +38,56 @@ void main() {
         isTrue,
       );
       expect(repo.canAddByUser['user-1'], isFalse);
+    });
+
+    testWidgets('chip tap asks confirmation before granting', (tester) async {
+      final repo = MockMessRepository();
+      repo.memberList.add(
+        const MessMember(id: 'user-1', name: 'রাকিব', role: MessRole.member),
+      );
+      final controller = MessController(repo);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MessMembersScreen(
+            mess: const Mess(
+              id: 'mock-mess',
+              name: 'mess mela',
+              myRole: MessRole.manager,
+            ),
+            controller: controller,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // No plain switch; chip shows locked state.
+      expect(find.byType(Switch), findsNothing);
+      expect(find.text('শুধু হিসাব দেখতে পারে — অনুমতি দিন'), findsOneWidget);
+
+      // One tap only opens the confirmation, grants nothing.
+      await tester.ensureVisible(
+        find.text('শুধু হিসাব দেখতে পারে — অনুমতি দিন'),
+      );
+      await tester.tap(find.text('শুধু হিসাব দেখতে পারে — অনুমতি দিন'));
+      await tester.pumpAndSettle();
+      expect(find.text('অনুমতি দিতে চান?'), findsOneWidget);
+      expect(
+        find.textContaining('মিল, বাজার, টাকা জমা আর অন্যান্য খরচ'),
+        findsOneWidget,
+      );
+      expect(repo.canAddByUser['user-1'], isNull);
+
+      // Cancel keeps it off.
+      await tester.tap(find.text('বাতিল'));
+      await tester.pumpAndSettle();
+      expect(repo.canAddByUser['user-1'], isNull);
+
+      // Confirm grants.
+      await tester.tap(find.text('শুধু হিসাব দেখতে পারে — অনুমতি দিন'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('অনুমতি দিন'));
+      await tester.pumpAndSettle();
+      expect(repo.canAddByUser['user-1'], isTrue);
     });
   });
 
