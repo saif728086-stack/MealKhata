@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/config/supabase_config.dart';
+import '../../../core/network_error.dart';
 import '../domain/mess.dart';
 import '../domain/mess_repository.dart';
 
@@ -37,6 +38,9 @@ class SupabaseMessRepository implements MessRepository {
   }
 
   MessFailure _mapError(PostgrestException error) {
+    if (isNetworkError(error)) {
+      return const MessFailure(networkErrorMessage);
+    }
     final message = error.message;
     if (message.contains('mess_code_expired')) {
       return const MessFailure('এই কোডের মেয়াদ শেষ। নতুন কোড নিন।');
@@ -96,10 +100,8 @@ class SupabaseMessRepository implements MessRepository {
       rethrow;
     } on PostgrestException catch (error) {
       throw _mapError(error);
-    } catch (_) {
-      throw const MessFailure(
-        'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না। আবার চেষ্টা করুন।',
-      );
+    } catch (error) {
+      throw MessFailure(friendlyErrorMessage(error));
     }
   }
 
@@ -124,10 +126,8 @@ class SupabaseMessRepository implements MessRepository {
       rethrow;
     } on PostgrestException catch (error) {
       throw _mapError(error);
-    } catch (_) {
-      throw const MessFailure(
-        'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না। আবার চেষ্টা করুন।',
-      );
+    } catch (error) {
+      throw MessFailure(friendlyErrorMessage(error));
     }
   }
 
@@ -180,10 +180,8 @@ class SupabaseMessRepository implements MessRepository {
       rethrow;
     } on PostgrestException catch (error) {
       throw _mapError(error);
-    } catch (_) {
-      throw const MessFailure(
-        'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না। আবার চেষ্টা করুন।',
-      );
+    } catch (error) {
+      throw MessFailure(friendlyErrorMessage(error));
     }
   }
 
@@ -235,10 +233,8 @@ class SupabaseMessRepository implements MessRepository {
       rethrow;
     } on PostgrestException catch (error) {
       throw _mapError(error);
-    } catch (_) {
-      throw const MessFailure(
-        'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না। আবার চেষ্টা করুন।',
-      );
+    } catch (error) {
+      throw MessFailure(friendlyErrorMessage(error));
     }
   }
 
@@ -249,10 +245,8 @@ class SupabaseMessRepository implements MessRepository {
       rethrow;
     } on PostgrestException catch (error) {
       throw _mapError(error);
-    } catch (_) {
-      throw const MessFailure(
-        'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না। আবার চেষ্টা করুন।',
-      );
+    } catch (error) {
+      throw MessFailure(friendlyErrorMessage(error));
     }
   }
 
@@ -318,10 +312,8 @@ class SupabaseMessRepository implements MessRepository {
       rethrow;
     } on PostgrestException catch (error) {
       throw _mapError(error);
-    } catch (_) {
-      throw const MessFailure(
-        'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না। আবার চেষ্টা করুন।',
-      );
+    } catch (error) {
+      throw MessFailure(friendlyErrorMessage(error));
     }
   }
 
@@ -377,10 +369,8 @@ class SupabaseMessRepository implements MessRepository {
       rethrow;
     } on PostgrestException catch (error) {
       throw _mapError(error);
-    } catch (_) {
-      throw const MessFailure(
-        'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না। আবার চেষ্টা করুন।',
-      );
+    } catch (error) {
+      throw MessFailure(friendlyErrorMessage(error));
     }
   }
 
@@ -439,10 +429,8 @@ class SupabaseMessRepository implements MessRepository {
       rethrow;
     } on PostgrestException catch (error) {
       throw _mapError(error);
-    } catch (_) {
-      throw const MessFailure(
-        'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না। আবার চেষ্টা করুন।',
-      );
+    } catch (error) {
+      throw MessFailure(friendlyErrorMessage(error));
     }
   }
 
@@ -492,10 +480,8 @@ class SupabaseMessRepository implements MessRepository {
       rethrow;
     } on PostgrestException catch (error) {
       throw _mapError(error);
-    } catch (_) {
-      throw const MessFailure(
-        'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না। আবার চেষ্টা করুন।',
-      );
+    } catch (error) {
+      throw MessFailure(friendlyErrorMessage(error));
     }
   }
 

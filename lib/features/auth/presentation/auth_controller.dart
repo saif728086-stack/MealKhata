@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/network_error.dart';
 import '../domain/auth_repository.dart';
 
 /// State layer for authentication screens.
@@ -118,8 +119,8 @@ class AuthController extends ChangeNotifier {
         _errorMessage = failure.message;
       }
       return false;
-    } catch (_) {
-      _errorMessage = 'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।';
+    } catch (error) {
+      _errorMessage = friendlyErrorMessage(error);
       return false;
     } finally {
       _isLoading = false;

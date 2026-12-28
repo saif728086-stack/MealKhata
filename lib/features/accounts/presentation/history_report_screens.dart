@@ -7,6 +7,7 @@ import 'package:printing/printing.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../core/network_error.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../mess/domain/mess.dart';
 import '../domain/accounts.dart';
@@ -167,7 +168,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 padding: const EdgeInsets.all(24),
                 child: ErrorState(
                   title: 'হিসাব আনা যায়নি',
-                  message: 'ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।',
+                  message: friendlyErrorMessage(snapshot.error!),
                   onRetry: () => setState(() {
                     _future = widget.accountsController.history(widget.mess.id);
                   }),
@@ -270,7 +271,7 @@ class _ReportScreenState extends State<ReportScreen> {
                 padding: const EdgeInsets.all(24),
                 child: ErrorState(
                   title: 'রিপোর্ট আনা যায়নি',
-                  message: 'ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।',
+                  message: friendlyErrorMessage(snapshot.error!),
                   onRetry: () => setState(() {
                     _future = widget.accountsController.memberBalances(
                       widget.mess.id,

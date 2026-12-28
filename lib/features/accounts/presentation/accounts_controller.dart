@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/network_error.dart';
 import '../../../core/offline_cache.dart';
 import '../../../core/retry.dart';
 import '../domain/accounts.dart';
@@ -55,7 +56,7 @@ class AccountsController extends ChangeNotifier {
         _summaryFromCache = false;
         _errorMessage = error is AccountsFailure
             ? error.message
-            : 'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।';
+            : friendlyErrorMessage(error);
       }
     } finally {
       _isLoading = false;
@@ -74,8 +75,8 @@ class AccountsController extends ChangeNotifier {
     } on AccountsFailure catch (failure) {
       _errorMessage = failure.message;
       return false;
-    } catch (_) {
-      _errorMessage = 'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।';
+    } catch (error) {
+      _errorMessage = friendlyErrorMessage(error);
       return false;
     } finally {
       _isSaving = false;

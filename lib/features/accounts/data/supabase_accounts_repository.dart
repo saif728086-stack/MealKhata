@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/network_error.dart';
 import '../domain/accounts.dart';
 
 class SupabaseAccountsRepository implements AccountsRepository {
@@ -14,6 +15,9 @@ class SupabaseAccountsRepository implements AccountsRepository {
       '${d.day.toString().padLeft(2, '0')}';
 
   AccountsFailure _map(Object error) {
+    if (isNetworkError(error)) {
+      return const AccountsFailure(networkErrorMessage);
+    }
     final text = error.toString();
     if (text.contains('month_closed')) {
       return const AccountsFailure(

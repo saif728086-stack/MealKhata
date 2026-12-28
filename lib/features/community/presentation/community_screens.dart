@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../core/network_error.dart';
 import '../../../core/retry.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../accounts/domain/accounts.dart';
@@ -45,7 +46,7 @@ class _ChatScreenState extends State<ChatScreen> {
   List<dynamic> _rows = [];
   Map<String, String> _nameMap = {};
   bool _loading = true;
-  bool _error = false;
+  String? _errorMessage;
 
   @override
   void initState() {
@@ -69,14 +70,14 @@ class _ChatScreenState extends State<ChatScreen> {
           _rows = rows;
           _nameMap = names;
           _loading = false;
-          _error = false;
+          _errorMessage = null;
         });
       }
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         setState(() {
           _loading = false;
-          _error = true;
+          _errorMessage = friendlyErrorMessage(error);
         });
       }
     }
@@ -93,11 +94,15 @@ class _ChatScreenState extends State<ChatScreen> {
         'body': body,
       });
       await _load();
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('বার্তা পাঠানো যায়নি')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              friendlyErrorMessage(error, fallback: 'বার্তা পাঠানো যায়নি'),
+            ),
+          ),
+        );
       }
     }
   }
@@ -177,12 +182,12 @@ class _ChatScreenState extends State<ChatScreen> {
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
-                : _error
+                : _errorMessage != null
                 ? Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Text('বার্তা আনা যায়নি'),
+                        Text(_errorMessage!),
                         const SizedBox(height: 10),
                         FilledButton(
                           onPressed: _load,
@@ -304,7 +309,7 @@ class _DutyScreenState extends State<DutyScreen> {
   List<dynamic> _rows = [];
   Map<String, String> _nameMap = {};
   bool _loading = true;
-  bool _error = false;
+  String? _errorMessage;
 
   @override
   void initState() {
@@ -316,7 +321,7 @@ class _DutyScreenState extends State<DutyScreen> {
     if (mounted) {
       setState(() {
         _loading = true;
-        _error = false;
+        _errorMessage = null;
       });
     }
     try {
@@ -337,11 +342,11 @@ class _DutyScreenState extends State<DutyScreen> {
           _loading = false;
         });
       }
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         setState(() {
           _loading = false;
-          _error = true;
+          _errorMessage = friendlyErrorMessage(error);
         });
       }
     }
@@ -391,10 +396,17 @@ class _DutyScreenState extends State<DutyScreen> {
         'duty_date': date.toIso8601String().substring(0, 10),
       });
       await _load();
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('ডিউটি দেওয়া যায়নি (আগেই আছে?)')),
+          SnackBar(
+            content: Text(
+              friendlyErrorMessage(
+                error,
+                fallback: 'ডিউটি দেওয়া যায়নি (আগেই আছে?)',
+              ),
+            ),
+          ),
         );
       }
     }
@@ -414,13 +426,13 @@ class _DutyScreenState extends State<DutyScreen> {
           : null,
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : _error
+          : _errorMessage != null
           ? Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: ErrorState(
                   title: 'ডিউটি আনা যায়নি',
-                  message: 'ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।',
+                  message: _errorMessage!,
                   onRetry: _load,
                 ),
               ),
@@ -489,7 +501,7 @@ class NoticeScreen extends StatefulWidget {
 class _NoticeScreenState extends State<NoticeScreen> {
   List<dynamic> _rows = [];
   bool _loading = true;
-  bool _error = false;
+  String? _errorMessage;
 
   @override
   void initState() {
@@ -501,7 +513,7 @@ class _NoticeScreenState extends State<NoticeScreen> {
     if (mounted) {
       setState(() {
         _loading = true;
-        _error = false;
+        _errorMessage = null;
       });
     }
     try {
@@ -519,11 +531,11 @@ class _NoticeScreenState extends State<NoticeScreen> {
           _loading = false;
         });
       }
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         setState(() {
           _loading = false;
-          _error = true;
+          _errorMessage = friendlyErrorMessage(error);
         });
       }
     }
@@ -571,10 +583,15 @@ class _NoticeScreenState extends State<NoticeScreen> {
         'created_by': _db.auth.currentUser!.id,
       });
       await _load();
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('নোটিশ দেওয়া যায়নি')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              friendlyErrorMessage(error, fallback: 'নোটিশ দেওয়া যায়নি'),
+            ),
+          ),
+        );
       }
     }
   }
@@ -593,13 +610,13 @@ class _NoticeScreenState extends State<NoticeScreen> {
           : null,
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : _error
+          : _errorMessage != null
           ? Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: ErrorState(
                   title: 'নোটিশ আনা যায়নি',
-                  message: 'ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।',
+                  message: _errorMessage!,
                   onRetry: _load,
                 ),
               ),
@@ -719,7 +736,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 padding: const EdgeInsets.all(24),
                 child: ErrorState(
                   title: 'Notification আনা যায়নি',
-                  message: 'ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।',
+                  message: friendlyErrorMessage(snapshot.error!),
                   onRetry: () => setState(() {
                     _future = widget.accountsController.notifications(
                       widget.mess.id,

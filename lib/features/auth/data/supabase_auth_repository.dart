@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' hide AuthUser;
 
 import '../../../core/avatar_validation.dart';
 import '../../../core/config/supabase_config.dart';
+import '../../../core/network_error.dart';
 import '../domain/auth_repository.dart';
 
 /// Supabase Auth implementation.
@@ -46,6 +47,9 @@ class SupabaseAuthRepository implements AuthRepository {
   }
 
   AuthFailure _mapError(AuthException error) {
+    if (isNetworkError(error)) {
+      return const AuthFailure(networkErrorMessage);
+    }
     final message = error.message.toLowerCase();
     if (message.contains('invalid login credentials')) {
       return const AuthFailure('ইমেইল বা পাসওয়ার্ড ভুল। আবার চেষ্টা করুন।');
@@ -93,10 +97,8 @@ class SupabaseAuthRepository implements AuthRepository {
       rethrow;
     } on AuthException catch (error) {
       throw _mapError(error);
-    } catch (_) {
-      throw const AuthFailure(
-        'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না। আবার চেষ্টা করুন।',
-      );
+    } catch (error) {
+      throw AuthFailure(friendlyErrorMessage(error));
     }
   }
 
@@ -128,10 +130,8 @@ class SupabaseAuthRepository implements AuthRepository {
       rethrow;
     } on AuthException catch (error) {
       throw _mapError(error);
-    } catch (_) {
-      throw const AuthFailure(
-        'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না। আবার চেষ্টা করুন।',
-      );
+    } catch (error) {
+      throw AuthFailure(friendlyErrorMessage(error));
     }
   }
 
@@ -146,10 +146,8 @@ class SupabaseAuthRepository implements AuthRepository {
       rethrow;
     } on AuthException catch (error) {
       throw _mapError(error);
-    } catch (_) {
-      throw const AuthFailure(
-        'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না। আবার চেষ্টা করুন।',
-      );
+    } catch (error) {
+      throw AuthFailure(friendlyErrorMessage(error));
     }
   }
 
@@ -186,12 +184,15 @@ class SupabaseAuthRepository implements AuthRepository {
       return url;
     } on AuthFailure {
       rethrow;
-    } on StorageException {
-      throw const AuthFailure('ছবি upload হয়নি। আবার চেষ্টা করুন।');
-    } catch (_) {
-      throw const AuthFailure(
-        'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না। আবার চেষ্টা করুন।',
+    } on StorageException catch (error) {
+      throw AuthFailure(
+        friendlyErrorMessage(
+          error,
+          fallback: 'ছবি upload হয়নি। আবার চেষ্টা করুন।',
+        ),
       );
+    } catch (error) {
+      throw AuthFailure(friendlyErrorMessage(error));
     }
   }
 

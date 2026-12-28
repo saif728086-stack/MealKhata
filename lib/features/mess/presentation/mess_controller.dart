@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/network_error.dart';
 import '../../../core/offline_cache.dart';
 import '../../../core/retry.dart';
 import '../domain/create_mess_use_case.dart';
@@ -67,7 +68,7 @@ class MessController extends ChangeNotifier {
       } else {
         _errorMessage = error is MessFailure
             ? error.message
-            : 'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।';
+            : friendlyErrorMessage(error);
       }
     } finally {
       _isLoadingMembers = false;
@@ -118,7 +119,7 @@ class MessController extends ChangeNotifier {
       } else {
         _errorMessage = error is MessFailure
             ? error.message
-            : 'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।';
+            : friendlyErrorMessage(error);
       }
     } finally {
       _isLoadingMesses = false;
@@ -176,7 +177,9 @@ class MessController extends ChangeNotifier {
       _errorMessage = failure.message;
       notifyListeners();
       return false;
-    } catch (_) {
+    } catch (error) {
+      _errorMessage = friendlyErrorMessage(error);
+      notifyListeners();
       return false;
     }
   }
@@ -193,7 +196,9 @@ class MessController extends ChangeNotifier {
       _errorMessage = failure.message;
       notifyListeners();
       return false;
-    } catch (_) {
+    } catch (error) {
+      _errorMessage = friendlyErrorMessage(error);
+      notifyListeners();
       return false;
     }
   }
@@ -220,7 +225,9 @@ class MessController extends ChangeNotifier {
       _errorMessage = failure.message;
       notifyListeners();
       return false;
-    } catch (_) {
+    } catch (error) {
+      _errorMessage = friendlyErrorMessage(error);
+      notifyListeners();
       return false;
     }
   }
@@ -245,8 +252,8 @@ class MessController extends ChangeNotifier {
       _errorMessage = failure.message;
       notifyListeners();
       return false;
-    } catch (_) {
-      _errorMessage = 'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।';
+    } catch (error) {
+      _errorMessage = friendlyErrorMessage(error);
       notifyListeners();
       return false;
     }
@@ -255,7 +262,9 @@ class MessController extends ChangeNotifier {
   Future<List<MealRequest>> myMealRequests(String messId) async {
     try {
       return await _repository.myMealRequests(messId);
-    } catch (_) {
+    } catch (error) {
+      _errorMessage = friendlyErrorMessage(error);
+      notifyListeners();
       return const [];
     }
   }
@@ -275,7 +284,9 @@ class MessController extends ChangeNotifier {
       _errorMessage = failure.message;
       notifyListeners();
       return false;
-    } catch (_) {
+    } catch (error) {
+      _errorMessage = friendlyErrorMessage(error);
+      notifyListeners();
       return false;
     }
   }
@@ -300,7 +311,9 @@ class MessController extends ChangeNotifier {
       _errorMessage = failure.message;
       notifyListeners();
       return false;
-    } catch (_) {
+    } catch (error) {
+      _errorMessage = friendlyErrorMessage(error);
+      notifyListeners();
       return false;
     }
   }
@@ -315,7 +328,9 @@ class MessController extends ChangeNotifier {
       _errorMessage = failure.message;
       notifyListeners();
       return false;
-    } catch (_) {
+    } catch (error) {
+      _errorMessage = friendlyErrorMessage(error);
+      notifyListeners();
       return false;
     }
   }
@@ -343,8 +358,8 @@ class MessController extends ChangeNotifier {
     } on MessFailure catch (failure) {
       _errorMessage = failure.message;
       return false;
-    } catch (_) {
-      _errorMessage = 'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।';
+    } catch (error) {
+      _errorMessage = friendlyErrorMessage(error);
       return false;
     } finally {
       _isLoading = false;

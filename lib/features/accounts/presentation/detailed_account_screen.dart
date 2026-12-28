@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../core/network_error.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../mess/domain/mess.dart';
 import '../../mess/presentation/mess_controller.dart';
@@ -264,7 +265,7 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
                         padding: const EdgeInsets.all(24),
                         child: ErrorState(
                           title: 'হিসাব আনা যায়নি',
-                          message: 'ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।',
+                          message: friendlyErrorMessage(snapshot.error!),
                           onRetry: _reload,
                         ),
                       ),
