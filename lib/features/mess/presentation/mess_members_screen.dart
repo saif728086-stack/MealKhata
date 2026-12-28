@@ -125,7 +125,7 @@ class _MessMembersBodyState extends State<MessMembersBody> {
         .toLowerCase()
         .replaceAll(RegExp(r'[^a-z0-9]+'), '')
         .trim();
-    return '${slug.isEmpty ? _fallbackSlug : slug}.miladda@gmail.com';
+    return '${slug.isEmpty ? _fallbackSlug : slug}@miladda.invalid';
   }
 
   void _onNameChanged(String value) {
@@ -151,12 +151,92 @@ class _MessMembersBodyState extends State<MessMembersBody> {
     super.dispose();
   }
 
+  /// A manually entered real email gives that account holder
+  /// access to this mess, so confirm before adding.
+  Future<bool> _confirmRealEmail(String email) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: const Text(
+          'আসল email দিচ্ছেন?',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+            color: Color(0xFF1C1917),
+          ),
+        ),
+        content: Text(
+          '$email এই email-এর account যার, সে এই মেসে ঢুকতে পারবে '
+          'এবং সদস্যের হিসাব তার account-এ চলে যাবে। '
+          'নিশ্চিত হলেই যোগ করুন।',
+          style: const TextStyle(
+            fontSize: 14.5,
+            height: 1.45,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        actions: [
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(false),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF1C1917),
+                    side: const BorderSide(color: AppColors.border),
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: const Text(
+                    'বাতিল',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(true),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: const Text(
+                    'যোগ করুন',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    return result ?? false;
+  }
+
   Future<void> _save() async {
     final name = _nameController.text.trim();
     if (name.isEmpty) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('মেম্বারের নাম দিন')));
       return;
+    }
+    final email = _emailController.text.trim();
+    final isRealEmail =
+        email.isNotEmpty && !email.toLowerCase().endsWith('.invalid');
+    if (_emailEdited && isRealEmail) {
+      final confirmed = await _confirmRealEmail(email);
+      if (!confirmed || !mounted) return;
     }
     setState(() => _saving = true);
     final ok = await widget.controller.addOfflineMember(
@@ -306,8 +386,8 @@ class _MessMembersBodyState extends State<MessMembersBody> {
         ),
         const SizedBox(height: 10),
         const Text(
-          'ইমেইল না থাকলেও চলবে, শুধু নাম দিলেই হবে। '
-          'পরে এই email দিয়ে account খুললে মেস দেখতে পারবে।',
+          'নাম দিলেই default email বসবে, এটা কারো আসল email নয়। '
+          'সদস্যের আসল email জানা থাকলে নিজে লিখে দিন।',
           style: TextStyle(fontSize: 13.5, color: AppColors.textSecondary),
         ),
         const SizedBox(height: 24),

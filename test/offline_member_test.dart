@@ -59,11 +59,11 @@ void main() {
     // Default email auto-generates from the name.
     await tester.enterText(find.byType(TextField).first, 'Karim');
     await tester.pump();
-    expect(find.text('karim.miladda@gmail.com'), findsOneWidget);
+    expect(find.text('karim@miladda.invalid'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, 'করিম');
     await tester.pump();
     expect(
-      find.textContaining(RegExp(r'member\d{4}\.miladda@gmail\.com')),
+      find.textContaining(RegExp(r'member\d{4}@miladda\.invalid')),
       findsOneWidget,
     );
     await tester.ensureVisible(find.text('মেম্বার যুক্ত করুন'));
@@ -121,5 +121,51 @@ void main() {
     await repository.claimOfflineMemberships();
     final member = repository.memberList.singleWhere((m) => m.name == 'করিম');
     expect(member.isOffline, isTrue);
+  });
+
+  testWidgets('real email needs confirmation popup before adding', (
+    tester,
+  ) async {
+    final repository = MockMessRepository();
+    final controller = MessController(repository);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MessMembersScreen(
+          mess: const Mess(
+            id: 'mock-mess',
+            name: 'mess mela',
+            myRole: MessRole.manager,
+          ),
+          controller: controller,
+          initialTab: 1,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, 'Rafi');
+    await tester.pump();
+    expect(find.text('rafi@miladda.invalid'), findsOneWidget);
+    // Manager manually enters a real email.
+    await tester.enterText(find.byType(TextField).at(1), 'rafi@gmail.com');
+    await tester.pump();
+    await tester.ensureVisible(find.text('মেম্বার যুক্ত করুন'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('মেম্বার যুক্ত করুন'));
+    await tester.pumpAndSettle();
+
+    // Popup first, nothing added yet.
+    expect(find.text('আসল email দিচ্ছেন?'), findsOneWidget);
+    expect(controller.members.where((m) => m.isOffline), isEmpty);
+    await tester.tap(find.text('বাতিল'));
+    await tester.pumpAndSettle();
+    expect(controller.members.where((m) => m.isOffline), isEmpty);
+
+    // Confirm adds the member.
+    await tester.tap(find.text('মেম্বার যুক্ত করুন'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('যোগ করুন'));
+    await tester.pumpAndSettle();
+    expect(controller.members.where((m) => m.isOffline), hasLength(1));
   });
 }
