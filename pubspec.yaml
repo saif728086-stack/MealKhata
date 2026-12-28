@@ -22,7 +22,8 @@ dependencies:
   open_filex: ^5.0.0
   firebase_core: ^5.3.0
   firebase_messaging: ^17.2.0
-  flutter_local_notifications: ^23.2.0
+  # 23.x requires compileSdk 37; app/workflow is on 36.
+  flutter_local_notifications: ^22.3.2
 
 dev_dependencies:
   flutter_test:
