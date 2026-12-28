@@ -229,7 +229,7 @@ class ReportScreen extends StatelessWidget {
               FilledButton.icon(
                 icon: const Icon(Icons.picture_as_pdf),
                 label: const Text('PDF রিপোর্ট'),
-                onPressed: () => _sharePdf(rows),
+                onPressed: () => shareMonthlyPdf(mess, rows),
               ),
               const SizedBox(height: 10),
               OutlinedButton.icon(
@@ -256,63 +256,62 @@ class ReportScreen extends StatelessWidget {
       ),
     );
   }
+}
 
-  Future<void> _sharePdf(List<MemberBalance> rows) async {
-    final fontData = await rootBundle.load(
-      'assets/fonts/HindSiliguri-Regular.ttf',
-    );
-    final boldData = await rootBundle.load(
-      'assets/fonts/HindSiliguri-Bold.ttf',
-    );
-    final font = pw.Font.ttf(fontData);
-    final bold = pw.Font.ttf(boldData);
-    final doc = pw.Document();
-    doc.addPage(
-      pw.Page(
-        pageFormat: PdfPageFormat.a4,
-        build: (context) => pw.Column(
-          crossAxisAlignment: pw.CrossAxisAlignment.start,
-          children: [
-            pw.Text('মিল আড্ডা', style: pw.TextStyle(font: bold, fontSize: 26)),
-            pw.SizedBox(height: 4),
-            pw.Text(
-              '${mess.name} — মাসিক রিপোর্ট',
-              style: pw.TextStyle(font: font, fontSize: 15),
+/// Shared by মাসিক রিপোর্ট and বিস্তারিত হিসাব PDF buttons.
+Future<void> shareMonthlyPdf(Mess mess, List<MemberBalance> rows) async {
+  final fontData = await rootBundle.load(
+    'assets/fonts/HindSiliguri-Regular.ttf',
+  );
+  final boldData = await rootBundle.load('assets/fonts/HindSiliguri-Bold.ttf');
+  final font = pw.Font.ttf(fontData);
+  final bold = pw.Font.ttf(boldData);
+  final doc = pw.Document();
+  doc.addPage(
+    pw.Page(
+      pageFormat: PdfPageFormat.a4,
+      build: (context) => pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Text('মিল আড্ডা', style: pw.TextStyle(font: bold, fontSize: 26)),
+          pw.SizedBox(height: 4),
+          pw.Text(
+            '${mess.name} — মাসিক রিপোর্ট',
+            style: pw.TextStyle(font: font, fontSize: 15),
+          ),
+          pw.SizedBox(height: 18),
+          pw.TableHelper.fromTextArray(
+            headers: ['সদস্য', 'মিল', 'জমা', 'খরচ', 'ব্যালান্স'],
+            data: [
+              for (final row in rows)
+                [
+                  row.name.isEmpty ? 'সদস্য' : row.name,
+                  fmtBn(row.meals),
+                  fmtBn(row.deposits),
+                  fmtBn(row.cost),
+                  row.balance >= 0
+                      ? 'পাওনা ${fmtBn(row.balance)}'
+                      : 'বাকি ${fmtBn(-row.balance)}',
+                ],
+            ],
+            headerStyle: pw.TextStyle(font: bold, fontSize: 12),
+            cellStyle: pw.TextStyle(font: font, fontSize: 12),
+            headerDecoration: const pw.BoxDecoration(
+              color: PdfColor.fromInt(0xFFFFF3E8),
             ),
-            pw.SizedBox(height: 18),
-            pw.TableHelper.fromTextArray(
-              headers: ['সদস্য', 'মিল', 'জমা', 'খরচ', 'ব্যালান্স'],
-              data: [
-                for (final row in rows)
-                  [
-                    row.name.isEmpty ? 'সদস্য' : row.name,
-                    fmtBn(row.meals),
-                    fmtBn(row.deposits),
-                    fmtBn(row.cost),
-                    row.balance >= 0
-                        ? 'পাওনা ${fmtBn(row.balance)}'
-                        : 'বাকি ${fmtBn(-row.balance)}',
-                  ],
-              ],
-              headerStyle: pw.TextStyle(font: bold, fontSize: 12),
-              cellStyle: pw.TextStyle(font: font, fontSize: 12),
-              headerDecoration: const pw.BoxDecoration(
-                color: PdfColor.fromInt(0xFFFFF3E8),
-              ),
-              cellPadding: const pw.EdgeInsets.all(8),
-            ),
-            pw.SizedBox(height: 18),
-            pw.Text(
-              'হিসাব সহজ, মেস নিশ্চিন্ত',
-              style: pw.TextStyle(font: font, fontSize: 12),
-            ),
-          ],
-        ),
+            cellPadding: const pw.EdgeInsets.all(8),
+          ),
+          pw.SizedBox(height: 18),
+          pw.Text(
+            'হিসাব সহজ, মেস নিশ্চিন্ত',
+            style: pw.TextStyle(font: font, fontSize: 12),
+          ),
+        ],
       ),
-    );
-    await Printing.sharePdf(
-      bytes: await doc.save(),
-      filename: 'mil-adda-report.pdf',
-    );
-  }
+    ),
+  );
+  await Printing.sharePdf(
+    bytes: await doc.save(),
+    filename: 'mil-adda-report.pdf',
+  );
 }

@@ -49,12 +49,14 @@ class AddEntryScreen extends StatefulWidget {
     required this.mess,
     required this.accountsController,
     required this.messController,
+    this.initialDate,
   });
 
   final EntryKind kind;
   final Mess mess;
   final AccountsController accountsController;
   final MessController messController;
+  final DateTime? initialDate;
 
   @override
   State<AddEntryScreen> createState() => _AddEntryScreenState();
@@ -66,7 +68,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
   final _noteController = TextEditingController();
   final _expenseNoteController = TextEditingController();
   late EntryKind _kind = widget.kind;
-  DateTime _date = DateTime.now();
+  late DateTime _date = widget.initialDate ?? DateTime.now();
   String? _memberId;
   String? _buyerId;
   bool _depositAsBuyer = false;

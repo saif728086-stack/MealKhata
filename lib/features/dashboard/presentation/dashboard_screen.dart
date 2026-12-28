@@ -412,7 +412,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         TextButton(
           onPressed: () =>
               Navigator.of(context)
-                  .pushNamed(AppRoutes.messDetails, arguments: mess),
+                  .pushNamed(AppRoutes.detailedAccount, arguments: mess),
           child: const Text('বিস্তারিত হিসাব →'),
         ),
       ],
@@ -1159,7 +1159,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               item(
                 Icons.calendar_month_outlined,
                 'মাসের বিস্তারিত হিসাব',
-                () => go(AppRoutes.report),
+                () => go(AppRoutes.detailedAccount),
               ),
               item(
                 Icons.receipt_long_outlined,

@@ -238,12 +238,13 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('বন্ধু মেস'), findsOneWidget);
-    // Details link opens the member list.
+    // বিস্তারিত হিসাব opens the detailed monthly account.
     await tester.tap(find.text('বিস্তারিত হিসাব →'));
     await tester.pumpAndSettle();
-    expect(find.text('সদস্যরা'), findsOneWidget);
-    expect(find.text('নমুনা সদস্য'), findsOneWidget);
-    await tester.pageBack();
+    expect(find.text('মিলের তালিকা'), findsOneWidget);
+    expect(find.textContaining('মাসের হিসাব'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('কুইক অ্যাকশন'),

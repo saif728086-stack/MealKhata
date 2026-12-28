@@ -143,7 +143,100 @@ class MessNotification {
   final DateTime createdAt;
 }
 
+/// One meal entry row for the বিস্তারিত হিসাব table.
+class MealDayEntry {
+  const MealDayEntry({
+    required this.id,
+    required this.userId,
+    required this.name,
+    required this.date,
+    this.breakfast = 0,
+    this.lunch = 0,
+    this.dinner = 0,
+    this.quantity = 0,
+  });
+  final String id;
+  final String userId;
+  final String name;
+  final DateTime date;
+  final double breakfast;
+  final double lunch;
+  final double dinner;
+  final double quantity;
+  double get total => quantity > 0 ? quantity : breakfast + lunch + dinner;
+}
+
+class DepositEntry {
+  const DepositEntry({
+    required this.id,
+    required this.userId,
+    required this.name,
+    required this.amount,
+    required this.date,
+    this.note,
+  });
+  final String id;
+  final String userId;
+  final String name;
+  final double amount;
+  final DateTime date;
+  final String? note;
+}
+
+class BazarEntry {
+  const BazarEntry({
+    required this.id,
+    required this.buyerId,
+    required this.buyerName,
+    required this.amount,
+    required this.date,
+    this.note,
+  });
+  final String id;
+  final String buyerId;
+  final String buyerName;
+  final double amount;
+  final DateTime date;
+  final String? note;
+}
+
+class ExpenseEntry {
+  const ExpenseEntry({
+    required this.id,
+    required this.amount,
+    required this.category,
+    required this.date,
+    this.shareUserIds = const [],
+    this.shareNames = const [],
+  });
+  final String id;
+  final double amount;
+  final String category;
+  final DateTime date;
+
+  /// Empty = split among all active members.
+  final List<String> shareUserIds;
+  final List<String> shareNames;
+  bool get isSingle => shareUserIds.length == 1;
+}
+
+/// Everything the বিস্তারিত হিসাব screen shows for one month.
+class DetailedMonth {
+  const DetailedMonth({
+    this.meals = const [],
+    this.deposits = const [],
+    this.bazars = const [],
+    this.expenses = const [],
+  });
+  final List<MealDayEntry> meals;
+  final List<DepositEntry> deposits;
+  final List<BazarEntry> bazars;
+  final List<ExpenseEntry> expenses;
+}
+
 abstract interface class AccountsRepository {
+  Future<DetailedMonth> detailedMonth(String messId, DateTime month);
+  Future<void> updateEntryAmount(String table, String id, double amount);
   Future<DashboardSummary> summary(String messId, DateTime month);
   Future<void> addMeal({
     required String messId,

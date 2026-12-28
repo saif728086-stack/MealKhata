@@ -215,6 +215,146 @@ class SupabaseAccountsRepository implements AccountsRepository {
   }
 
   @override
+  Future<void> updateEntryAmount(String table, String id, double amount) async {
+    try {
+      await _client.from(table).update({'amount': amount}).eq('id', id);
+    } catch (error) {
+      throw _map(error);
+    }
+  }
+
+  @override
+  Future<DetailedMonth> detailedMonth(String messId, DateTime month) async {
+    try {
+      final start = DateTime(month.year, month.month);
+      final end = DateTime(month.year, month.month + 1);
+      Future<List<Map<String, dynamic>>> load(
+        String table,
+        String columns,
+      ) async {
+        final rows = await _client
+            .from(table)
+            .select(columns)
+            .eq('mess_id', messId)
+            .gte('entry_date', _date(start))
+            .lt('entry_date', _date(end))
+            .order('entry_date', ascending: false);
+        return [
+          for (final row in rows as List) Map<String, dynamic>.from(row as Map),
+        ];
+      }
+
+      final mealRows = await load(
+        'meal_entries',
+        'id, user_id, entry_date, quantity, breakfast, lunch, dinner',
+      );
+      final depositRows = await load(
+        'deposits',
+        'id, user_id, entry_date, amount, note',
+      );
+      final bazarRows = await load(
+        'bazar_entries',
+        'id, buyer_id, entry_date, amount, note',
+      );
+      final expenseRows = await load(
+        'expenses',
+        'id, entry_date, amount, category',
+      );
+
+      final shareRows = <Map<String, dynamic>>[];
+      if (expenseRows.isNotEmpty) {
+        final rows = await _client
+            .from('expense_shares')
+            .select('expense_id, user_id')
+            .inFilter('expense_id', [for (final r in expenseRows) r['id']]);
+        shareRows.addAll([
+          for (final row in rows as List) Map<String, dynamic>.from(row as Map),
+        ]);
+      }
+
+      final ids = <String>{
+        for (final r in mealRows) r['user_id'] as String,
+        for (final r in depositRows) r['user_id'] as String,
+        for (final r in bazarRows) r['buyer_id'] as String,
+        for (final r in shareRows) r['user_id'] as String,
+      };
+      final names = <String, String>{};
+      if (ids.isNotEmpty) {
+        final profiles = await _client
+            .from('profiles')
+            .select('id, full_name')
+            .inFilter('id', ids.toList());
+        for (final profile in profiles) {
+          names[profile['id'] as String] =
+              (profile['full_name'] as String?) ?? '';
+        }
+      }
+      String nameOf(Object? id) => names[id] ?? 'সদস্য';
+      double n(Map<String, dynamic> r, String k) =>
+          (r[k] as num?)?.toDouble() ?? 0;
+      DateTime d(Map<String, dynamic> r) =>
+          DateTime.parse(r['entry_date'] as String);
+
+      return DetailedMonth(
+        meals: [
+          for (final r in mealRows)
+            MealDayEntry(
+              id: r['id'] as String,
+              userId: r['user_id'] as String,
+              name: nameOf(r['user_id']),
+              date: d(r),
+              breakfast: n(r, 'breakfast'),
+              lunch: n(r, 'lunch'),
+              dinner: n(r, 'dinner'),
+              quantity: n(r, 'quantity'),
+            ),
+        ],
+        deposits: [
+          for (final r in depositRows)
+            DepositEntry(
+              id: r['id'] as String,
+              userId: r['user_id'] as String,
+              name: nameOf(r['user_id']),
+              amount: n(r, 'amount'),
+              date: d(r),
+              note: r['note'] as String?,
+            ),
+        ],
+        bazars: [
+          for (final r in bazarRows)
+            BazarEntry(
+              id: r['id'] as String,
+              buyerId: r['buyer_id'] as String,
+              buyerName: nameOf(r['buyer_id']),
+              amount: n(r, 'amount'),
+              date: d(r),
+              note: r['note'] as String?,
+            ),
+        ],
+        expenses: [
+          for (final r in expenseRows)
+            () {
+              final shares = [
+                for (final s in shareRows)
+                  if (s['expense_id'] == r['id']) s['user_id'] as String,
+              ];
+              return ExpenseEntry(
+                id: r['id'] as String,
+                amount: n(r, 'amount'),
+                category: (r['category'] as String?) ?? 'অন্যান্য',
+                date: d(r),
+                shareUserIds: shares,
+                shareNames: [for (final id in shares) nameOf(id)],
+              );
+            }(),
+        ],
+      );
+    } catch (error) {
+      throw _map(error);
+    }
+  }
+
+  @override
   Future<List<AccountEntry>> history(String messId) async {
     try {
       final entries = <AccountEntry>[];
@@ -377,7 +517,19 @@ class SupabaseAccountsRepository implements AccountsRepository {
 
 class MockAccountsRepository implements AccountsRepository {
   DashboardSummary value = const DashboardSummary();
+  DetailedMonth detailedValue = const DetailedMonth();
   int addCalls = 0;
+
+  @override
+  Future<DetailedMonth> detailedMonth(String messId, DateTime month) async =>
+      detailedValue;
+
+  @override
+  Future<void> updateEntryAmount(
+    String table,
+    String id,
+    double amount,
+  ) async => addCalls++;
 
   @override
   Future<DashboardSummary> summary(String messId, DateTime month) async =>

@@ -1,0 +1,802 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../app/routes/app_routes.dart';
+import '../../../app/theme/app_colors.dart';
+import '../../mess/domain/mess.dart';
+import '../../mess/presentation/mess_controller.dart';
+import '../domain/accounts.dart';
+import 'accounts_controller.dart';
+import 'add_entry_screen.dart';
+import 'history_report_screens.dart';
+
+const _monthNames = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+const _monthShort = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+String _bnNum(num value) {
+  const digits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+  return value.toString().split('').map((c) {
+    final i = int.tryParse(c);
+    return i == null ? c : digits[i];
+  }).join();
+}
+
+String _dateBn(DateTime d) =>
+    '${_bnNum(d.day)} ${_monthShort[d.month - 1]} ${_bnNum(d.year)}';
+
+/// বিস্তারিত হিসাব: this month's meals, deposits, bazar and
+/// other expenses in pill tabs (Mess Manager layout, our theme).
+class DetailedAccountScreen extends StatefulWidget {
+  const DetailedAccountScreen({
+    super.key,
+    required this.mess,
+    required this.accountsController,
+    required this.messController,
+  });
+
+  final Mess mess;
+  final AccountsController accountsController;
+  final MessController messController;
+
+  @override
+  State<DetailedAccountScreen> createState() => _DetailedAccountScreenState();
+}
+
+class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
+  int _tab = 0;
+  late Future<DetailedMonth> _future;
+
+  static const _tabs = [
+    'মিলের তালিকা',
+    'জমা টাকার তালিকা',
+    'মিলের খরচ',
+    'একক অন্যান্য খরচ',
+    'যৌথ অন্যান্য খরচ',
+  ];
+
+  bool get _canEdit => widget.mess.canAddEntries;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = widget.accountsController.detailedMonth(widget.mess.id);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      widget.messController.loadMembers(widget.mess.id);
+    });
+  }
+
+  void _reload() {
+    setState(() {
+      _future = widget.accountsController.detailedMonth(widget.mess.id);
+    });
+  }
+
+  Future<void> _addEntry(EntryKind kind) async {
+    await Navigator.of(context)
+        .pushNamed(AppRoutes.addEntry, arguments: (kind, widget.mess));
+    if (mounted) _reload();
+  }
+
+  Future<void> _sharePdf() async {
+    final rows = await widget.accountsController.memberBalances(widget.mess.id);
+    await shareMonthlyPdf(widget.mess, rows);
+  }
+
+  Future<void> _editAmount(String table, String id, double current) async {
+    final controller = TextEditingController(text: current.toStringAsFixed(0));
+    final amount = await showDialog<double>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('পরিমাণ বদলান'),
+        content: TextField(
+          controller: controller,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(labelText: 'টাকার পরিমাণ'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('না'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.pop(context, double.tryParse(controller.text)),
+            child: const Text('সেভ করুন'),
+          ),
+        ],
+      ),
+    );
+    if (amount == null || amount <= 0) return;
+    final ok = await widget.accountsController.updateEntryAmount(
+      widget.mess.id,
+      table,
+      id,
+      amount,
+    );
+    if (!mounted) return;
+    if (ok) {
+      _reload();
+    } else {
+      _snack(widget.accountsController.errorMessage ?? 'সেভ হয়নি');
+    }
+  }
+
+  Future<void> _delete(String table, String id, String label) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('হিসাব মুছবেন?'),
+        content: Text(label),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('না'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('মুছুন'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final ok = await widget.accountsController.deleteEntryById(
+      widget.mess.id,
+      table,
+      id,
+    );
+    if (!mounted) return;
+    if (ok) {
+      _reload();
+    } else {
+      _snack(widget.accountsController.errorMessage ?? 'মোছা যায়নি');
+    }
+  }
+
+  void _snack(String text) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: Row(
+                children: [
+                  _backBox(context),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      '${_monthNames[now.month - 1]} মাসের হিসাব',
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF1C1917),
+                      ),
+                    ),
+                  ),
+                  _pdfButton(),
+                ],
+              ),
+            ),
+            _tabBar(),
+            Expanded(
+              child: FutureBuilder<DetailedMonth>(
+                future: _future,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  if (snapshot.hasError) {
+                    return _empty(
+                      Icons.cloud_off_outlined,
+                      'হিসাব আনা যায়নি। আবার চেষ্টা করুন।',
+                      null,
+                    );
+                  }
+                  final data = snapshot.data ?? const DetailedMonth();
+                  return switch (_tab) {
+                    0 => _mealTable(data),
+                    1 => _depositList(data),
+                    2 => _bazarList(data),
+                    3 => _expenseList(data, single: true),
+                    _ => _expenseList(data, single: false),
+                  };
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _backBox(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => Navigator.of(context).maybePop(),
+        child: Container(
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.border),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.primary.withValues(alpha: 0.12),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: const Icon(Icons.arrow_back, color: Color(0xFF1C1917)),
+        ),
+      ),
+    );
+  }
+
+  Widget _pdfButton() {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: _sharePdf,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: const Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'PDF',
+                style: TextStyle(
+                  color: AppColors.primaryDark,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13,
+                ),
+              ),
+              Icon(
+                Icons.download_outlined,
+                size: 16,
+                color: AppColors.primaryDark,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _tabBar() {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+      child: Row(
+        children: [
+          for (var i = 0; i < _tabs.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(right: 10),
+              child: Material(
+                color: _tab == i ? AppColors.primary : Colors.white,
+                borderRadius: BorderRadius.circular(28),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(28),
+                  onTap: () => setState(() => _tab = i),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 13,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(28),
+                      border: Border.all(
+                        color: _tab == i ? AppColors.primary : AppColors.border,
+                      ),
+                      boxShadow: _tab == i
+                          ? [
+                              BoxShadow(
+                                color: AppColors.primary.withValues(
+                                  alpha: 0.35,
+                                ),
+                                blurRadius: 12,
+                                offset: const Offset(0, 5),
+                              ),
+                            ]
+                          : null,
+                    ),
+                    child: Text(
+                      _tabs[i],
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: _tab == i
+                            ? Colors.white
+                            : const Color(0xFF1C1917),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _empty(IconData icon, String text, EntryKind? addKind) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 92,
+              height: 92,
+              decoration: const BoxDecoration(
+                color: AppColors.primarySoft,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: 44, color: AppColors.primaryDark),
+            ),
+            const SizedBox(height: 18),
+            Text(
+              text,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF1C1917),
+              ),
+            ),
+            if (addKind != null && _canEdit) ...[
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () => _addEntry(addKind),
+                  child: const Text('যুক্ত করুন'),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ---- মিলের তালিকা table ----
+
+  Widget _mealTable(DetailedMonth data) {
+    if (data.meals.isEmpty) {
+      return _empty(
+        Icons.soup_kitchen_outlined,
+        'এই মাসে কোনো মিল উঠানো হয়নি',
+        EntryKind.meal,
+      );
+    }
+    final members = <String, String>{};
+    for (final member in widget.messController.members) {
+      if (member.id.isNotEmpty) members[member.id] = member.name;
+    }
+    for (final meal in data.meals) {
+      members.putIfAbsent(meal.userId, () => meal.name);
+    }
+    final memberIds = members.keys.toList();
+    final dates = <String, DateTime>{};
+    for (final meal in data.meals) {
+      dates[_dateBn(meal.date)] = meal.date;
+    }
+    final sortedDates = dates.values.toList()..sort((a, b) => b.compareTo(a));
+
+    MealDayEntry? entryFor(DateTime date, String userId) {
+      MealDayEntry? found;
+      for (final meal in data.meals) {
+        if (meal.userId == userId &&
+            meal.date.year == date.year &&
+            meal.date.month == date.month &&
+            meal.date.day == date.day) {
+          found = meal;
+        }
+      }
+      return found;
+    }
+
+    Widget cell(Widget child, {bool header = false}) {
+      return Container(
+        width: 148,
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: header ? AppColors.primarySoft : Colors.white,
+          border: Border.all(color: AppColors.border),
+        ),
+        child: child,
+      );
+    }
+
+    Text head(String text) => Text(
+      text,
+      textAlign: TextAlign.center,
+      style: const TextStyle(
+        fontWeight: FontWeight.w800,
+        color: Color(0xFF1C1917),
+      ),
+    );
+
+    Widget mealCell(MealDayEntry? meal, DateTime date) {
+      if (meal == null) {
+        return const Text(
+          '—',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: AppColors.textSecondary),
+        );
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('সকাল : ${fmtBn(meal.breakfast)}'),
+          Text('দুপুর: ${fmtBn(meal.lunch)}'),
+          Text('রাত: ${fmtBn(meal.dinner)}'),
+          Text(
+            'মোট :${fmtBn(meal.total)}',
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          if (_canEdit)
+            InkWell(
+              onTap: () async {
+                await Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => AddEntryScreen(
+                      kind: EntryKind.meal,
+                      mess: widget.mess,
+                      accountsController: widget.accountsController,
+                      messController: widget.messController,
+                      initialDate: date,
+                    ),
+                  ),
+                );
+                if (mounted) _reload();
+              },
+              child: const Padding(
+                padding: EdgeInsets.only(top: 4),
+                child: Icon(
+                  Icons.edit_outlined,
+                  size: 18,
+                  color: AppColors.primaryDark,
+                ),
+              ),
+            ),
+        ],
+      );
+    }
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                cell(head('তারিখ'), header: true),
+                cell(head('সর্বমোট মিল'), header: true),
+                for (final id in memberIds)
+                  cell(
+                    head(members[id]!.isEmpty ? 'সদস্য' : members[id]!),
+                    header: true,
+                  ),
+              ],
+            ),
+            for (final date in sortedDates)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  cell(
+                    Text(
+                      '${_bnNum(date.day)} ${_monthShort[date.month - 1]}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  cell(
+                    mealCell(
+                      MealDayEntry(
+                        id: '',
+                        userId: '',
+                        name: '',
+                        date: date,
+                        breakfast: data.meals
+                            .where((m) => _sameDay(m.date, date))
+                            .fold(0, (s, m) => s + m.breakfast),
+                        lunch: data.meals
+                            .where((m) => _sameDay(m.date, date))
+                            .fold(0, (s, m) => s + m.lunch),
+                        dinner: data.meals
+                            .where((m) => _sameDay(m.date, date))
+                            .fold(0, (s, m) => s + m.dinner),
+                        quantity: data.meals
+                            .where((m) => _sameDay(m.date, date))
+                            .fold(0, (s, m) => s + m.total),
+                      ),
+                      date,
+                    ),
+                  ),
+                  for (final id in memberIds)
+                    cell(mealCell(entryFor(date, id), date)),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  bool _sameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
+  // ---- cards ----
+
+  Widget _dateCircle(DateTime date) {
+    return Container(
+      width: 68,
+      height: 68,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: AppColors.primary, width: 2),
+        color: AppColors.primarySoft,
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            _bnNum(date.day),
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF1C1917),
+              height: 1,
+            ),
+          ),
+          Text(
+            _monthShort[date.month - 1],
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _card({
+    required DateTime date,
+    required List<Widget> lines,
+    VoidCallback? onEdit,
+    VoidCallback? onDelete,
+    VoidCallback? onEye,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.08),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _dateCircle(date),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: lines,
+            ),
+          ),
+          if (_canEdit || onEye != null)
+            Column(
+              children: [
+                if (_canEdit && onEdit != null)
+                  IconButton(
+                    icon: const Icon(
+                      Icons.edit_outlined,
+                      color: AppColors.primaryDark,
+                    ),
+                    onPressed: onEdit,
+                  ),
+                if (onEye != null)
+                  IconButton(
+                    icon: const Icon(
+                      Icons.visibility_outlined,
+                      color: AppColors.primaryDark,
+                    ),
+                    onPressed: onEye,
+                  ),
+                if (_canEdit && onDelete != null)
+                  IconButton(
+                    icon: const Icon(
+                      Icons.delete_outline,
+                      color: AppColors.error,
+                    ),
+                    onPressed: onDelete,
+                  ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  Text _line(String text, {bool bold = false}) => Text(
+    text,
+    style: TextStyle(
+      fontSize: 15,
+      fontWeight: bold ? FontWeight.w800 : FontWeight.w500,
+      color: const Color(0xFF1C1917),
+    ),
+  );
+
+  Widget _depositList(DetailedMonth data) {
+    if (data.deposits.isEmpty) {
+      return _empty(
+        Icons.savings_outlined,
+        'কোনো জমা টাকা উঠানো হয়নি',
+        EntryKind.deposit,
+      );
+    }
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      children: [
+        for (final entry in data.deposits)
+          _card(
+            date: entry.date,
+            lines: [
+              _line('নাম: ${entry.name}', bold: true),
+              _line('টাকার পরিমাণ: ${fmtBn(entry.amount)}'),
+              _line('তারিখ: ${_dateBn(entry.date)}'),
+              if (entry.note != null && entry.note!.isNotEmpty)
+                _line(entry.note!),
+            ],
+            onEdit: () => _editAmount('deposits', entry.id, entry.amount),
+            onDelete: () =>
+                _delete('deposits', entry.id, 'জমা — ${fmtBn(entry.amount)}'),
+          ),
+      ],
+    );
+  }
+
+  Widget _bazarList(DetailedMonth data) {
+    if (data.bazars.isEmpty) {
+      return _empty(
+        Icons.shopping_cart_outlined,
+        'কোনো মিলের খরচ উঠানো হয়নি',
+        EntryKind.bazar,
+      );
+    }
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      children: [
+        for (final entry in data.bazars)
+          _card(
+            date: entry.date,
+            lines: [
+              _line('খরচের পরিমাণ: ${fmtBn(entry.amount)}', bold: true),
+              _line('বাজার তালিকা: ${entry.note ?? '—'}'),
+              _line('বাজারকারী: ${entry.buyerName}'),
+              _line('তারিখ: ${_dateBn(entry.date)}'),
+            ],
+            onEdit: () => _editAmount('bazar_entries', entry.id, entry.amount),
+            onDelete: () => _delete(
+              'bazar_entries',
+              entry.id,
+              'বাজার — ${fmtBn(entry.amount)}',
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _expenseList(DetailedMonth data, {required bool single}) {
+    final rows = data.expenses.where((e) => e.isSingle == single).toList();
+    if (rows.isEmpty) {
+      return _empty(
+        Icons.receipt_long_outlined,
+        'কোনো অন্যান্য খরচ উঠানো হয়নি',
+        EntryKind.expense,
+      );
+    }
+    final memberCount = widget.messController.members.length;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      children: [
+        for (final entry in rows)
+          _card(
+            date: entry.date,
+            lines: [
+              _line('সর্বমোট খরচ: ${fmtBn(entry.amount)}', bold: true),
+              _line('খরচের বিবরণ: ${entry.category}'),
+              _line('তারিখ: ${_dateBn(entry.date)}'),
+              _line(
+                single
+                    ? '${entry.shareNames.isEmpty ? 'সদস্য' : entry.shareNames.first}-এর নামে উঠেছে'
+                    : '${_bnNum(entry.shareUserIds.isEmpty ? memberCount : entry.shareUserIds.length)} জন মেম্বারের মধ্যে ভাগ হয়েছে',
+                bold: true,
+              ),
+            ],
+            onEdit: () => _editAmount('expenses', entry.id, entry.amount),
+            onDelete: () =>
+                _delete('expenses', entry.id, 'খরচ — ${fmtBn(entry.amount)}'),
+            onEye: single
+                ? null
+                : () => showDialog<void>(
+                    context: context,
+                    builder: (context) => AlertDialog(
+                      title: const Text('যাদের মধ্যে ভাগ হয়েছে'),
+                      content: Text(
+                        entry.shareNames.isEmpty
+                            ? 'সব সদস্য'
+                            : entry.shareNames.join('\n'),
+                      ),
+                      actions: [
+                        FilledButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: const Text('ঠিক আছে'),
+                        ),
+                      ],
+                    ),
+                  ),
+          ),
+      ],
+    );
+  }
+}

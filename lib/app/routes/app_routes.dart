@@ -16,6 +16,7 @@ import '../../features/mess/presentation/mess_controller.dart';
 import '../../features/accounts/presentation/accounts_controller.dart';
 import '../../features/accounts/presentation/add_entry_screen.dart';
 import '../../features/accounts/presentation/history_report_screens.dart';
+import '../../features/accounts/presentation/detailed_account_screen.dart';
 import '../../features/community/presentation/community_screens.dart';
 import '../../features/auth/presentation/profile_screen.dart';
 import '../../features/mess/presentation/manager_panel_screen.dart';
@@ -48,6 +49,7 @@ abstract final class AppRoutes {
   static const String addEntry = '/add-entry';
   static const String history = '/history';
   static const String report = '/report';
+  static const String detailedAccount = '/detailed-account';
   static const String chat = '/chat';
   static const String duty = '/duty';
   static const String notice = '/notice';
@@ -179,6 +181,15 @@ abstract final class AppRoutes {
             builder: (_) => ReportScreen(
               mess: settings.arguments! as Mess,
               accountsController: accountsController,
+            ),
+          );
+        case detailedAccount:
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => DetailedAccountScreen(
+              mess: settings.arguments! as Mess,
+              accountsController: accountsController,
+              messController: messController,
             ),
           );
         case chat:
