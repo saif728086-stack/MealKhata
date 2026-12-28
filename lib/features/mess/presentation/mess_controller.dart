@@ -25,9 +25,13 @@ class MessController extends ChangeNotifier {
   List<MessMember> _members = const [];
   Mess? _pendingRequest;
   List<MessMember> _pendingMembers = const [];
+  List<MealRequest> _pendingMealRequests = const [];
 
   Mess? get pendingRequest => _pendingRequest;
   List<MessMember> get pendingMembers => _pendingMembers;
+
+  /// Meal requests waiting for the manager (manager only).
+  List<MealRequest> get pendingMealRequests => _pendingMealRequests;
   bool _isLoadingMembers = false;
 
   List<Mess> get myMesses => _myMesses;
@@ -66,8 +70,16 @@ class MessController extends ChangeNotifier {
         } catch (_) {
           _pendingMembers = const [];
         }
+        try {
+          _pendingMealRequests = await _repository.pendingMealRequests(
+            _myMesses.first.id,
+          );
+        } catch (_) {
+          _pendingMealRequests = const [];
+        }
       } else {
         _pendingMembers = const [];
+        _pendingMealRequests = const [];
       }
     } on MessFailure catch (failure) {
       _errorMessage = failure.message;
@@ -135,6 +147,88 @@ class MessController extends ChangeNotifier {
     try {
       await _repository.rejectMember(messId, userId);
       await loadPendingMembers(messId);
+      return true;
+    } on MessFailure catch (failure) {
+      _errorMessage = failure.message;
+      notifyListeners();
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> loadPendingMealRequests(String messId) async {
+    try {
+      _pendingMealRequests = await _repository.pendingMealRequests(messId);
+    } catch (_) {
+      _pendingMealRequests = const [];
+    }
+    notifyListeners();
+  }
+
+  Future<bool> decideMealRequest(
+    String messId,
+    String requestId,
+    bool approve,
+  ) async {
+    try {
+      await _repository.decideMealRequest(requestId, approve);
+      await loadPendingMealRequests(messId);
+      return true;
+    } on MessFailure catch (failure) {
+      _errorMessage = failure.message;
+      notifyListeners();
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> createMealRequest({
+    required String messId,
+    required DateTime date,
+    required bool mealOn,
+    double quantity = 1,
+    String? note,
+  }) async {
+    try {
+      await _repository.createMealRequest(
+        messId: messId,
+        date: date,
+        mealOn: mealOn,
+        quantity: quantity,
+        note: note,
+      );
+      return true;
+    } on MessFailure catch (failure) {
+      _errorMessage = failure.message;
+      notifyListeners();
+      return false;
+    } catch (_) {
+      _errorMessage = 'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<List<MealRequest>> myMealRequests(String messId) async {
+    try {
+      return await _repository.myMealRequests(messId);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Manager grants/revokes special add permission, then the
+  /// member list reloads so the switch shows the new state.
+  Future<bool> setMemberCanAdd(
+    String messId,
+    String userId,
+    bool canAdd,
+  ) async {
+    try {
+      await _repository.setMemberCanAdd(messId, userId, canAdd);
+      await loadMembers(messId);
       return true;
     } on MessFailure catch (failure) {
       _errorMessage = failure.message;

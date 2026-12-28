@@ -40,6 +40,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await widget.authController.loadAvatarUrl();
       await widget.messController.loadMyMesses();
       final messes = widget.messController.myMesses;
       if (messes.isNotEmpty) {
@@ -195,6 +196,43 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                     const SizedBox(height: 16),
                   ],
+                  if (mess.myRole == MessRole.manager &&
+                      controller.pendingMealRequests.isNotEmpty) ...[
+                    Material(
+                      color: AppColors.primarySoft,
+                      borderRadius: BorderRadius.circular(20),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(20),
+                        onTap: () => Navigator.of(context)
+                            .pushNamed(AppRoutes.managerPanel, arguments: mess),
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.restaurant_outlined,
+                                color: AppColors.primaryDark,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  'মিল রিকুয়েস্ট '
+                                  '(${controller.pendingMealRequests.length}) — '
+                                  'অনুমোদন করুন',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF1C1917),
+                                  ),
+                                ),
+                              ),
+                              const Icon(Icons.chevron_right),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   _monthRow(mess),
                   const SizedBox(height: 16),
                   _summaryCards(mess),
@@ -290,17 +328,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
           onTap: () =>
               Navigator.of(context)
                   .pushNamed(AppRoutes.profile, arguments: mess),
-          child: CircleAvatar(
+          child: UserAvatar(
+            name: name,
+            avatarUrl: widget.authController.currentUser?.avatarUrl,
             radius: 22,
             backgroundColor: AppColors.primary,
-            child: Text(
-              name.characters.first,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-                fontSize: 17,
-              ),
-            ),
+            foregroundColor: Colors.white,
           ),
         ),
       ],
@@ -878,9 +911,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _quickActions(Mess mess) {
-    final isManager = mess.myRole == MessRole.manager;
+    final canAdd = mess.canAddEntries;
     final actions = <(IconData, String, Color, VoidCallback)>[
-      if (isManager) ...[
+      if (canAdd) ...[
         (
           Icons.soup_kitchen_outlined,
           'মিল যুক্ত',
@@ -913,6 +946,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ).pushNamed(AppRoutes.addEntry, arguments: (EntryKind.expense, mess)),
         ),
       ],
+      (
+        Icons.restaurant_outlined,
+        'মিল রিকুয়েস্ট',
+        const Color(0xFFFFEDD5),
+        () =>
+            Navigator.of(context)
+                .pushNamed(AppRoutes.mealRequest, arguments: mess),
+      ),
       (
         Icons.chat_bubble_outline,
         'মেস চ্যাট',
@@ -979,7 +1020,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final mess = widget.messController.myMesses.isEmpty
         ? null
         : widget.messController.myMesses.first;
-    final isManager = mess?.myRole == MessRole.manager;
+    final canAdd = mess?.canAddEntries ?? false;
     void go(String route, [Object? args]) {
       Navigator.of(context).pop();
       Navigator.of(context).pushNamed(route, arguments: args ?? mess);
@@ -1092,7 +1133,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               () => Navigator.of(context).pop(),
               highlighted: true,
             ),
-            if (isManager && mess != null) ...[
+            if (canAdd && mess != null) ...[
               item(
                 Icons.payments_outlined,
                 'টাকা জমা',
@@ -1110,6 +1151,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ],
             if (mess != null) ...[
+              item(
+                Icons.restaurant_outlined,
+                'মিল রিকুয়েস্ট',
+                () => go(AppRoutes.mealRequest),
+              ),
               item(
                 Icons.calendar_month_outlined,
                 'মাসের বিস্তারিত হিসাব',
@@ -1191,18 +1237,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   children: [
                     Row(
                       children: [
-                        CircleAvatar(
+                        UserAvatar(
+                          name: row.name,
+                          avatarUrl: row.avatarUrl,
                           radius: 26,
-                          backgroundColor: AppColors.primarySoft,
-                          child: Text(
-                            (row.name.isEmpty ? 'স' : row.name[0])
-                                .toUpperCase(),
-                            style: const TextStyle(
-                              fontSize: 19,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.primaryDark,
-                            ),
-                          ),
                         ),
                         const SizedBox(width: 13),
                         Expanded(

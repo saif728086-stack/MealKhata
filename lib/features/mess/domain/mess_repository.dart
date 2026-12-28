@@ -48,4 +48,28 @@ abstract interface class MessRepository {
 
   /// Cancels own pending join request.
   Future<void> cancelJoinRequest();
+
+  /// Manager grants/revokes a member's special permission to
+  /// add entries like a manager.
+  Future<void> setMemberCanAdd(String messId, String userId, bool canAdd);
+
+  /// Member sends a meal on/off request for [date]. Re-sending
+  /// the same date+type replaces the pending request.
+  Future<void> createMealRequest({
+    required String messId,
+    required DateTime date,
+    required bool mealOn,
+    double quantity = 1,
+    String? note,
+  });
+
+  /// Own meal requests in [messId], newest first.
+  Future<List<MealRequest>> myMealRequests(String messId);
+
+  /// Pending meal requests for [messId] (manager only server-side).
+  Future<List<MealRequest>> pendingMealRequests(String messId);
+
+  /// Manager approves/rejects a meal request. Approving an 'on'
+  /// request creates the meal entry server-side.
+  Future<void> decideMealRequest(String requestId, bool approve);
 }

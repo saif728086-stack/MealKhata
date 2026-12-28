@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../domain/auth_repository.dart';
 
 /// Fake authentication for automated tests and UI preview ONLY.
@@ -60,6 +62,20 @@ class MockAuthRepository implements AuthRepository {
 
   @override
   Future<void> signOut() => _simulate();
+
+  String? avatarUrl;
+  int avatarUploads = 0;
+
+  @override
+  Future<String> uploadAvatar(Uint8List bytes, String extension) async {
+    await _simulate();
+    avatarUploads++;
+    avatarUrl = 'mock://avatar.$extension';
+    return avatarUrl!;
+  }
+
+  @override
+  Future<String?> fetchAvatarUrl() async => avatarUrl;
 
   @override
   AuthUser? get restoredUser => null;

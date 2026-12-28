@@ -100,6 +100,7 @@ class MemberBalance {
     required this.deposits,
     required this.cost,
     required this.balance,
+    this.avatarUrl,
   });
   final String userId;
   final String name;
@@ -108,6 +109,7 @@ class MemberBalance {
   final double deposits;
   final double cost;
   final double balance;
+  final String? avatarUrl;
 }
 
 /// One member's meal for one day, split by সকাল/দুপুর/রাত.

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/auth_repository.dart';
@@ -66,6 +68,29 @@ class AuthController extends ChangeNotifier {
 
   Future<bool> sendPasswordReset({required String email}) {
     return _run(() => _repository.sendPasswordReset(email: email.trim()));
+  }
+
+  /// Uploads a profile picture; on success [currentUser]
+  /// carries the new avatar URL.
+  Future<bool> uploadAvatar(Uint8List bytes, String extension) {
+    return _run(() async {
+      final url = await _repository.uploadAvatar(bytes, extension);
+      final user = currentUser;
+      if (user != null) {
+        _currentUser = user.copyWith(avatarUrl: url);
+      }
+    });
+  }
+
+  /// Refreshes the avatar URL from the profile row (restored
+  /// sessions may carry a stale metadata copy).
+  Future<void> loadAvatarUrl() async {
+    final url = await _repository.fetchAvatarUrl();
+    final user = currentUser;
+    if (url != null && user != null && user.avatarUrl != url) {
+      _currentUser = user.copyWith(avatarUrl: url);
+      notifyListeners();
+    }
   }
 
   Future<bool> signOut() {

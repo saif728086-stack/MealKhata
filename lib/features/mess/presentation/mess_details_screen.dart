@@ -125,7 +125,11 @@ class _MessDetailsScreenState extends State<MessDetailsScreen> {
                     AppCard(
                       child: Row(
                         children: [
-                          const CircleAvatar(child: Icon(Icons.person_outline)),
+                          UserAvatar(
+                            name: member.name,
+                            avatarUrl: member.avatarUrl,
+                            radius: 20,
+                          ),
                           const SizedBox(width: AppSpacing.md),
                           Expanded(
                             child: Text(
@@ -134,7 +138,9 @@ class _MessDetailsScreenState extends State<MessDetailsScreen> {
                             ),
                           ),
                           Text(
-                            member.role.labelBn,
+                            member.canAdd && member.role != MessRole.manager
+                                ? '${member.role.labelBn} • বিশেষ অনুমতি'
+                                : member.role.labelBn,
                             style: textTheme.bodyMedium,
                           ),
                         ],

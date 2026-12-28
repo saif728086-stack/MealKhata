@@ -82,7 +82,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isManager = widget.mess.myRole == MessRole.manager;
+    final isManager = widget.mess.canAddEntries;
     return Scaffold(
       appBar: AppBar(title: const Text('হিসাবের ইতিহাস')),
       body: FutureBuilder<List<AccountEntry>>(

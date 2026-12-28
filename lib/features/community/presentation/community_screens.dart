@@ -622,6 +622,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     'expense' => ('🧾', const Color(0xFFFFEDD5), 'অন্যান্য খরচ'),
     'join_request' => ('🙋', const Color(0xFFFEF3C7), 'যোগ দেওয়ার অনুরোধ'),
     'join_approved' => ('🎉', const Color(0xFFDCFCE7), 'অনুমোদিত'),
+    'meal_request' => ('🍽️', const Color(0xFFFFEDD5), 'মিল রিকুয়েস্ট'),
+    'meal_request_decided' => ('✅', const Color(0xFFDCFCE7), 'মিল রিকুয়েস্ট'),
+    'permission' => ('⭐', const Color(0xFFFEF3C7), 'বিশেষ অনুমতি'),
     _ => ('📢', const Color(0xFFDBEAFE), 'নোটিশ'),
   };
 

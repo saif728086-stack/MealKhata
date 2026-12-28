@@ -273,10 +273,27 @@ class SupabaseAccountsRepository implements AccountsRepository {
           'p_month': month.month,
         },
       );
+      final rows = [
+        for (final row in result as List) Map<String, dynamic>.from(row as Map),
+      ];
+      final avatars = <String, String?>{};
+      final ids = [for (final map in rows) map['user_id'] as String];
+      if (ids.isNotEmpty) {
+        try {
+          final profiles = await _client
+              .from('profiles')
+              .select('id, avatar_url')
+              .inFilter('id', ids);
+          for (final profile in profiles) {
+            avatars[profile['id'] as String] = profile['avatar_url'] as String?;
+          }
+        } catch (_) {
+          // Avatar is decoration; balances must still show.
+        }
+      }
       return [
-        for (final row in result as List)
+        for (final map in rows)
           () {
-            final map = Map<String, dynamic>.from(row as Map);
             double n(String k) => (map[k] as num?)?.toDouble() ?? 0;
             return MemberBalance(
               userId: map['user_id'] as String,
@@ -286,6 +303,7 @@ class SupabaseAccountsRepository implements AccountsRepository {
               deposits: n('deposits'),
               cost: n('cost'),
               balance: n('balance'),
+              avatarUrl: avatars[map['user_id'] as String],
             );
           }(),
       ];

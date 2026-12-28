@@ -10,3 +10,4 @@ export 'app_text_field.dart';
 export 'empty_state.dart';
 export 'error_state.dart';
 export 'section_heading.dart';
+export 'user_avatar.dart';

@@ -91,6 +91,71 @@ class MockMessRepository implements MessRepository {
     pending = null;
   }
 
+  final Map<String, bool> canAddByUser = {};
+  final List<MealRequest> mealRequestList = [];
+  int decideCalls = 0;
+
+  @override
+  Future<void> setMemberCanAdd(
+    String messId,
+    String userId,
+    bool canAdd,
+  ) async {
+    canAddByUser[userId] = canAdd;
+  }
+
+  @override
+  Future<void> createMealRequest({
+    required String messId,
+    required DateTime date,
+    required bool mealOn,
+    double quantity = 1,
+    String? note,
+  }) async {
+    mealRequestList.removeWhere(
+      (r) => r.date == date && r.mealOn == mealOn && r.isPending,
+    );
+    mealRequestList.add(
+      MealRequest(
+        id: 'mock-request-${mealRequestList.length}',
+        messId: messId,
+        userId: 'mock-user',
+        requesterName: 'নমুনা সদস্য',
+        date: date,
+        mealOn: mealOn,
+        quantity: quantity,
+        note: note,
+      ),
+    );
+  }
+
+  @override
+  Future<List<MealRequest>> myMealRequests(String messId) async =>
+      List.unmodifiable(mealRequestList);
+
+  @override
+  Future<List<MealRequest>> pendingMealRequests(String messId) async =>
+      List.unmodifiable(mealRequestList.where((r) => r.isPending));
+
+  @override
+  Future<void> decideMealRequest(String requestId, bool approve) async {
+    decideCalls++;
+    final i = mealRequestList.indexWhere((r) => r.id == requestId);
+    if (i < 0) return;
+    final r = mealRequestList[i];
+    mealRequestList[i] = MealRequest(
+      id: r.id,
+      messId: r.messId,
+      userId: r.userId,
+      requesterName: r.requesterName,
+      date: r.date,
+      mealOn: r.mealOn,
+      quantity: r.quantity,
+      note: r.note,
+      status: approve ? 'approved' : 'rejected',
+    );
+  }
+
   @override
   Future<List<Mess>> myMesses() async {
     if (delay > Duration.zero) {

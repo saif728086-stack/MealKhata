@@ -60,6 +60,13 @@ class SupabaseMessRepository implements MessRepository {
     if (message.contains('request_not_found')) {
       return const MessFailure('অনুরোধটি আর নেই।');
     }
+    if (message.contains('member_not_found')) {
+      return const MessFailure('সদস্যটি এই মেসে নেই।');
+    }
+    if (message.contains('duplicate') ||
+        message.contains('meal_requests_mess_id_user_id')) {
+      return const MessFailure('এই তারিখে আগেই রিকুয়েস্ট পাঠানো হয়েছে।');
+    }
     if (message.contains('mess_name_required')) {
       return const MessFailure('মেসের নাম দিন');
     }
@@ -130,7 +137,7 @@ class SupabaseMessRepository implements MessRepository {
       }
       final rows = await _client
           .from('mess_members')
-          .select('role, messes(id, name, address, description)')
+          .select('role, can_add, messes(id, name, address, description)')
           .eq('user_id', userId)
           .eq('status', 'active');
       final messes = <Mess>[];
@@ -161,6 +168,7 @@ class SupabaseMessRepository implements MessRepository {
             description: messRow['description'] as String?,
             code: code,
             myRole: role,
+            myCanAdd: row['can_add'] as bool? ?? false,
           ),
         );
       }
@@ -183,19 +191,21 @@ class SupabaseMessRepository implements MessRepository {
       // names come from a second query instead of an embed.
       final rows = await _client
           .from('mess_members')
-          .select('user_id, role')
+          .select('user_id, role, can_add')
           .eq('mess_id', messId)
           .eq('status', 'active');
       final ids = [for (final row in rows) row['user_id'] as String];
       final names = <String, String>{};
+      final avatars = <String, String?>{};
       if (ids.isNotEmpty) {
         final profiles = await _client
             .from('profiles')
-            .select('id, full_name')
+            .select('id, full_name, avatar_url')
             .inFilter('id', ids);
         for (final profile in profiles) {
           names[profile['id'] as String] =
               profile['full_name'] as String? ?? '';
+          avatars[profile['id'] as String] = profile['avatar_url'] as String?;
         }
       }
       return [
@@ -207,6 +217,8 @@ class SupabaseMessRepository implements MessRepository {
               'manager' => MessRole.manager,
               _ => MessRole.member,
             },
+            canAdd: row['can_add'] as bool? ?? false,
+            avatarUrl: avatars[row['user_id'] as String],
           ),
       ];
     } on MessFailure {
@@ -271,14 +283,16 @@ class SupabaseMessRepository implements MessRepository {
           .order('joined_at');
       final ids = [for (final row in rows) row['user_id'] as String];
       final names = <String, String>{};
+      final avatars = <String, String?>{};
       if (ids.isNotEmpty) {
         final profiles = await _client
             .from('profiles')
-            .select('id, full_name')
+            .select('id, full_name, avatar_url')
             .inFilter('id', ids);
         for (final profile in profiles) {
           names[profile['id'] as String] =
               profile['full_name'] as String? ?? '';
+          avatars[profile['id'] as String] = profile['avatar_url'] as String?;
         }
       }
       return [
@@ -287,6 +301,7 @@ class SupabaseMessRepository implements MessRepository {
             id: row['user_id'] as String,
             name: names[row['user_id'] as String] ?? '',
             role: MessRole.member,
+            avatarUrl: avatars[row['user_id'] as String],
           ),
       ];
     } on MessFailure {
@@ -310,4 +325,128 @@ class SupabaseMessRepository implements MessRepository {
 
   @override
   Future<void> cancelJoinRequest() => _rpcVoid('cancel_join_request');
+
+  @override
+  Future<void> setMemberCanAdd(String messId, String userId, bool canAdd) =>
+      _rpcVoid('set_member_can_add', {
+        'p_mess_id': messId,
+        'p_user_id': userId,
+        'p_can_add': canAdd,
+      });
+
+  String _dateOnly(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-'
+      '${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
+
+  @override
+  Future<void> createMealRequest({
+    required String messId,
+    required DateTime date,
+    required bool mealOn,
+    double quantity = 1,
+    String? note,
+  }) async {
+    try {
+      final userId = _client.auth.currentUser?.id;
+      if (userId == null) {
+        throw const MessFailure('আগে লগইন করুন।');
+      }
+      // Upsert on the unique (mess, user, date, type) key so
+      // re-sending replaces the pending request instead of erroring.
+      await _client.from('meal_requests').upsert({
+        'mess_id': messId,
+        'user_id': userId,
+        'request_date': _dateOnly(date),
+        'meal_type': mealOn ? 'on' : 'off',
+        'quantity': quantity,
+        'note': (note == null || note.trim().isEmpty) ? null : note.trim(),
+        'status': 'pending',
+      }, onConflict: 'mess_id,user_id,request_date,meal_type');
+    } on MessFailure {
+      rethrow;
+    } on PostgrestException catch (error) {
+      throw _mapError(error);
+    } catch (_) {
+      throw const MessFailure(
+        'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না। আবার চেষ্টা করুন।',
+      );
+    }
+  }
+
+  Future<List<MealRequest>> _mealRequests(
+    String messId, {
+    required bool onlyMine,
+    required bool onlyPending,
+  }) async {
+    try {
+      var query = _client
+          .from('meal_requests')
+          .select(
+            'id, mess_id, user_id, request_date, meal_type, '
+            'quantity, note, status',
+          )
+          .eq('mess_id', messId);
+      if (onlyMine) {
+        final userId = _client.auth.currentUser?.id;
+        if (userId == null) return const [];
+        query = query.eq('user_id', userId);
+      }
+      if (onlyPending) {
+        query = query.eq('status', 'pending');
+      }
+      final rows = await query.order('request_date', ascending: true);
+      final ids = {for (final row in rows) row['user_id'] as String}.toList();
+      final names = <String, String>{};
+      final avatars = <String, String?>{};
+      if (ids.isNotEmpty) {
+        final profiles = await _client
+            .from('profiles')
+            .select('id, full_name, avatar_url')
+            .inFilter('id', ids);
+        for (final profile in profiles) {
+          names[profile['id'] as String] =
+              profile['full_name'] as String? ?? '';
+          avatars[profile['id'] as String] = profile['avatar_url'] as String?;
+        }
+      }
+      return [
+        for (final row in rows)
+          MealRequest(
+            id: row['id'] as String,
+            messId: row['mess_id'] as String,
+            userId: row['user_id'] as String,
+            requesterName: names[row['user_id'] as String] ?? '',
+            date: DateTime.parse(row['request_date'] as String),
+            mealOn: row['meal_type'] == 'on',
+            quantity: (row['quantity'] as num?)?.toDouble() ?? 1,
+            note: row['note'] as String?,
+            status: row['status'] as String? ?? 'pending',
+            requesterAvatarUrl: avatars[row['user_id'] as String],
+          ),
+      ];
+    } on MessFailure {
+      rethrow;
+    } on PostgrestException catch (error) {
+      throw _mapError(error);
+    } catch (_) {
+      throw const MessFailure(
+        'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না। আবার চেষ্টা করুন।',
+      );
+    }
+  }
+
+  @override
+  Future<List<MealRequest>> myMealRequests(String messId) =>
+      _mealRequests(messId, onlyMine: true, onlyPending: false);
+
+  @override
+  Future<List<MealRequest>> pendingMealRequests(String messId) =>
+      _mealRequests(messId, onlyMine: false, onlyPending: true);
+
+  @override
+  Future<void> decideMealRequest(String requestId, bool approve) => _rpcVoid(
+    'decide_meal_request',
+    {'p_id': requestId, 'p_approve': approve},
+  );
 }

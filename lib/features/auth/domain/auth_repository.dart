@@ -1,14 +1,31 @@
+import 'dart:typed_data';
+
 /// A signed-in Mil Adda user, as the UI needs to know them.
 ///
 /// Deliberately contains no password or token: credentials are
 /// handled by the backend (Supabase Auth later) and never stored
 /// in the app as plain text.
 class AuthUser {
-  const AuthUser({required this.id, required this.name, required this.email});
+  const AuthUser({
+    required this.id,
+    required this.name,
+    required this.email,
+    this.avatarUrl,
+  });
 
   final String id;
   final String name;
   final String email;
+
+  /// Profile picture URL, when set (free premium feature).
+  final String? avatarUrl;
+
+  AuthUser copyWith({String? avatarUrl}) => AuthUser(
+    id: id,
+    name: name,
+    email: email,
+    avatarUrl: avatarUrl ?? this.avatarUrl,
+  );
 }
 
 /// A user-facing authentication failure with a Bengali message
@@ -57,4 +74,10 @@ abstract interface class AuthRepository {
 
   /// Signed-in user from a restored session, or null.
   AuthUser? get restoredUser;
+
+  /// Uploads a profile picture and returns its public URL.
+  Future<String> uploadAvatar(Uint8List bytes, String extension);
+
+  /// Current profile picture URL from the profile row, or null.
+  Future<String?> fetchAvatarUrl();
 }

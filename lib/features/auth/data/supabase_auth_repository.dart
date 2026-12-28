@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:supabase_flutter/supabase_flutter.dart' hide AuthUser;
 
 import '../../../core/config/supabase_config.dart';
@@ -34,7 +36,12 @@ class SupabaseAuthRepository implements AuthRepository {
 
   AuthUser _toAuthUser(User user) {
     final name = user.userMetadata?['full_name'] as String? ?? '';
-    return AuthUser(id: user.id, name: name, email: user.email ?? '');
+    return AuthUser(
+      id: user.id,
+      name: name,
+      email: user.email ?? '',
+      avatarUrl: user.userMetadata?['avatar_url'] as String?,
+    );
   }
 
   AuthFailure _mapError(AuthException error) {
@@ -142,6 +149,59 @@ class SupabaseAuthRepository implements AuthRepository {
       throw const AuthFailure(
         'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না। আবার চেষ্টা করুন।',
       );
+    }
+  }
+
+  @override
+  Future<String> uploadAvatar(Uint8List bytes, String extension) async {
+    try {
+      final user = _client.auth.currentUser;
+      if (user == null) {
+        throw const AuthFailure('আগে লগইন করুন।');
+      }
+      final ext = extension.toLowerCase().replaceAll('.', '');
+      final path = '${user.id}/avatar.$ext';
+      await _client.storage
+          .from('avatars')
+          .uploadBinary(
+            path,
+            bytes,
+            fileOptions: const FileOptions(upsert: true),
+          );
+      // Cache-buster so the new picture shows immediately.
+      final url =
+          '${_client.storage.from('avatars').getPublicUrl(path)}'
+          '?v=${DateTime.now().millisecondsSinceEpoch}';
+      await _client
+          .from('profiles')
+          .update({'avatar_url': url})
+          .eq('id', user.id);
+      await _client.auth.updateUser(UserAttributes(data: {'avatar_url': url}));
+      return url;
+    } on AuthFailure {
+      rethrow;
+    } on StorageException {
+      throw const AuthFailure('ছবি upload হয়নি। আবার চেষ্টা করুন।');
+    } catch (_) {
+      throw const AuthFailure(
+        'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না। আবার চেষ্টা করুন।',
+      );
+    }
+  }
+
+  @override
+  Future<String?> fetchAvatarUrl() async {
+    try {
+      final user = _client.auth.currentUser;
+      if (user == null) return null;
+      final row = await _client
+          .from('profiles')
+          .select('avatar_url')
+          .eq('id', user.id)
+          .maybeSingle();
+      return row?['avatar_url'] as String?;
+    } catch (_) {
+      return null;
     }
   }
 

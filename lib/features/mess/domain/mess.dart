@@ -26,6 +26,7 @@ class Mess {
     this.code,
     this.myRole,
     this.myStatus = 'active',
+    this.myCanAdd = false,
   });
 
   final String id;
@@ -44,14 +45,69 @@ class Mess {
   final String myStatus;
 
   bool get isPending => myStatus == 'pending';
+
+  /// Manager granted this member special permission to add
+  /// entries like a manager (free premium feature, 2026-12-28).
+  final bool myCanAdd;
+
+  bool get isManager => myRole == MessRole.manager;
+
+  /// May add meal/bazar/deposit/expense entries.
+  bool get canAddEntries => isManager || myCanAdd;
 }
 
 /// One member of a mess, as the UI needs to know them.
 class MessMember {
-  const MessMember({this.id = '', required this.name, required this.role});
+  const MessMember({
+    this.id = '',
+    required this.name,
+    required this.role,
+    this.canAdd = false,
+    this.avatarUrl,
+  });
 
   final String id;
 
   final String name;
   final MessRole role;
+
+  /// Special permission to add entries like a manager.
+  final bool canAdd;
+
+  /// Profile picture URL, when the member set one.
+  final String? avatarUrl;
+}
+
+/// One meal request: a member asks for meal on/off on a date,
+/// the manager approves or rejects (free premium feature).
+class MealRequest {
+  const MealRequest({
+    required this.id,
+    required this.messId,
+    required this.userId,
+    required this.requesterName,
+    required this.date,
+    required this.mealOn,
+    this.quantity = 1,
+    this.note,
+    this.status = 'pending',
+    this.requesterAvatarUrl,
+  });
+
+  final String id;
+  final String messId;
+  final String userId;
+  final String requesterName;
+  final DateTime date;
+
+  /// true = meal চালু, false = meal বন্ধ.
+  final bool mealOn;
+  final double quantity;
+  final String? note;
+
+  /// 'pending' | 'approved' | 'rejected'
+  final String status;
+  final String? requesterAvatarUrl;
+
+  bool get isPending => status == 'pending';
 }

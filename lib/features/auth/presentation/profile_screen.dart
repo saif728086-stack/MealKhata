@@ -1,13 +1,15 @@
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../core/widgets/widgets.dart';
 import '../../mess/domain/mess.dart';
 import 'auth_controller.dart';
 
 /// Profile: who is signed in, their mess and role, and logout.
 /// The manager panel lives behind the dashboard menu button.
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({
     super.key,
     required this.authController,
@@ -16,6 +18,53 @@ class ProfileScreen extends StatelessWidget {
 
   final AuthController authController;
   final Mess? mess;
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  bool _uploading = false;
+
+  AuthController get authController => widget.authController;
+  Mess? get mess => widget.mess;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => authController.loadAvatarUrl(),
+    );
+  }
+
+  Future<void> _pickPicture() async {
+    if (_uploading) return;
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 800,
+      maxHeight: 800,
+      imageQuality: 85,
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _uploading = true);
+    final bytes = await picked.readAsBytes();
+    final name = picked.name;
+    final extension = name.contains('.')
+        ? name.split('.').last.toLowerCase()
+        : 'jpg';
+    final ok = await authController.uploadAvatar(bytes, extension);
+    if (!mounted) return;
+    setState(() => _uploading = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? 'Profile picture বসানো হয়েছে'
+              : (authController.errorMessage ?? 'ছবি বসানো যায়নি'),
+        ),
+      ),
+    );
+  }
 
   Future<void> _logout(BuildContext context) async {
     await authController.signOut();
@@ -27,6 +76,13 @@ class ProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: authController,
+      builder: (context, _) => _build(context),
+    );
+  }
+
+  Widget _build(BuildContext context) {
     final user = authController.currentUser;
     final name = (user?.name.isNotEmpty ?? false) ? user!.name : 'সদস্য';
     return Scaffold(
@@ -37,17 +93,50 @@ class ProfileScreen extends StatelessWidget {
           Center(
             child: Column(
               children: [
-                CircleAvatar(
-                  radius: 42,
-                  backgroundColor: AppColors.primary,
-                  child: Text(
-                    name.characters.first,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 32,
-                      fontWeight: FontWeight.w700,
-                    ),
+                GestureDetector(
+                  onTap: _pickPicture,
+                  child: Stack(
+                    children: [
+                      UserAvatar(
+                        name: name,
+                        avatarUrl: user?.avatarUrl,
+                        radius: 42,
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                      ),
+                      Positioned(
+                        right: 0,
+                        bottom: 0,
+                        child: Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryDark,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 2),
+                          ),
+                          child: _uploading
+                              ? const Padding(
+                                  padding: EdgeInsets.all(7),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.camera_alt,
+                                  size: 15,
+                                  color: Colors.white,
+                                ),
+                        ),
+                      ),
+                    ],
                   ),
+                ),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: _uploading ? null : _pickPicture,
+                  child: const Text('Profile picture বদলান'),
                 ),
                 const SizedBox(height: 14),
                 Text(
