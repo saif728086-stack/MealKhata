@@ -72,7 +72,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       SnackBar(
         content: Text(
           ok
-              ? 'Profile picture বসানো হয়েছে'
+              ? 'ছবি বসানো হয়েছে'
               : (authController.errorMessage ?? 'ছবি বসানো যায়নি'),
         ),
       ),
@@ -85,9 +85,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       icon: Icons.logout_rounded,
       iconColor: AppColors.error,
       iconBackground: AppColors.errorSoft,
-      title: 'Logout করবেন?',
+      title: 'লগআউট করবেন?',
       warning: 'আবার ঢুকতে email ও password দিয়ে login করতে হবে।',
-      confirmLabel: 'Logout করুন',
+      confirmLabel: 'লগআউট করুন',
       confirmColor: AppColors.error,
     );
     if (!yes) return;
@@ -110,7 +110,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final user = authController.currentUser;
     final name = (user?.name.isNotEmpty ?? false) ? user!.name : 'সদস্য';
     return Scaffold(
-      appBar: AppBar(title: const Text('Profile')),
+      appBar: AppBar(title: const Text('প্রোফাইল')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
         children: [
@@ -160,7 +160,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const SizedBox(height: 8),
                 TextButton(
                   onPressed: _uploading ? null : _pickPicture,
-                  child: const Text('Profile picture বদলান'),
+                  child: const Text('ছবি বদলান'),
                 ),
                 const SizedBox(height: 14),
                 Text(
@@ -239,7 +239,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 borderRadius: BorderRadius.circular(18),
               ),
             ),
-            child: const Text('Logout'),
+            child: const Text('লগআউট'),
           ),
         ],
       ),

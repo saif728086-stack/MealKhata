@@ -85,9 +85,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [AppColors.primary, AppColors.primaryDark],
-              ),
+              color: AppColors.primaryDark,
               borderRadius: BorderRadius.circular(24),
             ),
             child: Row(
@@ -233,7 +231,6 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                 style: const TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: 0.6,
                   color: Color(0xFF1C1917),
                 ),
               ),
@@ -439,7 +436,6 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
             style: const TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w700,
-              letterSpacing: 0.6,
               color: Color(0xFF1C1917),
             ),
           ),

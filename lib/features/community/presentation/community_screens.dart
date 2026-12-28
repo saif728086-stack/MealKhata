@@ -220,7 +220,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         ),
                         SizedBox(height: 4),
                         Text(
-                          'মেসের আড্ডা হোক জমজমাট! সদস্যদের মেসেজ দিন 👋',
+                          'সদস্যদের মেসেজ দিন',
                           style: TextStyle(color: Color(0xFF1C1917)),
                         ),
                       ],

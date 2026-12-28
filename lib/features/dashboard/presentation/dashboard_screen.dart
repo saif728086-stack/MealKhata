@@ -1164,11 +1164,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           children: [
             Container(
               padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Color(0xFF292524), Color(0xFF44403C)],
-                ),
-              ),
+              decoration: const BoxDecoration(color: Color(0xFF292524)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

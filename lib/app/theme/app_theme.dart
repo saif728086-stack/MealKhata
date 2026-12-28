@@ -151,7 +151,7 @@ abstract final class AppTheme {
           disabledForegroundColor: Colors.white,
           // Soft orange shadow under every primary button (Rayhan).
           elevation: 8,
-          shadowColor: AppColors.primary.withValues(alpha: 0.45),
+          shadowColor: AppColors.primary.withValues(alpha: 0.25),
           minimumSize: const Size(0, 52),
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
           shape: buttonShape,
@@ -163,7 +163,7 @@ abstract final class AppTheme {
           backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,
           elevation: 8,
-          shadowColor: AppColors.primary.withValues(alpha: 0.45),
+          shadowColor: AppColors.primary.withValues(alpha: 0.25),
           minimumSize: const Size(0, 52),
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
           shape: buttonShape,
