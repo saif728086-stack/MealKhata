@@ -702,7 +702,7 @@ class _NoticeScreenState extends State<NoticeScreen> {
 
 /// Auto notification feed: every meal/bazar/deposit/expense entry
 /// creates one card (trigger in the database). Mess Manager-style
-/// cards: colored circle with emoji, title, footer kind + time.
+/// cards: peach circle with a line icon, title, footer kind + time.
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({
     super.key,
@@ -724,17 +724,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     _future = widget.accountsController.notifications(widget.mess.id);
   }
 
-  (String, Color, String) _style(String kind) => switch (kind) {
-    'meal' => ('🍲', const Color(0xFFEDE9FE), 'মিল'),
-    'deposit' => ('💰', const Color(0xFFDCFCE7), 'জমা'),
-    'bazar' => ('🛒', const Color(0xFFFFE4E6), 'বাজার খরচ'),
-    'expense' => ('🧾', const Color(0xFFFFEDD5), 'অন্যান্য খরচ'),
-    'join_request' => ('🙋', const Color(0xFFFEF3C7), 'যোগ দেওয়ার অনুরোধ'),
-    'join_approved' => ('🎉', const Color(0xFFDCFCE7), 'অনুমোদিত'),
-    'meal_request' => ('🍽️', const Color(0xFFFFEDD5), 'মিল রিকুয়েস্ট'),
-    'meal_request_decided' => ('✅', const Color(0xFFDCFCE7), 'মিল রিকুয়েস্ট'),
-    'permission' => ('⭐', const Color(0xFFFEF3C7), 'বিশেষ অনুমতি'),
-    _ => ('📢', const Color(0xFFDBEAFE), 'নোটিশ'),
+  (IconData, String) _style(String kind) => switch (kind) {
+    'meal' => (Icons.soup_kitchen_outlined, 'মিল'),
+    'deposit' => (Icons.savings_outlined, 'জমা'),
+    'bazar' => (Icons.shopping_cart_outlined, 'বাজার খরচ'),
+    'expense' => (Icons.receipt_long_outlined, 'অন্যান্য খরচ'),
+    'join_request' => (Icons.person_add_alt_outlined, 'যোগ দেওয়ার অনুরোধ'),
+    'join_approved' => (Icons.check_circle_outline, 'অনুমোদিত'),
+    'meal_request' => (Icons.restaurant_outlined, 'মিল রিকুয়েস্ট'),
+    'meal_request_decided' => (Icons.task_alt_outlined, 'মিল রিকুয়েস্ট'),
+    'permission' => (Icons.verified_user_outlined, 'বিশেষ অনুমতি'),
+    _ => (Icons.campaign_outlined, 'নোটিশ'),
   };
 
   String _when(DateTime t) {
@@ -808,7 +808,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               itemCount: rows.length,
               itemBuilder: (context, i) {
                 final row = rows[i];
-                final (emoji, circleColor, kindLabel) = _style(row.kind);
+                final (icon, kindLabel) = _style(row.kind);
                 return Container(
                   margin: const EdgeInsets.only(bottom: 12),
                   padding: const EdgeInsets.all(16),
@@ -832,14 +832,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           Container(
                             width: 58,
                             height: 58,
-                            decoration: BoxDecoration(
-                              color: circleColor,
+                            decoration: const BoxDecoration(
+                              color: AppColors.primarySoft,
                               shape: BoxShape.circle,
                             ),
                             alignment: Alignment.center,
-                            child: Text(
-                              emoji,
-                              style: const TextStyle(fontSize: 27),
+                            child: Icon(
+                              icon,
+                              size: 27,
+                              color: AppColors.primary,
                             ),
                           ),
                           const SizedBox(width: 14),

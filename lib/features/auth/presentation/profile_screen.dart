@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../core/app_update.dart';
 import '../../../core/avatar_validation.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../mess/domain/mess.dart';
@@ -223,10 +224,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: _row(Icons.lock_outline, 'পাসওয়ার্ড পরিবর্তন', ''),
             ),
           ),
+          const SizedBox(height: 14),
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: () => checkForAppUpdate(context, manual: true),
+              child: _row(
+                Icons.system_update_outlined,
+                'আপডেট চেক করুন',
+                appVersion,
+              ),
+            ),
+          ),
           const SizedBox(height: 24),
-          const Center(
+          Center(
             child: Text(
-              'মিল আড্ডা • সংস্করণ 1.0.0',
+              'মিল আড্ডা • সংস্করণ $appVersion',
               style: TextStyle(color: Color(0xFF1C1917), fontSize: 13),
             ),
           ),

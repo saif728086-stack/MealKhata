@@ -4,6 +4,7 @@ import 'package:app_links/app_links.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/app_update.dart';
 import '../core/config/supabase_config.dart';
 import '../core/constants/app_constants.dart';
 import '../core/invite_link.dart';
@@ -84,6 +85,18 @@ class _MilAddaAppState extends State<MilAddaApp> {
       _initialJoinCode = initialRoute.substring('/join/'.length);
     }
     _listenForInviteLinks();
+    // Silent update check shortly after launch (real app only,
+    // not tests). Shows a dialog only when a newer version exists.
+    if (SupabaseConfig.initialized) {
+      Future.delayed(const Duration(seconds: 4), () {
+        if (!mounted) return;
+        final navigatorContext = _navigatorKey.currentContext;
+        if (navigatorContext != null) {
+          // ignore: use_build_context_synchronously
+          checkForAppUpdate(navigatorContext);
+        }
+      });
+    }
   }
 
   /// Invite links are handled here, not by Flutter's built-in deep

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
+import '../../../core/app_update.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../accounts/domain/accounts.dart';
 import '../../accounts/presentation/accounts_controller.dart';
@@ -658,56 +659,55 @@ class _DashboardScreenState extends State<DashboardScreen>
                       ),
                     ),
                     const SizedBox(width: 10),
-                    Transform.rotate(
-                      angle: 0.10,
-                      child: GestureDetector(
-                        onTap: () =>
-                            _showFormula('মিল রেট = মোট বাজার ÷ মোট মিল'),
-                        child: Container(
-                          width: 96,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 12,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFDBEAFE),
-                            borderRadius: BorderRadius.circular(22),
-                          ),
-                          child: Column(
-                            children: [
-                              Container(
-                                width: 28,
-                                height: 28,
-                                decoration: const BoxDecoration(
-                                  color: Colors.white,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Icons.calculate_outlined,
-                                  size: 18,
-                                ),
+                    GestureDetector(
+                      onTap: () =>
+                          _showFormula('মিল রেট = মোট বাজার ÷ মোট মিল'),
+                      child: Container(
+                        width: 96,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.primarySoft,
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Column(
+                          children: [
+                            Container(
+                              width: 28,
+                              height: 28,
+                              decoration: const BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
                               ),
-                              const SizedBox(height: 6),
-                              FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  '${_fmt(summary.mealRate)}৳',
-                                  style: const TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF1C1917),
-                                  ),
-                                ),
+                              child: const Icon(
+                                Icons.calculate_outlined,
+                                size: 18,
+                                color: AppColors.primary,
                               ),
-                              const Text(
-                                'মিল রেট',
-                                style: TextStyle(
-                                  fontSize: 12.5,
+                            ),
+                            const SizedBox(height: 6),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                '${_fmt(summary.mealRate)}৳',
+                                style: const TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w800,
                                   color: Color(0xFF1C1917),
                                 ),
                               ),
-                            ],
-                          ),
+                            ),
+                            const Text(
+                              'মিল রেট',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: Color(0xFF1C1917),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -1275,6 +1275,11 @@ class _DashboardScreenState extends State<DashboardScreen>
                 () => go(AppRoutes.notice),
               ),
             ],
+            section('অন্যান্য'),
+            item(Icons.system_update_outlined, 'আপডেট চেক করুন', () {
+              Navigator.of(context).pop();
+              checkForAppUpdate(context, manual: true);
+            }),
             const SizedBox(height: 24),
           ],
         ),
