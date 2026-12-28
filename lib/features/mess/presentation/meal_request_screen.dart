@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../core/utils/bangla_date.dart';
 import '../../../core/widgets/widgets.dart';
 import '../domain/mess.dart';
 import 'mess_controller.dart';
@@ -47,29 +48,7 @@ class _MealRequestScreenState extends State<MealRequestScreen> {
     if (mounted) setState(() => _mine = rows);
   }
 
-  String _fmtDate(DateTime date) {
-    const months = [
-      'জানুয়ারি',
-      'ফেব্রুয়ারি',
-      'মার্চ',
-      'এপ্রিল',
-      'মে',
-      'জুন',
-      'জুলাই',
-      'আগস্ট',
-      'সেপ্টেম্বর',
-      'অক্টোবর',
-      'নভেম্বর',
-      'ডিসেম্বর',
-    ];
-    const digits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
-    String bn(Object value) => value
-        .toString()
-        .split('')
-        .map((c) => int.tryParse(c) == null ? c : digits[int.parse(c)])
-        .join();
-    return '${bn(date.day)} ${months[date.month - 1]} ${bn(date.year)}';
-  }
+  String _fmtDate(DateTime date) => formatBanglaDate(date);
 
   String _fmtQty(double value) {
     const digits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];

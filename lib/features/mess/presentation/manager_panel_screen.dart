@@ -4,6 +4,7 @@ import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../accounts/presentation/accounts_controller.dart';
 import '../../accounts/presentation/add_entry_screen.dart';
+import '../../../core/utils/bangla_date.dart';
 import '../../../core/widgets/widgets.dart';
 import '../domain/mess.dart';
 import 'mess_controller.dart';
@@ -212,7 +213,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     );
   }
 
-  String _fmtDate(DateTime date) => '${date.day}/${date.month}/${date.year}';
+  String _fmtDate(DateTime date) => formatBanglaDate(date);
 
   /// Pending meal requests with approve/reject (manager only).
   Widget _mealRequestsSection(BuildContext context) {

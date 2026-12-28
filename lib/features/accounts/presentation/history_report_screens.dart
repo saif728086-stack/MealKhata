@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../core/network_error.dart';
+import '../../../core/utils/bangla_date.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../mess/domain/mess.dart';
 import '../domain/accounts.dart';
@@ -87,7 +88,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Future<void> _delete(AccountEntry entry) async {
     final yes = await confirmDeleteEntry(
       context,
-      '${entry.title} — ${entry.memberName} — ${fmtBn(entry.amount)}\nতারিখ: ${entry.date}',
+      '${entry.title} — ${entry.memberName} — ${fmtBn(entry.amount)}\nতারিখ: ${formatBanglaDateText(entry.date)}',
     );
     if (!yes || !mounted) return;
     final key = '${entry.table}:${entry.id}';
@@ -193,7 +194,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       ),
                     ),
                     subtitle: Text(
-                      entry.date,
+                      formatBanglaDateText(entry.date),
                       style: TextStyle(color: AppColors.textBlack),
                     ),
                     trailing: Row(
@@ -257,7 +258,7 @@ class _ReportScreenState extends State<ReportScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          'মাসিক রিপোর্ট — ${widget.accountsController.selectedMonth.month}/${widget.accountsController.selectedMonth.year}',
+          'মাসিক রিপোর্ট — ${formatBanglaMonth(widget.accountsController.selectedMonth)}',
         ),
       ),
       body: FutureBuilder<List<MemberBalance>>(

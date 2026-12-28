@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../core/network_error.dart';
+import '../../../core/utils/bangla_date.dart';
 import '../../../core/retry.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../accounts/domain/accounts.dart';
@@ -26,12 +27,7 @@ Future<Map<String, String>> _names(List<dynamic> rows, String key) async {
   };
 }
 
-String _time(String iso) {
-  final t = DateTime.parse(iso).toLocal();
-  final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
-  final m = t.minute.toString().padLeft(2, '0');
-  return '${t.day}/${t.month} $h:$m ${t.hour < 12 ? 'AM' : 'PM'}';
-}
+String _time(String iso) => formatBanglaDateTimeText(iso);
 
 /// Member chat for one mess.
 class ChatScreen extends StatefulWidget {
@@ -501,7 +497,7 @@ class _DutyScreenState extends State<DutyScreen> {
                           ),
                         ),
                       ),
-                      Text(row['duty_date'] as String),
+                      Text(formatBanglaDateText(row['duty_date'] as String)),
                       if (isManager)
                         IconButton(
                           icon: const Icon(Icons.delete_outline),
@@ -513,7 +509,7 @@ class _DutyScreenState extends State<DutyScreen> {
                               iconBackground: AppColors.errorSoft,
                               title: 'ডিউটি মুছবেন?',
                               detail:
-                                  '${_nameMap[row['user_id']] ?? 'সদস্য'} — ${row['duty_date']}',
+                                  '${_nameMap[row['user_id']] ?? 'সদস্য'} — ${formatBanglaDateText(row['duty_date'] as String)}',
                               confirmLabel: 'মুছে ফেলুন',
                               confirmColor: AppColors.error,
                             );
@@ -784,13 +780,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     _ => (Icons.campaign_outlined, 'নোটিশ'),
   };
 
-  String _when(DateTime t) {
-    final local = t.toLocal();
-    final h = local.hour % 12 == 0 ? 12 : local.hour % 12;
-    final m = local.minute.toString().padLeft(2, '0');
-    return '${local.day}/${local.month}/${local.year} '
-        '$h:$m ${local.hour < 12 ? 'AM' : 'PM'}';
-  }
+  String _when(DateTime t) => formatBanglaDateTime(t);
 
   @override
   Widget build(BuildContext context) {

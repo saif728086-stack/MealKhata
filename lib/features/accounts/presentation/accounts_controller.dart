@@ -39,6 +39,30 @@ class AccountsController extends ChangeNotifier {
   bool _isSaving = false;
   String? _errorMessage;
 
+  /// Summary load state is separate from save errors so the
+  /// dashboard never presents the default zero summary as real
+  /// data after a failed load.
+  bool _hasLoadedSummary = false;
+  String? _summaryErrorMessage;
+  String? _summaryKey;
+
+  bool get hasLoadedSummary => _hasLoadedSummary;
+  String? get summaryErrorMessage => _summaryErrorMessage;
+  bool get isLoadingSummary => _isLoading;
+
+  /// Member-balance load state for the dashboard member section:
+  /// loading, error, empty and loaded are distinct states.
+  List<MemberBalance> _memberBalances = const [];
+  bool _isLoadingBalances = false;
+  bool _hasLoadedBalances = false;
+  String? _balancesErrorMessage;
+  String? _balancesKey;
+
+  List<MemberBalance> get memberBalancesList => _memberBalances;
+  bool get isLoadingBalances => _isLoadingBalances;
+  bool get hasLoadedBalances => _hasLoadedBalances;
+  String? get balancesErrorMessage => _balancesErrorMessage;
+
   DashboardSummary get summary => _summary;
 
   /// True when the summary on screen came from the offline cache
@@ -61,6 +85,14 @@ class AccountsController extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
 
   Future<void> loadSummary(String messId) async {
+    final key = '${messId}_$_monthKey';
+    if (_summaryKey != key) {
+      _summaryKey = key;
+      _summary = const DashboardSummary();
+      _hasLoadedSummary = false;
+      _summaryFromCache = false;
+      _summaryErrorMessage = null;
+    }
     _isLoading = true;
     notifyListeners();
     try {
@@ -68,6 +100,8 @@ class AccountsController extends ChangeNotifier {
         () => _repository.summary(messId, _selectedMonth),
       );
       _summaryFromCache = false;
+      _hasLoadedSummary = true;
+      _summaryErrorMessage = null;
       _errorMessage = null;
       OfflineCache.save('summary_${messId}_$_monthKey', _summary.toJson());
     } catch (error) {
@@ -75,12 +109,15 @@ class AccountsController extends ChangeNotifier {
       if (cached is Map) {
         _summary = DashboardSummary.fromJson(Map<String, dynamic>.from(cached));
         _summaryFromCache = true;
+        _hasLoadedSummary = true;
+        _summaryErrorMessage = null;
         _errorMessage = null;
       } else {
         _summaryFromCache = false;
-        _errorMessage = error is AccountsFailure
+        _summaryErrorMessage = error is AccountsFailure
             ? error.message
             : friendlyErrorMessage(error);
+        _errorMessage = _summaryErrorMessage;
       }
     } finally {
       _isLoading = false;
@@ -223,26 +260,60 @@ class AccountsController extends ChangeNotifier {
       _save(() => _repository.deleteEntry(entry.table, entry.id), messId);
 
   Future<List<MemberBalance>> memberBalances(String messId) async {
+    final key = '${messId}_$_monthKey';
+    if (_balancesKey != key) {
+      _balancesKey = key;
+      _memberBalances = const [];
+      _hasLoadedBalances = false;
+      _balancesFromCache = false;
+      _balancesErrorMessage = null;
+    }
+    _isLoadingBalances = true;
+    notifyListeners();
     try {
       final rows = await withRetry(
         () => _repository.memberBalances(messId, _selectedMonth),
       );
+      _memberBalances = rows;
       _balancesFromCache = false;
+      _hasLoadedBalances = true;
+      _balancesErrorMessage = null;
       OfflineCache.save('balances_${messId}_$_monthKey', [
         for (final row in rows) row.toJson(),
       ]);
       return rows;
-    } catch (_) {
+    } catch (error) {
       final cached = await OfflineCache.read('balances_${messId}_$_monthKey');
       if (cached is List) {
-        _balancesFromCache = true;
-        notifyListeners();
-        return [
+        final rows = [
           for (final v in cached)
             if (v is Map) MemberBalance.fromJson(Map<String, dynamic>.from(v)),
         ];
+        _memberBalances = rows;
+        _balancesFromCache = true;
+        _hasLoadedBalances = true;
+        _balancesErrorMessage = null;
+        return rows;
       }
+      _balancesFromCache = false;
+      _balancesErrorMessage = error is AccountsFailure
+          ? error.message
+          : friendlyErrorMessage(error);
       rethrow;
+    } finally {
+      _isLoadingBalances = false;
+      notifyListeners();
+    }
+  }
+
+  /// Dashboard-friendly balances load: failure is kept in
+  /// [balancesErrorMessage] for the member section error state
+  /// instead of being thrown into a FutureBuilder.
+  Future<void> loadMemberBalances(String messId) async {
+    try {
+      await memberBalances(messId);
+    } catch (_) {
+      // State already records the error for the UI.
     }
   }
 

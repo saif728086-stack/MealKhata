@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../core/utils/bangla_date.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../mess/domain/mess.dart';
 import '../../mess/presentation/mess_controller.dart';
@@ -432,23 +433,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
     ),
   );
 
-  String get _dateText {
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    return '${_date.day} ${months[_date.month - 1]} ${_date.year}';
-  }
+  String get _dateText => formatBanglaDate(_date);
 
   Widget _dateField(String label) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -761,11 +746,11 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
         customBorder: const CircleBorder(),
         onTap: onTap,
         child: SizedBox(
-          width: 30,
-          height: 30,
+          width: 44,
+          height: 44,
           child: Icon(
             icon,
-            size: 16,
+            size: 20,
             color: enabled && icon == Icons.add
                 ? Colors.white
                 : AppColors.textPrimary,
@@ -860,33 +845,36 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
     const SizedBox(height: 16),
     InkWell(
       onTap: () => setState(() => _depositAsBuyer = !_depositAsBuyer),
-      child: Row(
-        children: [
-          Container(
-            width: 28,
-            height: 28,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: _depositAsBuyer ? AppColors.primary : Colors.transparent,
-              border: Border.all(
-                color: _depositAsBuyer
-                    ? AppColors.primary
-                    : AppColors.primaryDark,
-                width: 2,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Row(
+          children: [
+            Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: _depositAsBuyer ? AppColors.primary : Colors.transparent,
+                border: Border.all(
+                  color: _depositAsBuyer
+                      ? AppColors.primary
+                      : AppColors.primaryDark,
+                  width: 2,
+                ),
+              ),
+              child: _depositAsBuyer
+                  ? const Icon(Icons.check, size: 17, color: Colors.white)
+                  : null,
+            ),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Text(
+                'সমপরিমাণ টাকা বাজারকারীর নামে জমা করুন?',
+                style: TextStyle(fontSize: 15.5, color: AppColors.textBlack),
               ),
             ),
-            child: _depositAsBuyer
-                ? const Icon(Icons.check, size: 17, color: Colors.white)
-                : null,
-          ),
-          const SizedBox(width: 12),
-          const Expanded(
-            child: Text(
-              'সমপরিমাণ টাকা বাজারকারীর নামে জমা করুন?',
-              style: TextStyle(fontSize: 15.5, color: AppColors.textBlack),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     ),
   ];

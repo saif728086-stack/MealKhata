@@ -34,13 +34,13 @@ void main() {
 
     test('fromJson parses worker format', () {
       final parsed = AppUpdateInfo.fromJson({
-        'version': '1.0.2',
-        'versionCode': 4,
+        'version': '9.9.9',
+        'versionCode': 99,
         'apkUrl': 'https://example.com/mil-adda.apk',
         'notes': 'নতুন কিছু',
       });
-      expect(parsed.version, '1.0.2');
-      expect(parsed.versionCode, 4);
+      expect(parsed.version, '9.9.9');
+      expect(parsed.versionCode, 99);
       expect(parsed.notes, 'নতুন কিছু');
       expect(parsed.isNewer, isTrue);
     });

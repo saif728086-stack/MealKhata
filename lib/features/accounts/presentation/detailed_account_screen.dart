@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/network_error.dart';
+import '../../../core/utils/bangla_date.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../mess/domain/mess.dart';
 import '../../mess/presentation/mess_controller.dart';
@@ -12,35 +13,6 @@ import '../domain/accounts.dart';
 import 'accounts_controller.dart';
 import 'add_entry_screen.dart';
 import 'history_report_screens.dart';
-
-const _monthNames = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-const _monthShort = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
 
 String _bnNum(num value) {
   const digits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
@@ -50,8 +22,7 @@ String _bnNum(num value) {
   }).join();
 }
 
-String _dateBn(DateTime d) =>
-    '${_bnNum(d.day)} ${_monthShort[d.month - 1]} ${_bnNum(d.year)}';
+String _dateBn(DateTime d) => formatBanglaDate(d);
 
 /// বিস্তারিত হিসাব: this month's meals, deposits, bazar and
 /// other expenses in pill tabs (Mess Manager layout, our theme).
@@ -252,7 +223,7 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      '${_monthNames[selected.month - 1]} ${selected.year} মাসের হিসাব',
+                      '${formatBanglaMonth(selected)} মাসের হিসাব',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -605,11 +576,12 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
                 );
                 if (mounted) _reload();
               },
-              child: const Padding(
-                padding: EdgeInsets.only(top: 4),
+              child: const SizedBox(
+                width: 48,
+                height: 48,
                 child: Icon(
                   Icons.edit_outlined,
-                  size: 18,
+                  size: 20,
                   color: AppColors.primaryDark,
                 ),
               ),
@@ -642,7 +614,7 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
                 children: [
                   cell(
                     Text(
-                      '${_bnNum(date.day)} ${_monthShort[date.month - 1]}',
+                      formatBanglaDayMonth(date),
                       textAlign: TextAlign.center,
                       style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
@@ -707,7 +679,7 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
             ),
           ),
           Text(
-            _monthShort[date.month - 1],
+            banglaMonthShortName(date),
             style: const TextStyle(fontSize: 12, color: AppColors.textBlack),
           ),
         ],

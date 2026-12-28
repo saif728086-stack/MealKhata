@@ -28,18 +28,32 @@ class _SplashScreenState extends State<SplashScreen>
   final List<Timer> _timers = [];
   bool _navigated = false;
 
-  Animation<double> _bar(int index) {
-    final start = 0.05 + index * 0.16;
-    return CurvedAnimation(
-      parent: _controller,
-      curve: Interval(start, start + 0.42, curve: Curves.easeOutBack),
-    );
-  }
+  // Animations are created once for the life of the splash,
+  // not rebuilt on every frame.
+  late final List<Animation<double>> _barAnimations = [
+    for (var index = 0; index < 3; index++)
+      CurvedAnimation(
+        parent: _controller,
+        curve: Interval(
+          0.05 + index * 0.16,
+          0.47 + index * 0.16,
+          curve: Curves.easeOutBack,
+        ),
+      ),
+  ];
+  late final Animation<double> _circleFade = _makeFade(0);
+  late final Animation<double> _nameFade = _makeFade(0.45);
+  late final Animation<double> _taglineFade = _makeFade(0.62);
+  late final Animation<double> _progressFade = _makeFade(0.75);
 
-  Animation<double> _fade(double start) => CurvedAnimation(
+  Animation<double> _makeFade(double start) => CurvedAnimation(
     parent: _controller,
     curve: Interval(start, 1, curve: Curves.easeOut),
   );
+
+  Animation<double>? _routeAnimation;
+  Animation<double>? _routeScaleAnimation;
+  Animation<double>? _routeFadeAnimation;
 
   void _goNext() {
     if (_navigated || !mounted) return;
@@ -61,16 +75,21 @@ class _SplashScreenState extends State<SplashScreen>
         pageBuilder: (context, animation, secondaryAnimation) =>
             builder(context),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          final curved = CurvedAnimation(
-            parent: animation,
-            curve: Curves.easeOut,
-          );
+          if (_routeAnimation != animation) {
+            _routeAnimation = animation;
+            final curved = CurvedAnimation(
+              parent: animation,
+              curve: Curves.easeOut,
+            );
+            _routeScaleAnimation = Tween<double>(
+              begin: 0.99,
+              end: 1,
+            ).animate(curved);
+            _routeFadeAnimation = curved;
+          }
           return FadeTransition(
-            opacity: curved,
-            child: ScaleTransition(
-              scale: Tween<double>(begin: 0.99, end: 1).animate(curved),
-              child: child,
-            ),
+            opacity: _routeFadeAnimation!,
+            child: ScaleTransition(scale: _routeScaleAnimation!, child: child),
           );
         },
       ),
@@ -106,10 +125,11 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   Widget _riseBar(int index, double height, Color color) {
+    final animation = _barAnimations[index];
     return AnimatedBuilder(
-      animation: _bar(index),
+      animation: animation,
       builder: (context, child) {
-        final t = _bar(index).value;
+        final t = animation.value;
         return Transform.translate(
           offset: Offset(0, (1 - t.clamp(0.0, 1.0)) * 46),
           child: Transform(
@@ -129,11 +149,11 @@ class _SplashScreenState extends State<SplashScreen>
     );
   }
 
-  Widget _fadeUp(double start, Widget child) {
+  Widget _fadeUp(Animation<double> animation, Widget child) {
     return AnimatedBuilder(
-      animation: _fade(start),
+      animation: animation,
       builder: (context, _) {
-        final t = _fade(start).value;
+        final t = animation.value;
         return Transform.translate(
           offset: Offset(0, (1 - t) * 42),
           child: Opacity(opacity: t, child: child),
@@ -151,10 +171,10 @@ class _SplashScreenState extends State<SplashScreen>
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             AnimatedBuilder(
-              animation: _fade(0),
+              animation: _circleFade,
               builder: (context, child) {
                 final t = Curves.easeOutBack.transform(
-                  _fade(0).value.clamp(0.0, 1.0),
+                  _circleFade.value.clamp(0.0, 1.0),
                 );
                 return Transform.scale(scale: 0.35 + 0.65 * t, child: child);
               },
@@ -189,7 +209,7 @@ class _SplashScreenState extends State<SplashScreen>
             ),
             const SizedBox(height: 34),
             _fadeUp(
-              0.45,
+              _nameFade,
               const Text(
                 'মিল আড্ডা',
                 style: TextStyle(
@@ -201,7 +221,7 @@ class _SplashScreenState extends State<SplashScreen>
             ),
             const SizedBox(height: 8),
             _fadeUp(
-              0.62,
+              _taglineFade,
               const Text(
                 'হিসাব সহজ, মেস নিশ্চিন্ত',
                 style: TextStyle(fontSize: 16, color: AppColors.textSecondary),
@@ -209,7 +229,7 @@ class _SplashScreenState extends State<SplashScreen>
             ),
             const SizedBox(height: 90),
             _fadeUp(
-              0.75,
+              _progressFade,
               SizedBox(
                 width: 90,
                 height: 5,
