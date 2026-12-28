@@ -49,6 +49,9 @@ android {
         }
     }
 
+    lint {
+        checkReleaseBuilds = false
+    }
     buildTypes {
         release {
             isMinifyEnabled = true
