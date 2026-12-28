@@ -67,6 +67,9 @@ class SupabaseMessRepository implements MessRepository {
         message.contains('meal_requests_mess_id_user_id')) {
       return const MessFailure('এই তারিখে আগেই রিকুয়েস্ট পাঠানো হয়েছে।');
     }
+    if (message.contains('member_name_required')) {
+      return const MessFailure('সদস্যের নাম দিন।');
+    }
     if (message.contains('mess_name_required')) {
       return const MessFailure('মেসের নাম দিন');
     }
@@ -197,15 +200,18 @@ class SupabaseMessRepository implements MessRepository {
       final ids = [for (final row in rows) row['user_id'] as String];
       final names = <String, String>{};
       final avatars = <String, String?>{};
+      final offline = <String, bool>{};
       if (ids.isNotEmpty) {
         final profiles = await _client
             .from('profiles')
-            .select('id, full_name, avatar_url')
+            .select('id, full_name, avatar_url, is_offline')
             .inFilter('id', ids);
         for (final profile in profiles) {
           names[profile['id'] as String] =
               profile['full_name'] as String? ?? '';
           avatars[profile['id'] as String] = profile['avatar_url'] as String?;
+          offline[profile['id'] as String] =
+              profile['is_offline'] as bool? ?? false;
         }
       }
       return [
@@ -219,6 +225,7 @@ class SupabaseMessRepository implements MessRepository {
             },
             canAdd: row['can_add'] as bool? ?? false,
             avatarUrl: avatars[row['user_id'] as String],
+            isOffline: offline[row['user_id'] as String] ?? false,
           ),
       ];
     } on MessFailure {
@@ -449,4 +456,29 @@ class SupabaseMessRepository implements MessRepository {
     'decide_meal_request',
     {'p_id': requestId, 'p_approve': approve},
   );
+
+  @override
+  Future<MessMember> addOfflineMember(String messId, String name) async {
+    try {
+      final result = await _client.rpc<dynamic>(
+        'add_offline_member',
+        params: {'p_mess_id': messId, 'p_name': name.trim()},
+      );
+      final map = Map<String, dynamic>.from(result as Map);
+      return MessMember(
+        id: map['id'] as String? ?? '',
+        name: map['name'] as String? ?? name.trim(),
+        role: MessRole.member,
+        isOffline: true,
+      );
+    } on MessFailure {
+      rethrow;
+    } on PostgrestException catch (error) {
+      throw _mapError(error);
+    } catch (_) {
+      throw const MessFailure(
+        'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না। আবার চেষ্টা করুন।',
+      );
+    }
+  }
 }

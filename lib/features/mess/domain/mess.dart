@@ -64,6 +64,7 @@ class MessMember {
     required this.role,
     this.canAdd = false,
     this.avatarUrl,
+    this.isOffline = false,
   });
 
   final String id;
@@ -76,6 +77,9 @@ class MessMember {
 
   /// Profile picture URL, when the member set one.
   final String? avatarUrl;
+
+  /// Member without a phone/account, added by name only.
+  final bool isOffline;
 }
 
 /// One meal request: a member asks for meal on/off on a date,

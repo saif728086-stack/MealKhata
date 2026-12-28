@@ -239,6 +239,21 @@ class MessController extends ChangeNotifier {
     }
   }
 
+  /// Manager adds a member without a phone, by name only.
+  Future<bool> addOfflineMember(String messId, String name) async {
+    try {
+      await _repository.addOfflineMember(messId, name);
+      await loadMembers(messId);
+      return true;
+    } on MessFailure catch (failure) {
+      _errorMessage = failure.message;
+      notifyListeners();
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<bool> cancelJoinRequest() async {
     try {
       await _repository.cancelJoinRequest();

@@ -72,4 +72,7 @@ abstract interface class MessRepository {
   /// Manager approves/rejects a meal request. Approving an 'on'
   /// request creates the meal entry server-side.
   Future<void> decideMealRequest(String requestId, bool approve);
+
+  /// Manager adds a member without a phone, by name only.
+  Future<MessMember> addOfflineMember(String messId, String name);
 }

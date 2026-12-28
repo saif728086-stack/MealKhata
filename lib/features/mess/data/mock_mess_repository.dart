@@ -168,6 +168,10 @@ class MockMessRepository implements MessRepository {
     return List.unmodifiable(_myMesses);
   }
 
+  final List<MessMember> memberList = [
+    const MessMember(name: 'নমুনা সদস্য', role: MessRole.manager),
+  ];
+
   @override
   Future<List<MessMember>> members(String messId) async {
     if (delay > Duration.zero) {
@@ -177,6 +181,28 @@ class MockMessRepository implements MessRepository {
     if (error != null) {
       throw error;
     }
-    return const [MessMember(name: 'নমুনা সদস্য', role: MessRole.manager)];
+    return List.unmodifiable(memberList);
+  }
+
+  @override
+  Future<MessMember> addOfflineMember(String messId, String name) async {
+    if (delay > Duration.zero) {
+      await Future<void>.delayed(delay);
+    }
+    final error = failure;
+    if (error != null) {
+      throw error;
+    }
+    if (name.trim().isEmpty) {
+      throw const MessFailure('সদস্যের নাম দিন।');
+    }
+    final member = MessMember(
+      id: 'offline-${memberList.length}',
+      name: name.trim(),
+      role: MessRole.member,
+      isOffline: true,
+    );
+    memberList.add(member);
+    return member;
   }
 }

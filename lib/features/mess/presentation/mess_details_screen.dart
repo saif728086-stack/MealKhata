@@ -138,9 +138,13 @@ class _MessDetailsScreenState extends State<MessDetailsScreen> {
                             ),
                           ),
                           Text(
-                            member.canAdd && member.role != MessRole.manager
-                                ? '${member.role.labelBn} • বিশেষ অনুমতি'
-                                : member.role.labelBn,
+                            [
+                              member.role.labelBn,
+                              if (member.isOffline) 'ফোন নেই',
+                              if (member.canAdd &&
+                                  member.role != MessRole.manager)
+                                'বিশেষ অনুমতি',
+                            ].join(' • '),
                             style: textTheme.bodyMedium,
                           ),
                         ],

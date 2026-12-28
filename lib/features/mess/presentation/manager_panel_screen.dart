@@ -64,7 +64,11 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
           for (final member in members)
             ListTile(
               title: Text(member.name.isEmpty ? 'সদস্য' : member.name),
-              subtitle: Text(member.role.labelBn),
+              subtitle: Text(
+                member.isOffline
+                    ? '${member.role.labelBn} • ফোন নেই'
+                    : member.role.labelBn,
+              ),
               onTap: () => Navigator.pop(context, member),
             ),
         ],
@@ -83,6 +87,47 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
       SnackBar(
         content: Text(
           ok ? 'হয়ে গেছে' : (accountsController.errorMessage ?? 'কাজটি হয়নি'),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _addOfflineMember(BuildContext context) async {
+    final nameController = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('ফোন ছাড়া সদস্য যোগ'),
+        content: TextField(
+          controller: nameController,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'সদস্যের নাম',
+            hintText: 'যেমন: করিম',
+          ),
+          onSubmitted: (value) => Navigator.pop(context, value),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('বাতিল'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, nameController.text),
+            child: const Text('যোগ করুন'),
+          ),
+        ],
+      ),
+    );
+    if (name == null || name.trim().isEmpty || !context.mounted) return;
+    final ok = await messController.addOfflineMember(mess.id, name);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? 'সদস্য যোগ হয়েছে'
+              : (messController.errorMessage ?? 'কাজটি হয়নি'),
         ),
       ),
     );
@@ -323,6 +368,13 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                     );
                   }
                 },
+              ),
+            if (isManager)
+              (
+                Icons.person_add_alt_outlined,
+                'ফোন ছাড়া সদস্য যোগ',
+                'শুধু নাম দিয়ে যোগ করুন',
+                () => _addOfflineMember(context),
               ),
             if (isManager)
               (
