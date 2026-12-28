@@ -18,7 +18,7 @@ import '../../mess/presentation/mess_error_banner.dart';
 /// month pill, pastel summary cards, gradient "আমার হিসাব" card,
 /// quick actions and bottom navigation.
 ///
-/// Figures show ০.০০ until the meal/bazar/deposit steps land;
+/// Figures show 0.00 until the meal/bazar/deposit steps land;
 /// nothing is invented.
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
@@ -143,7 +143,41 @@ class _DashboardScreenState extends State<DashboardScreen>
                           mess == null &&
                           controller.pendingRequest == null))
                     const DashboardSkeleton()
-                  else if (mess == null &&
+                  else if (mess == null && controller.errorMessage != null) ...[
+                    AppCard(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xl,
+                        vertical: AppSpacing.xxxl,
+                      ),
+                      child: ErrorState(
+                        title: 'ইন্টারনেট সংযোগ নেই',
+                        message: controller.errorMessage!,
+                        onRetry: _refreshAll,
+                        secondaryLabel: 'সর্বশেষ ডিটেইলস',
+                        onSecondary: () async {
+                          final shown = await controller
+                              .showLastCachedDetails();
+                          if (!context.mounted) return;
+                          if (shown) {
+                            final cachedMess = controller.myMesses.first;
+                            await widget.accountsController.loadSummary(
+                              cachedMess.id,
+                            );
+                            await controller.loadMembers(cachedMess.id);
+                            if (mounted) {
+                              setState(() => _balancesTick++);
+                            }
+                          } else {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('আগের কোনো তথ্য সংরক্ষিত নেই'),
+                              ),
+                            );
+                          }
+                        },
+                      ),
+                    ),
+                  ] else if (mess == null &&
                       controller.pendingRequest != null) ...[
                     AppCard(
                       padding: const EdgeInsets.all(AppSpacing.xl),
@@ -169,7 +203,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                             'অপেক্ষায় আছে।',
                             textAlign: TextAlign.center,
                             style: const TextStyle(
-                              color: Color(0xFF1C1917),
+                              color: AppColors.textBlack,
                               height: 1.45,
                             ),
                           ),
@@ -241,7 +275,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                     'অনুমোদন করুন',
                                     style: const TextStyle(
                                       fontWeight: FontWeight.w700,
-                                      color: Color(0xFF1C1917),
+                                      color: AppColors.textBlack,
                                     ),
                                   ),
                                 ),
@@ -278,7 +312,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                     'অনুমোদন করুন',
                                     style: const TextStyle(
                                       fontWeight: FontWeight.w700,
-                                      color: Color(0xFF1C1917),
+                                      color: AppColors.textBlack,
                                     ),
                                   ),
                                 ),
@@ -301,7 +335,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFF1C1917),
+                        color: AppColors.textBlack,
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -309,7 +343,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                     const SizedBox(height: 18),
                     _memberCards(mess),
                   ],
-                  if (controller.errorMessage != null) ...[
+                  if (controller.errorMessage != null && mess != null) ...[
                     const SizedBox(height: AppSpacing.lg),
                     MessErrorBanner(message: controller.errorMessage!),
                     const SizedBox(height: AppSpacing.md),
@@ -333,7 +367,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   String _fmt(double value) {
-    const digits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+    const digits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
     final text = value.toStringAsFixed(2);
     return text.split('').map((c) {
       final i = int.tryParse(c);
@@ -360,10 +394,12 @@ class _DashboardScreenState extends State<DashboardScreen>
             children: [
               Text(
                 name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFF1C1917),
+                  color: AppColors.textBlack,
                 ),
               ),
               Text(
@@ -442,28 +478,38 @@ class _DashboardScreenState extends State<DashboardScreen>
 
     return Row(
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          decoration: BoxDecoration(
-            color: AppColors.textPrimary,
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              arrow(Icons.chevron_left, -1, true),
-              const Icon(Icons.calendar_month, size: 15, color: Colors.white),
-              const SizedBox(width: 6),
-              Text(
-                _monthLabel,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                ),
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppColors.textPrimary,
+                borderRadius: BorderRadius.circular(18),
               ),
-              arrow(Icons.chevron_right, 1, !isCurrent),
-            ],
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  arrow(Icons.chevron_left, -1, true),
+                  const Icon(
+                    Icons.calendar_month,
+                    size: 15,
+                    color: Colors.white,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    _monthLabel,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  arrow(Icons.chevron_right, 1, !isCurrent),
+                ],
+              ),
+            ),
           ),
         ),
         const SizedBox(width: 8),
@@ -496,9 +542,14 @@ class _DashboardScreenState extends State<DashboardScreen>
           ),
         ),
         const Spacer(),
-        TextButton(
-          onPressed: () => _pushAndRefresh(AppRoutes.detailedAccount, mess),
-          child: const Text('বিস্তারিত হিসাব →'),
+        Flexible(
+          child: TextButton(
+            onPressed: () => _pushAndRefresh(AppRoutes.detailedAccount, mess),
+            child: const FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text('বিস্তারিত হিসাব →', maxLines: 1),
+            ),
+          ),
         ),
       ],
     );
@@ -621,7 +672,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                   style: const TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w600,
-                                    color: Color(0xFF1C1917),
+                                    color: AppColors.textBlack,
                                   ),
                                 ),
                               ),
@@ -635,13 +686,18 @@ class _DashboardScreenState extends State<DashboardScreen>
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  '${_fmt(summary.messBalance)}৳',
-                                  style: const TextStyle(
-                                    fontSize: 28,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF1C1917),
-                                    height: 1.05,
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    '${_fmt(summary.messBalance)}৳',
+                                    maxLines: 1,
+                                    style: const TextStyle(
+                                      fontSize: 28,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.textBlack,
+                                      height: 1.05,
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(height: 4),
@@ -649,7 +705,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                   'মেস ব্যালান্স',
                                   style: TextStyle(
                                     fontSize: 13,
-                                    color: Color(0xFF1C1917),
+                                    color: AppColors.textBlack,
                                   ),
                                 ),
                               ],
@@ -696,7 +752,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                 style: const TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w800,
-                                  color: Color(0xFF1C1917),
+                                  color: AppColors.textBlack,
                                 ),
                               ),
                             ),
@@ -704,7 +760,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                               'মিল রেট',
                               style: TextStyle(
                                 fontSize: 12.5,
-                                color: Color(0xFF1C1917),
+                                color: AppColors.textBlack,
                               ),
                             ),
                           ],
@@ -830,7 +886,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF1C1917),
+                    color: AppColors.textBlack,
                   ),
                 ),
               ),
@@ -838,7 +894,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                 label,
                 style: const TextStyle(
                   fontSize: 12.5,
-                  color: Color(0xFF1C1917),
+                  color: AppColors.textBlack,
                 ),
               ),
             ],
@@ -856,7 +912,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       children: [
         Text(
           label,
-          style: const TextStyle(fontSize: 12.5, color: Color(0xFF1C1917)),
+          style: const TextStyle(fontSize: 12.5, color: AppColors.textBlack),
         ),
         const SizedBox(height: 3),
         FittedBox(
@@ -866,7 +922,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w800,
-              color: Color(0xFF1C1917),
+              color: AppColors.textBlack,
             ),
           ),
         ),
@@ -908,12 +964,17 @@ class _DashboardScreenState extends State<DashboardScreen>
                   style: TextStyle(fontSize: 14, color: Color(0xFFFFEDD5)),
                 ),
                 const SizedBox(height: 6),
-                Text(
-                  _fmt(widget.accountsController.summary.myBalance),
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    _fmt(widget.accountsController.summary.myBalance),
+                    maxLines: 1,
+                    style: const TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
                 const Text(
@@ -921,12 +982,13 @@ class _DashboardScreenState extends State<DashboardScreen>
                   style: TextStyle(fontSize: 13, color: Color(0xFFFFEDD5)),
                 ),
                 const SizedBox(height: 10),
-                Row(
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
                   children: [
                     _chip(
                       'জমা ${_fmt(widget.accountsController.summary.myDeposits)}',
                     ),
-                    const SizedBox(width: 10),
                     _chip(
                       'খরচ ${_fmt(widget.accountsController.summary.myCost)}',
                     ),
@@ -1079,7 +1141,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                         size: 24,
                         color: label == 'মেস মেম্বার'
                             ? Colors.white
-                            : const Color(0xFF1C1917),
+                            : AppColors.textBlack,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -1087,7 +1149,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                       label,
                       style: const TextStyle(
                         fontSize: 12,
-                        color: Color(0xFF1C1917),
+                        color: AppColors.textBlack,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -1304,7 +1366,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               style: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
-                color: Color(0xFF1C1917),
+                color: AppColors.textBlack,
               ),
             ),
             const SizedBox(height: 10),
@@ -1364,7 +1426,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                               'ব্যালান্স',
                               style: TextStyle(
                                 fontSize: 11.5,
-                                color: Color(0xFF1C1917),
+                                color: AppColors.textBlack,
                               ),
                             ),
                             Text(
@@ -1413,7 +1475,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(fontSize: 13, color: Color(0xFF1C1917)),
+              style: const TextStyle(fontSize: 13, color: AppColors.textBlack),
             ),
           ),
           Text(

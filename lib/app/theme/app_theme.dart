@@ -78,12 +78,12 @@ abstract final class AppTheme {
       ),
       bodyMedium: TextStyle(
         fontSize: 15,
-        color: AppColors.textSecondary,
+        color: AppColors.textBlack,
         height: 1.5,
       ),
       bodySmall: TextStyle(
         fontSize: 13,
-        color: AppColors.textSecondary,
+        color: AppColors.textBlack,
         height: 1.45,
       ),
       labelLarge: TextStyle(
@@ -94,7 +94,7 @@ abstract final class AppTheme {
     );
 
     final buttonShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(AppRadius.md),
+      borderRadius: BorderRadius.circular(AppRadius.lg),
     );
     const buttonTextStyle = TextStyle(
       fontFamily: fontFamily,
@@ -104,7 +104,7 @@ abstract final class AppTheme {
     );
 
     final inputBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(AppRadius.md),
+      borderRadius: BorderRadius.circular(AppRadius.lg),
       borderSide: const BorderSide(color: AppColors.border),
     );
 
@@ -147,8 +147,8 @@ abstract final class AppTheme {
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,
-          disabledBackgroundColor: AppColors.primaryLight,
-          disabledForegroundColor: Colors.white,
+          disabledBackgroundColor: AppColors.primarySoft,
+          disabledForegroundColor: AppColors.primaryDark,
           // Soft orange shadow under every primary button (Rayhan).
           elevation: 8,
           shadowColor: AppColors.primary.withValues(alpha: 0.25),
@@ -211,17 +211,76 @@ abstract final class AppTheme {
         enabledBorder: inputBorder,
         disabledBorder: inputBorder,
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
           borderSide: const BorderSide(color: AppColors.primary, width: 1.6),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
           borderSide: const BorderSide(color: AppColors.error),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
           borderSide: const BorderSide(color: AppColors.error, width: 1.6),
         ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: AppColors.textBlack,
+        contentTextStyle: const TextStyle(
+          fontFamily: fontFamily,
+          color: Colors.white,
+          fontSize: 14.5,
+          height: 1.4,
+        ),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppColors.background,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        titleTextStyle: const TextStyle(
+          fontFamily: fontFamily,
+          color: AppColors.textBlack,
+          fontSize: 19,
+          fontWeight: FontWeight.w800,
+          height: 1.35,
+        ),
+        contentTextStyle: const TextStyle(
+          fontFamily: fontFamily,
+          color: AppColors.textBlack,
+          fontSize: 15,
+          height: 1.45,
+        ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: AppColors.background,
+        surfaceTintColor: Colors.transparent,
+        showDragHandle: true,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
+        elevation: 6,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+        ),
+        extendedTextStyle: const TextStyle(
+          fontFamily: fontFamily,
+          fontSize: 15.5,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: AppColors.primary,
+      ),
+      listTileTheme: const ListTileThemeData(
+        iconColor: AppColors.primaryDark,
+        textColor: AppColors.textBlack,
       ),
       dividerTheme: const DividerThemeData(
         color: AppColors.border,

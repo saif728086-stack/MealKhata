@@ -24,11 +24,11 @@ class OfflineBanner extends StatelessWidget {
           SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Offline — শেষ দেখা হিসাব দেখানো হচ্ছে',
+              'অফলাইন — শেষ দেখা হিসাব দেখানো হচ্ছে',
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF1C1917),
+                color: AppColors.textBlack,
               ),
             ),
           ),
@@ -52,7 +52,7 @@ class DisabledReason extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.info_outline, size: 16, color: Color(0xFF1C1917)),
+          const Icon(Icons.info_outline, size: 16, color: AppColors.textBlack),
           const SizedBox(width: 6),
           Flexible(
             child: Text(
@@ -61,7 +61,7 @@ class DisabledReason extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF1C1917),
+                color: AppColors.textBlack,
               ),
             ),
           ),

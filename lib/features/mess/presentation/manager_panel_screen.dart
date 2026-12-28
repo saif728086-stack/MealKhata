@@ -231,7 +231,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                 style: const TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFF1C1917),
+                  color: AppColors.textBlack,
                 ),
               ),
             ),
@@ -277,7 +277,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                                 style: const TextStyle(
                                   fontSize: 15.5,
                                   fontWeight: FontWeight.w800,
-                                  color: Color(0xFF1C1917),
+                                  color: AppColors.textBlack,
                                 ),
                               ),
                               Text(
@@ -288,7 +288,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   fontSize: 12.5,
-                                  color: Color(0xFF1C1917),
+                                  color: AppColors.textBlack,
                                 ),
                               ),
                             ],
@@ -436,7 +436,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
             style: const TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w700,
-              color: Color(0xFF1C1917),
+              color: AppColors.textBlack,
             ),
           ),
         ),
@@ -498,7 +498,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontSize: 12.5,
-                                color: Color(0xFF1C1917),
+                                color: AppColors.textBlack,
                               ),
                             ),
                           ],
@@ -507,7 +507,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                       const Icon(
                         Icons.chevron_right,
                         size: 21,
-                        color: Color(0xFF1C1917),
+                        color: AppColors.textBlack,
                       ),
                     ],
                   ),

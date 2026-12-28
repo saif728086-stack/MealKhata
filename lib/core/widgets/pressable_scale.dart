@@ -27,7 +27,8 @@ class _PressableScaleState extends State<PressableScale> {
       onPointerCancel: (_) => _set(false),
       child: AnimatedScale(
         scale: _pressed && widget.enabled ? 0.97 : 1,
-        duration: const Duration(milliseconds: 90),
+        duration: const Duration(milliseconds: 110),
+        curve: Curves.easeOut,
         child: widget.child,
       ),
     );

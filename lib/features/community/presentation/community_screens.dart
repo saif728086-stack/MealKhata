@@ -83,16 +83,19 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  bool _sending = false;
+
   Future<void> _send() async {
     final body = _input.text.trim();
-    if (body.isEmpty) return;
-    _input.clear();
+    if (body.isEmpty || _sending) return;
+    setState(() => _sending = true);
     try {
       await _db.from('mess_messages').insert({
         'mess_id': widget.mess.id,
         'user_id': _db.auth.currentUser!.id,
         'body': body,
       });
+      _input.clear();
       await _load();
     } catch (error) {
       if (mounted) {
@@ -104,6 +107,8 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
         );
       }
+    } finally {
+      if (mounted) setState(() => _sending = false);
     }
   }
 
@@ -181,7 +186,10 @@ class _ChatScreenState extends State<ChatScreen> {
         children: [
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator())
+                ? const Padding(
+                    padding: EdgeInsets.all(18),
+                    child: ListSkeleton(),
+                  )
                 : _errorMessage != null
                 ? Center(
                     child: Column(
@@ -221,7 +229,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         SizedBox(height: 4),
                         Text(
                           'সদস্যদের মেসেজ দিন',
-                          style: TextStyle(color: Color(0xFF1C1917)),
+                          style: TextStyle(color: AppColors.textBlack),
                         ),
                       ],
                     ),
@@ -276,7 +284,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                   fontSize: 11,
                                   color: mine
                                       ? const Color(0xFFFFEDD5)
-                                      : Color(0xFF1C1917),
+                                      : AppColors.textBlack,
                                 ),
                               ),
                             ],
@@ -358,32 +366,47 @@ class _DutyScreenState extends State<DutyScreen> {
     final members = widget.messController.members;
     final picked = await showModalBottomSheet<MessMember>(
       context: context,
+      isScrollControlled: true,
       builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text(
-                'কার বাজার ডিউটি?',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-              ),
-            ),
-            for (final member in members)
-              ListTile(
-                title: Text(member.name),
-                subtitle: Text(
-                  member.role == MessRole.manager ? 'ম্যানেজার' : 'সদস্য',
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.7,
+          ),
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Text(
+                  'কার বাজার ডিউটি?',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
                 ),
-                onTap: () => Navigator.pop(context, member),
               ),
-          ],
+              for (final member in members)
+                ListTile(
+                  leading: UserAvatar(name: member.name, radius: 20),
+                  title: Text(member.name),
+                  subtitle: Text(
+                    member.role == MessRole.manager ? 'ম্যানেজার' : 'সদস্য',
+                  ),
+                  onTap: () => Navigator.pop(context, member),
+                ),
+              if (members.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Text('কোনো সদস্য নেই', textAlign: TextAlign.center),
+                ),
+            ],
+          ),
         ),
       ),
     );
     if (picked == null || !mounted) return;
     final date = await showDatePicker(
       context: context,
+      helpText: 'তারিখ সিলেক্ট করুন',
+      cancelText: 'বাতিল',
+      confirmText: 'ঠিক আছে',
       initialDate: DateTime.now(),
       firstDate: DateTime.now().subtract(const Duration(days: 1)),
       lastDate: DateTime.now().add(const Duration(days: 90)),
@@ -425,7 +448,7 @@ class _DutyScreenState extends State<DutyScreen> {
             )
           : null,
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Padding(padding: EdgeInsets.all(18), child: ListSkeleton())
           : _errorMessage != null
           ? Center(
               child: Padding(
@@ -438,7 +461,16 @@ class _DutyScreenState extends State<DutyScreen> {
               ),
             )
           : _rows.isEmpty
-          ? const Center(child: Text('সামনে কোনো বাজার ডিউটি নেই'))
+          ? const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: EmptyState(
+                  icon: Icons.shopping_cart_outlined,
+                  title: 'সামনে কোনো বাজার ডিউটি নেই',
+                  message: 'ম্যানেজার ডিউটি দিলে এখানে দেখা যাবে।',
+                ),
+              ),
+            )
           : ListView.builder(
               key: const PageStorageKey('duty'),
               padding: const EdgeInsets.all(18),
@@ -560,19 +592,21 @@ class _NoticeScreenState extends State<NoticeScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('নতুন নোটিশ'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: title,
-              decoration: const InputDecoration(labelText: 'শিরোনাম'),
-            ),
-            TextField(
-              controller: body,
-              maxLines: 4,
-              decoration: const InputDecoration(labelText: 'বিস্তারিত'),
-            ),
-          ],
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: title,
+                decoration: const InputDecoration(labelText: 'শিরোনাম'),
+              ),
+              TextField(
+                controller: body,
+                maxLines: 4,
+                decoration: const InputDecoration(labelText: 'বিস্তারিত'),
+              ),
+            ],
+          ),
         ),
         actions: [
           Row(
@@ -581,7 +615,7 @@ class _NoticeScreenState extends State<NoticeScreen> {
                 child: OutlinedButton(
                   onPressed: () => Navigator.pop(context, false),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF1C1917),
+                    foregroundColor: AppColors.textBlack,
                     side: const BorderSide(color: AppColors.border),
                     minimumSize: const Size(0, 52),
                     shape: RoundedRectangleBorder(
@@ -609,7 +643,11 @@ class _NoticeScreenState extends State<NoticeScreen> {
         ],
       ),
     );
-    if (ok != true) return;
+    if (ok != true || title.text.trim().isEmpty) {
+      title.dispose();
+      body.dispose();
+      return;
+    }
     try {
       await _db.from('mess_notices').insert({
         'mess_id': widget.mess.id,
@@ -644,7 +682,7 @@ class _NoticeScreenState extends State<NoticeScreen> {
             )
           : null,
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Padding(padding: EdgeInsets.all(18), child: ListSkeleton())
           : _errorMessage != null
           ? Center(
               child: Padding(
@@ -657,7 +695,16 @@ class _NoticeScreenState extends State<NoticeScreen> {
               ),
             )
           : _rows.isEmpty
-          ? const Center(child: Text('কোনো নোটিশ নেই'))
+          ? const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: EmptyState(
+                  icon: Icons.campaign_outlined,
+                  title: 'কোনো নোটিশ নেই',
+                  message: 'ম্যানেজার নোটিশ দিলে এখানে দেখা যাবে।',
+                ),
+              ),
+            )
           : ListView.builder(
               key: const PageStorageKey('notice'),
               padding: const EdgeInsets.all(18),
@@ -688,7 +735,7 @@ class _NoticeScreenState extends State<NoticeScreen> {
                         _time(row['created_at'] as String),
                         style: const TextStyle(
                           fontSize: 12,
-                          color: Color(0xFF1C1917),
+                          color: AppColors.textBlack,
                         ),
                       ),
                     ],
@@ -749,7 +796,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Notification'),
+        title: const Text('নোটিফিকেশন'),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -763,14 +810,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return const Padding(
+              padding: EdgeInsets.all(18),
+              child: ListSkeleton(),
+            );
           }
           if (snapshot.hasError) {
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: ErrorState(
-                  title: 'Notification আনা যায়নি',
+                  title: 'নোটিফিকেশন আনা যায়নি',
                   message: friendlyErrorMessage(snapshot.error!),
                   onRetry: () => setState(() {
                     _future = widget.accountsController.notifications(
@@ -787,9 +837,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               child: Padding(
                 padding: EdgeInsets.all(24),
                 child: Text(
-                  'এখনো কোনো notification নেই।\nমিল, বাজার, জমা বা খরচ যোগ হলেই এখানে দেখা যাবে।',
+                  'এখনো কোনো নোটিফিকেশন নেই।\nমিল, বাজার, জমা বা খরচ যোগ হলেই এখানে দেখা যাবে।',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Color(0xFF1C1917)),
+                  style: TextStyle(color: AppColors.textBlack),
                 ),
               ),
             );
@@ -813,8 +863,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   margin: const EdgeInsets.only(bottom: 12),
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF1F1F1),
-                    borderRadius: BorderRadius.circular(26),
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
                     boxShadow: const [
                       BoxShadow(
                         color: Color(0x0F292524),
@@ -830,8 +880,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Container(
-                            width: 58,
-                            height: 58,
+                            width: 46,
+                            height: 46,
                             decoration: const BoxDecoration(
                               color: AppColors.primarySoft,
                               shape: BoxShape.circle,
@@ -839,7 +889,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                             alignment: Alignment.center,
                             child: Icon(
                               icon,
-                              size: 27,
+                              size: 23,
                               color: AppColors.primary,
                             ),
                           ),
@@ -866,28 +916,28 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           const Icon(
                             Icons.notifications_none,
                             size: 15,
-                            color: Color(0xFF1C1917),
+                            color: AppColors.textBlack,
                           ),
                           const SizedBox(width: 4),
                           Text(
                             kindLabel,
                             style: const TextStyle(
                               fontSize: 12,
-                              color: Color(0xFF1C1917),
+                              color: AppColors.textBlack,
                             ),
                           ),
                           const Spacer(),
                           const Icon(
                             Icons.schedule,
                             size: 15,
-                            color: Color(0xFF1C1917),
+                            color: AppColors.textBlack,
                           ),
                           const SizedBox(width: 4),
                           Text(
                             _when(row.createdAt),
                             style: const TextStyle(
                               fontSize: 12,
-                              color: Color(0xFF1C1917),
+                              color: AppColors.textBlack,
                             ),
                           ),
                         ],
@@ -931,15 +981,15 @@ class HelpScreen extends StatelessWidget {
       ),
       (
         'মিল রেট কীভাবে হিসাব হয়?',
-        'মিল রেট = মোট বাজার খরচ ÷ মোট মিল। যেমন বাজার ১৮,০০০ টাকা '
-            'আর মোট মিল ৩০০ হলে রেট ৬০ টাকা। প্রত্যেকের মিল খরচ = '
+        'মিল রেট = মোট বাজার খরচ ÷ মোট মিল। যেমন বাজার 18,000 টাকা '
+            'আর মোট মিল 300 হলে রেট 60 টাকা। প্রত্যেকের মিল খরচ = '
             'নিজের মিল × রেট।',
       ),
       (
         'সকাল/দুপুর/রাত মিল কীভাবে বসাবো?',
         'মিল যোগ করার screen-এ সবার নামের নিচে সকাল, দুপুর, রাত — '
-            'তিন বেলায় +/− button আছে। প্রতিবার + চাপলে ০.৫ মিল বাড়ে। '
-            'যে বেলা খায়নি সেখানে ০ রাখুন।',
+            'তিন বেলায় +/− button আছে। প্রতিবার + চাপলে 0.5 মিল বাড়ে। '
+            'যে বেলা খায়নি সেখানে 0 রাখুন।',
       ),
       (
         'অন্যান্য খরচ কার মধ্যে ভাগ হবে?',
@@ -987,7 +1037,7 @@ class HelpScreen extends StatelessWidget {
                 const SizedBox(height: 6),
                 const Text(
                   'কোনো সমস্যা বা পরামর্শ থাকলে mail করুন:',
-                  style: TextStyle(color: Color(0xFF1C1917)),
+                  style: TextStyle(color: AppColors.textBlack),
                 ),
                 const SizedBox(height: 10),
                 Row(
@@ -1013,7 +1063,7 @@ class HelpScreen extends StatelessWidget {
                         );
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Email copy হয়েছে')),
+                            const SnackBar(content: Text('ইমেইল কপি হয়েছে')),
                           );
                         }
                       },
@@ -1047,7 +1097,7 @@ class HelpScreen extends StatelessWidget {
                   Text(
                     item.$2,
                     style: const TextStyle(
-                      color: Color(0xFF1C1917),
+                      color: AppColors.textBlack,
                       height: 1.45,
                     ),
                   ),

@@ -21,43 +21,46 @@ class AuthScenicHeader extends StatelessWidget {
         children: [
           const CustomPaint(painter: _ScenicPainter()),
           Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 96,
-                  height: 96,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.primary.withValues(alpha: 0.28),
-                        blurRadius: 22,
-                        offset: const Offset(0, 8),
-                      ),
-                    ],
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 96,
+                    height: 96,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.primary.withValues(alpha: 0.28),
+                          blurRadius: 22,
+                          offset: const Offset(0, 8),
+                        ),
+                      ],
+                    ),
+                    child: const Center(child: AppLogo(size: 58)),
                   ),
-                  child: const Center(child: AppLogo(size: 58)),
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'মিল আড্ডা',
-                  style: TextStyle(
-                    fontSize: 27,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF1C1917),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'মিল আড্ডা',
+                    style: TextStyle(
+                      fontSize: 27,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textBlack,
+                    ),
                   ),
-                ),
-                const Text(
-                  'হিসাব সহজ, মেস নিশ্চিন্ত',
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.primaryDark,
+                  const Text(
+                    'হিসাব সহজ, মেস নিশ্চিন্ত',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.primaryDark,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],
@@ -210,7 +213,7 @@ class GoogleSignInButton extends StatelessWidget {
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
-                color: Color(0xFF1C1917),
+                color: AppColors.textBlack,
               ),
             ),
             const SizedBox(height: 8),
@@ -256,7 +259,7 @@ class GoogleSignInButton extends StatelessWidget {
         onPressed: enabled ? () => _showComingSoon(context) : null,
         style: OutlinedButton.styleFrom(
           backgroundColor: Colors.white,
-          foregroundColor: const Color(0xFF1C1917),
+          foregroundColor: AppColors.textBlack,
           side: const BorderSide(color: AppColors.border),
           padding: const EdgeInsets.symmetric(vertical: 15),
           shape: RoundedRectangleBorder(
@@ -268,9 +271,13 @@ class GoogleSignInButton extends StatelessWidget {
           children: [
             _GoogleG(size: 22),
             SizedBox(width: 12),
-            Text(
-              'Google দিয়ে চালিয়ে যান',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            Flexible(
+              child: Text(
+                'Google দিয়ে চালিয়ে যান',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
             ),
           ],
         ),

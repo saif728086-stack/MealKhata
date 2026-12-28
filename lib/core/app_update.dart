@@ -12,9 +12,9 @@ import 'network_error.dart';
 import 'widgets/confirm_dialog.dart';
 
 /// Current app version. Keep in sync with pubspec.yaml
-/// (`version: 1.0.1+3`).
-const String appVersion = '1.0.1';
-const int appVersionCode = 3;
+/// (`version: 1.0.2+4`).
+const String appVersion = '1.0.2';
+const int appVersionCode = 4;
 
 const String _versionJsonUrl = 'https://miladda.rayhanabedin.tech/version.json';
 
@@ -65,7 +65,7 @@ int compareVersions(String a, String b) {
 }
 
 String _bnDigits(Object value) {
-  const bn = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+  const bn = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
   return '$value'.replaceAllMapped(
     RegExp(r'[0-9]'),
     (m) => bn[int.parse(m.group(0)!)],
@@ -179,7 +179,7 @@ Future<void> _downloadAndInstall(
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w800,
-                      color: Color(0xFF1C1917),
+                      color: AppColors.textBlack,
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -200,7 +200,7 @@ Future<void> _downloadAndInstall(
                     style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF1C1917),
+                      color: AppColors.textBlack,
                     ),
                   ),
                   const SizedBox(height: 18),
@@ -213,7 +213,7 @@ Future<void> _downloadAndInstall(
                         Navigator.of(dialogContext).pop();
                       },
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF1C1917),
+                        foregroundColor: AppColors.textBlack,
                         backgroundColor: Colors.white,
                         side: const BorderSide(color: AppColors.border),
                         minimumSize: const Size(0, 48),

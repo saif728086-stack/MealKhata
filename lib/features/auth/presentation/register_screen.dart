@@ -108,16 +108,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   const AuthScenicHeader(height: 200),
                   if (Navigator.of(context).canPop())
                     Positioned(
-                      top: 14,
+                      top: MediaQuery.of(context).padding.top + 10,
                       left: 14,
                       child: Material(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(14),
                         child: IconButton(
-                          tooltip: 'Back',
+                          tooltip: 'পেছনে',
                           icon: const Icon(
                             Icons.arrow_back,
-                            color: Color(0xFF1C1917),
+                            color: AppColors.textBlack,
                           ),
                           onPressed: () => Navigator.of(context).pop(),
                         ),
@@ -209,8 +209,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         const SizedBox(height: AppSpacing.xl),
                         GoogleSignInButton(enabled: !controller.isLoading),
                         const SizedBox(height: AppSpacing.xl),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Text(
                               'আগেই অ্যাকাউন্ট আছে?',

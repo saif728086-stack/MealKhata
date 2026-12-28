@@ -68,7 +68,7 @@ class SupabaseAuthRepository implements AuthRepository {
     if (message.contains('weak') ||
         message.contains('at least') ||
         message.contains('too short')) {
-      return const AuthFailure('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।');
+      return const AuthFailure('পাসওয়ার্ড কমপক্ষে 8 অক্ষরের হতে হবে।');
     }
     if (message.contains('rate limit') || message.contains('too many')) {
       return const AuthFailure(

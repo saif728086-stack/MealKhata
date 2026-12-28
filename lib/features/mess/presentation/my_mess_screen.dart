@@ -50,6 +50,31 @@ class _MyMessScreenState extends State<MyMessScreen> {
                         controller.pendingRequest == null))
                   const ListSkeleton(count: 3)
                 else if (controller.myMesses.isEmpty &&
+                    controller.errorMessage != null)
+                  AppCard(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xl,
+                      vertical: AppSpacing.xxxl,
+                    ),
+                    child: ErrorState(
+                      title: 'ইন্টারনেট সংযোগ নেই',
+                      message: controller.errorMessage!,
+                      onRetry: controller.loadMyMesses,
+                      secondaryLabel: 'সর্বশেষ ডিটেইলস',
+                      onSecondary: () async {
+                        final shown = await controller.showLastCachedDetails();
+                        if (!context.mounted) return;
+                        if (!shown) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('আগের কোনো তথ্য সংরক্ষিত নেই'),
+                            ),
+                          );
+                        }
+                      },
+                    ),
+                  )
+                else if (controller.myMesses.isEmpty &&
                     controller.pendingRequest != null)
                   AppCard(
                     padding: const EdgeInsets.all(AppSpacing.xl),
@@ -104,7 +129,7 @@ class _MyMessScreenState extends State<MyMessScreen> {
                           'ম্যানেজারের অনুমোদনের অপেক্ষায়',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            color: Color(0xFF1C1917),
+                            color: AppColors.textBlack,
                             height: 1.45,
                           ),
                         ),
@@ -151,7 +176,8 @@ class _MyMessScreenState extends State<MyMessScreen> {
                     MessCard(mess: mess),
                     const SizedBox(height: AppSpacing.md),
                   ],
-                if (controller.errorMessage != null) ...[
+                if (controller.errorMessage != null &&
+                    controller.myMesses.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.lg),
                   MessErrorBanner(message: controller.errorMessage!),
                   const SizedBox(height: AppSpacing.md),
@@ -164,7 +190,8 @@ class _MyMessScreenState extends State<MyMessScreen> {
                 // While a join request is pending, creating or
                 // joining another mess is blocked server-side,
                 // so the button is hidden.
-                if (controller.pendingRequest == null) ...[
+                if (controller.pendingRequest == null &&
+                    controller.errorMessage == null) ...[
                   const SizedBox(height: AppSpacing.xxl),
                   MessActionButton(controller: controller),
                 ],

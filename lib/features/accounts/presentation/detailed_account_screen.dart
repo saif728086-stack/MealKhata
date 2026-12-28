@@ -43,7 +43,7 @@ const _monthShort = [
 ];
 
 String _bnNum(num value) {
-  const digits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+  const digits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
   return value.toString().split('').map((c) {
     final i = int.tryParse(c);
     return i == null ? c : digits[i];
@@ -150,7 +150,7 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
                 child: OutlinedButton(
                   onPressed: () => Navigator.pop(context),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF1C1917),
+                    foregroundColor: AppColors.textBlack,
                     side: const BorderSide(color: AppColors.border),
                     minimumSize: const Size(0, 52),
                     shape: RoundedRectangleBorder(
@@ -253,10 +253,12 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
                   Expanded(
                     child: Text(
                       '${_monthNames[selected.month - 1]} ${selected.year} মাসের হিসাব',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFF1C1917),
+                        color: AppColors.textBlack,
                       ),
                     ),
                   ),
@@ -372,7 +374,7 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
               ),
             ],
           ),
-          child: const Icon(Icons.arrow_back, color: Color(0xFF1C1917)),
+          child: const Icon(Icons.arrow_back, color: AppColors.textBlack),
         ),
       ),
     );
@@ -457,9 +459,7 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
-                        color: _tab == i
-                            ? Colors.white
-                            : const Color(0xFF1C1917),
+                        color: _tab == i ? Colors.white : AppColors.textBlack,
                       ),
                     ),
                   ),
@@ -494,7 +494,7 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
               style: const TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF1C1917),
+                color: AppColors.textBlack,
               ),
             ),
             if (addKind != null && _canEdit) ...[
@@ -567,7 +567,7 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
       textAlign: TextAlign.center,
       style: const TextStyle(
         fontWeight: FontWeight.w800,
-        color: Color(0xFF1C1917),
+        color: AppColors.textBlack,
       ),
     );
 
@@ -576,7 +576,7 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
         return const Text(
           '—',
           textAlign: TextAlign.center,
-          style: TextStyle(color: Color(0xFF1C1917)),
+          style: TextStyle(color: AppColors.textBlack),
         );
       }
       return Column(
@@ -702,13 +702,13 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
             style: const TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w800,
-              color: Color(0xFF1C1917),
+              color: AppColors.textBlack,
               height: 1,
             ),
           ),
           Text(
             _monthShort[date.month - 1],
-            style: const TextStyle(fontSize: 12, color: Color(0xFF1C1917)),
+            style: const TextStyle(fontSize: 12, color: AppColors.textBlack),
           ),
         ],
       ),
@@ -787,7 +787,7 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
     style: TextStyle(
       fontSize: 15,
       fontWeight: bold ? FontWeight.w800 : FontWeight.w500,
-      color: const Color(0xFF1C1917),
+      color: AppColors.textBlack,
     ),
   );
 

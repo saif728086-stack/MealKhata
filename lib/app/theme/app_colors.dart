@@ -23,6 +23,9 @@ abstract final class AppColors {
   /// Main text colour.
   static const Color textPrimary = Color(0xFF292524);
 
+  /// Solid black for amounts and primary labels (user preference).
+  static const Color textBlack = Color(0xFF1C1917);
+
   /// Secondary / supporting text colour.
   static const Color textSecondary = Color(0xFF78716C);
 

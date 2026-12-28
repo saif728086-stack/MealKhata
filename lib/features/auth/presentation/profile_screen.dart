@@ -166,6 +166,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const SizedBox(height: 14),
                 Text(
                   name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.w700,
@@ -175,9 +178,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 if (user?.email.isNotEmpty ?? false)
                   Text(
                     user!.email,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 14,
-                      color: Color(0xFF1C1917),
+                      color: AppColors.textBlack,
                     ),
                   ),
               ],
@@ -245,7 +251,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Center(
             child: Text(
               'মিল আড্ডা • সংস্করণ $appVersion',
-              style: TextStyle(color: Color(0xFF1C1917), fontSize: 13),
+              style: TextStyle(color: AppColors.textBlack, fontSize: 13),
             ),
           ),
           const SizedBox(height: 16),
@@ -288,9 +294,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
           ),
-          Text(
-            value,
-            style: const TextStyle(fontSize: 14.5, color: Color(0xFF1C1917)),
+          Flexible(
+            child: Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.end,
+              style: const TextStyle(
+                fontSize: 14.5,
+                color: AppColors.textBlack,
+              ),
+            ),
           ),
         ],
       ),

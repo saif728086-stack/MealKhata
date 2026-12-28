@@ -23,7 +23,7 @@ String _fmt(double value) {
   final text = value == value.roundToDouble()
       ? value.toInt().toString()
       : value.toStringAsFixed(2);
-  const digits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+  const digits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
   return text.split('').map((c) {
     final i = int.tryParse(c);
     return i == null ? c : digits[i];
@@ -32,7 +32,7 @@ String _fmt(double value) {
 
 String _fmtMoney(double value) {
   final text = value.toStringAsFixed(2);
-  const digits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+  const digits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
   return text.split('').map((c) {
     final i = int.tryParse(c);
     return i == null ? c : digits[i];
@@ -178,7 +178,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
-                  color: Color(0xFF1C1917),
+                  color: AppColors.textBlack,
                 ),
               ),
               const SizedBox(height: 8),
@@ -187,7 +187,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 14,
-                  color: Color(0xFF1C1917),
+                  color: AppColors.textBlack,
                   height: 1.45,
                 ),
               ),
@@ -200,7 +200,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
                       child: OutlinedButton(
                         onPressed: () => Navigator.pop(dialogContext, true),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFF1C1917),
+                          foregroundColor: AppColors.textBlack,
                           backgroundColor: Colors.white,
                           side: const BorderSide(color: AppColors.border),
                           minimumSize: const Size(0, 52),
@@ -339,7 +339,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
       style: const TextStyle(
         fontSize: 15.5,
         fontWeight: FontWeight.w600,
-        color: Color(0xFF1C1917),
+        color: AppColors.textBlack,
       ),
     ),
   );
@@ -383,7 +383,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
     controller: controller,
     keyboardType: keyboardType,
     maxLines: maxLines,
-    style: const TextStyle(fontSize: 16.5, color: Color(0xFF1C1917)),
+    style: const TextStyle(fontSize: 16.5, color: AppColors.textBlack),
     decoration: _decoration(hint),
     validator: validator,
     onChanged: onChanged,
@@ -462,6 +462,9 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
           onTap: () async {
             final picked = await showDatePicker(
               context: context,
+              helpText: 'তারিখ সিলেক্ট করুন',
+              cancelText: 'বাতিল',
+              confirmText: 'ঠিক আছে',
               initialDate: _date,
               firstDate: DateTime(2024),
               lastDate: DateTime.now().add(const Duration(days: 365)),
@@ -484,7 +487,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
                     style: const TextStyle(
                       fontSize: 16.5,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF1C1917),
+                      color: AppColors.textBlack,
                     ),
                   ),
                 ),
@@ -517,16 +520,19 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
   ) async {
     final picked = await showModalBottomSheet<String>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: AppColors.background,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.75,
+          ),
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
             children: [
               const Text(
                 'মেম্বারের নাম সিলেক্ট করুন',
@@ -606,7 +612,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
                     fontWeight: FontWeight.w600,
                     color: selected == null
                         ? const Color(0xFF78716C)
-                        : const Color(0xFF1C1917),
+                        : AppColors.textBlack,
                   ),
                 ),
               ),
@@ -632,9 +638,12 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
           borderRadius: BorderRadius.circular(999),
           onTap: () => setState(() => _kind = kind),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 15),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 15),
             child: Text(
               label,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 16.5,
                 fontWeight: FontWeight.w600,
@@ -648,9 +657,9 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
 
     return Row(
       children: [
-        tab(EntryKind.bazar, 'মিল খরচ'),
+        Expanded(child: tab(EntryKind.bazar, 'মিল খরচ')),
         const SizedBox(width: 14),
-        tab(EntryKind.expense, 'অন্যান্য খরচ'),
+        Expanded(child: tab(EntryKind.expense, 'অন্যান্য খরচ')),
       ],
     );
   }
@@ -706,33 +715,36 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
           _mealLabels[part],
           style: const TextStyle(
             fontWeight: FontWeight.w600,
-            color: Color(0xFF1C1917),
+            color: AppColors.textBlack,
           ),
         ),
         const SizedBox(height: 6),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _roundButton(Icons.remove, value > 0 ? () => change(-0.5) : null),
-            Container(
-              width: 38,
-              padding: const EdgeInsets.symmetric(vertical: 7),
-              margin: const EdgeInsets.symmetric(horizontal: 4),
-              decoration: BoxDecoration(
-                color: AppColors.background,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                _fmt(value),
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _roundButton(Icons.remove, value > 0 ? () => change(-0.5) : null),
+              Container(
+                width: 38,
+                padding: const EdgeInsets.symmetric(vertical: 7),
+                margin: const EdgeInsets.symmetric(horizontal: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.background,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  _fmt(value),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-            ),
-            _roundButton(Icons.add, value < 3 ? () => change(0.5) : null),
-          ],
+              _roundButton(Icons.add, value < 3 ? () => change(0.5) : null),
+            ],
+          ),
         ),
       ],
     );
@@ -831,7 +843,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
     _label('বাজার খরচের পরিমাণ'),
     _field(
       controller: _amountController,
-      hint: '1000',
+      hint: 'যেমন: 1000',
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       validator: _amountValidator,
       onChanged: (_) => setState(() {}),
@@ -871,7 +883,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
           const Expanded(
             child: Text(
               'সমপরিমাণ টাকা বাজারকারীর নামে জমা করুন?',
-              style: TextStyle(fontSize: 15.5, color: Color(0xFF1C1917)),
+              style: TextStyle(fontSize: 15.5, color: AppColors.textBlack),
             ),
           ),
         ],
@@ -889,14 +901,14 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
       _label('খরচ তালিকা'),
       _field(
         controller: _expenseNoteController,
-        hint: 'e.g. Net bill, Gas bill',
+        hint: 'যেমন: নেট বিল, গ্যাস বিল',
         maxLines: 3,
       ),
       const SizedBox(height: 20),
       _label('সর্বমোট খরচের পরিমাণ'),
       _field(
         controller: _amountController,
-        hint: 'e.g. 500',
+        hint: 'যেমন: 500',
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         validator: _amountValidator,
         onChanged: (_) => setState(() {}),
@@ -968,7 +980,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
     _label('টাকার পরিমাণ'),
     _field(
       controller: _amountController,
-      hint: '3000',
+      hint: 'যেমন: 3000',
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       validator: _amountValidator,
       onChanged: (_) => setState(() {}),
@@ -1037,7 +1049,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
                               height: 52,
                               child: Icon(
                                 Icons.arrow_back,
-                                color: Color(0xFF1C1917),
+                                color: AppColors.textBlack,
                               ),
                             ),
                           ),
@@ -1048,7 +1060,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
                           style: const TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.w800,
-                            color: Color(0xFF1C1917),
+                            color: AppColors.textBlack,
                           ),
                         ),
                       ],

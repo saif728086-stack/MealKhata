@@ -3,10 +3,18 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mealkhata/app/app.dart';
 import 'package:mealkhata/core/utils/validators.dart';
 import 'package:mealkhata/features/auth/data/mock_auth_repository.dart';
+import 'package:mealkhata/features/accounts/data/supabase_accounts_repository.dart';
 import 'package:mealkhata/features/auth/domain/auth_repository.dart';
+import 'package:mealkhata/features/mess/data/mock_mess_repository.dart';
 
 Future<void> pumpApp(WidgetTester tester, AuthRepository repository) async {
-  await tester.pumpWidget(MilAddaApp(authRepository: repository));
+  await tester.pumpWidget(
+    MilAddaApp(
+      authRepository: repository,
+      messRepository: MockMessRepository(),
+      accountsRepository: MockAccountsRepository(),
+    ),
+  );
   await tester.pump(const Duration(milliseconds: 2800));
   await tester.pumpAndSettle();
 }
@@ -37,7 +45,7 @@ void main() {
       expect(Validators.password(''), 'পাসওয়ার্ড দিন');
       expect(
         Validators.password('short'),
-        'পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে',
+        'পাসওয়ার্ড কমপক্ষে 8 অক্ষরের হতে হবে',
       );
       expect(Validators.password('longenough'), isNull);
     });
@@ -66,7 +74,7 @@ void main() {
     await openRegister(tester);
     expect(find.text('অ্যাকাউন্ট খুলুন'), findsOneWidget);
 
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('পেছনে'));
     await tester.pumpAndSettle();
     expect(find.text('আবার স্বাগতম'), findsOneWidget);
   });
@@ -94,7 +102,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('সঠিক ইমেইল দিন'), findsOneWidget);
-    expect(find.text('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে'), findsOneWidget);
+    expect(find.text('পাসওয়ার্ড কমপক্ষে 8 অক্ষরের হতে হবে'), findsOneWidget);
   });
 
   testWidgets('password visibility toggle works', (tester) async {

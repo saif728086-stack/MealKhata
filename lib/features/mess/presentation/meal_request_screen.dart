@@ -62,7 +62,7 @@ class _MealRequestScreenState extends State<MealRequestScreen> {
       'নভেম্বর',
       'ডিসেম্বর',
     ];
-    const digits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+    const digits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
     String bn(Object value) => value
         .toString()
         .split('')
@@ -72,7 +72,7 @@ class _MealRequestScreenState extends State<MealRequestScreen> {
   }
 
   String _fmtQty(double value) {
-    const digits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+    const digits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
     final text = value == value.roundToDouble()
         ? value.toInt().toString()
         : value.toString();
@@ -86,6 +86,9 @@ class _MealRequestScreenState extends State<MealRequestScreen> {
     final now = DateTime.now();
     final picked = await showDatePicker(
       context: context,
+      helpText: 'তারিখ সিলেক্ট করুন',
+      cancelText: 'বাতিল',
+      confirmText: 'ঠিক আছে',
       initialDate: _date,
       firstDate: DateTime(now.year, now.month - 1, 1),
       lastDate: DateTime(now.year + 1, now.month, now.day),
@@ -188,7 +191,10 @@ class _MealRequestScreenState extends State<MealRequestScreen> {
                         ),
                       ),
                     ),
-                    const Icon(Icons.arrow_drop_down, color: Color(0xFF1C1917)),
+                    const Icon(
+                      Icons.arrow_drop_down,
+                      color: AppColors.textBlack,
+                    ),
                   ],
                 ),
               ),
@@ -386,7 +392,7 @@ class _MealRequestScreenState extends State<MealRequestScreen> {
                   _fmtDate(request.date),
                   style: const TextStyle(
                     fontSize: 12.5,
-                    color: Color(0xFF1C1917),
+                    color: AppColors.textBlack,
                   ),
                 ),
               ],

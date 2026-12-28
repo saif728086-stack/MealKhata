@@ -229,7 +229,7 @@ void main() {
         byteCount: AvatarValidation.maxBytes + 1,
         extension: 'png',
       ),
-      contains('৫ MB'),
+      contains('5 MB'),
     );
   });
 

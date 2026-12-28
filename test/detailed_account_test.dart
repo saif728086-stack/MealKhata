@@ -86,7 +86,7 @@ void main() {
     await tester.tap(find.text('জমা টাকার তালিকা'));
     await tester.pumpAndSettle();
     expect(find.textContaining('নাম: Saif'), findsOneWidget);
-    expect(find.textContaining('৩০০০.০০'), findsOneWidget);
+    expect(find.textContaining('3000.00'), findsOneWidget);
 
     await tester.tap(find.text('মিলের খরচ'));
     await tester.pumpAndSettle();
@@ -96,7 +96,7 @@ void main() {
     await tester.tap(find.text('যৌথ অন্যান্য খরচ'));
     await tester.pumpAndSettle();
     expect(
-      find.textContaining('২ জন মেম্বারের মধ্যে ভাগ হয়েছে'),
+      find.textContaining('2 জন মেম্বারের মধ্যে ভাগ হয়েছে'),
       findsOneWidget,
     );
 

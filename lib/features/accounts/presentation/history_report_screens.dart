@@ -15,7 +15,7 @@ import '../domain/accounts.dart';
 import 'accounts_controller.dart';
 
 String fmtBn(double value) {
-  const digits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+  const digits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
   return value.toStringAsFixed(2).split('').map((c) {
     final i = int.tryParse(c);
     return i == null ? c : digits[i];
@@ -189,12 +189,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           : '${entry.title} — ${entry.memberName}',
                       style: const TextStyle(
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF1C1917),
+                        color: AppColors.textBlack,
                       ),
                     ),
                     subtitle: Text(
                       entry.date,
-                      style: const TextStyle(color: Color(0xFF1C1917)),
+                      style: TextStyle(color: AppColors.textBlack),
                     ),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -204,7 +204,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF1C1917),
+                            color: AppColors.textBlack,
                           ),
                         ),
                         if (isManager)
@@ -342,7 +342,7 @@ class _ReportScreenState extends State<ReportScreen> {
                         const SizedBox(height: 8),
                         Text(
                           'মিল ${fmtBn(row.meals)}  •  জমা ${fmtBn(row.deposits)}  •  খরচ ${fmtBn(row.cost)}',
-                          style: const TextStyle(color: Color(0xFF1C1917)),
+                          style: TextStyle(color: AppColors.textBlack),
                         ),
                       ],
                     ),
@@ -411,7 +411,7 @@ Future<void> shareMonthlyPdf(Mess mess, List<MemberBalance> rows) async {
 }
 
 /// Rows that fit on one A4 page under the header.
-const int _rowsPerPage = 24;
+const int _rowsPerPage = 17;
 
 List<List<MemberBalance>> _reportPages(List<MemberBalance> rows) {
   if (rows.isEmpty) return [const []];

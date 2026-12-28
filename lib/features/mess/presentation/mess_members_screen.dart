@@ -78,7 +78,7 @@ class _MessMembersScreenState extends State<MessMembersScreen> {
                   child: IconButton(
                     icon: const Icon(
                       Icons.arrow_back,
-                      color: Color(0xFF1C1917),
+                      color: AppColors.textBlack,
                     ),
                     onPressed: _back,
                   ),
@@ -89,7 +89,7 @@ class _MessMembersScreenState extends State<MessMembersScreen> {
                   style: TextStyle(
                     fontSize: 21,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF1C1917),
+                    color: AppColors.textBlack,
                   ),
                 ),
               ],
@@ -300,7 +300,7 @@ class _MessMembersBodyState extends State<MessMembersBody> {
             style: TextStyle(
               fontSize: 15.5,
               fontWeight: FontWeight.w700,
-              color: selected ? Colors.white : const Color(0xFF1C1917),
+              color: selected ? Colors.white : AppColors.textBlack,
             ),
           ),
         ),
@@ -315,7 +315,7 @@ class _MessMembersBodyState extends State<MessMembersBody> {
       style: const TextStyle(
         fontSize: 15.5,
         fontWeight: FontWeight.w700,
-        color: Color(0xFF1C1917),
+        color: AppColors.textBlack,
       ),
     ),
   );
@@ -343,7 +343,7 @@ class _MessMembersBodyState extends State<MessMembersBody> {
         controller: controller,
         keyboardType: keyboardType,
         onChanged: onChanged,
-        style: const TextStyle(fontSize: 16, color: Color(0xFF1C1917)),
+        style: const TextStyle(fontSize: 16, color: AppColors.textBlack),
         decoration: InputDecoration(
           hintText: hint,
           hintStyle: const TextStyle(color: Color(0xFFA8A29E)),
@@ -411,7 +411,7 @@ class _MessMembersBodyState extends State<MessMembersBody> {
         const Text(
           'নাম দিলেই default email বসবে, এটা কারো আসল email নয়। '
           'সদস্যের আসল email জানা থাকলে নিজে লিখে দিন।',
-          style: TextStyle(fontSize: 13.5, color: Color(0xFF1C1917)),
+          style: TextStyle(fontSize: 13.5, color: AppColors.textBlack),
         ),
         const SizedBox(height: 24),
         _label('উক্ত মেম্বারের ভূমিকা কি?'),
@@ -426,7 +426,7 @@ class _MessMembersBodyState extends State<MessMembersBody> {
         const Text(
           'মেম্বারকে স্পেশাল পারমিশন দিতে হলে সকল মেম্বার লিস্ট থেকে '
           'পারমিশন সেট করুন',
-          style: TextStyle(fontSize: 13.5, color: Color(0xFF1C1917)),
+          style: TextStyle(fontSize: 13.5, color: AppColors.textBlack),
         ),
         const SizedBox(height: 28),
         SizedBox(
@@ -458,7 +458,7 @@ class _MessMembersBodyState extends State<MessMembersBody> {
   Widget _roleChip(MessRole role, String label) {
     final selected = _role == role;
     return Material(
-      color: selected ? const Color(0xFF1C1917) : Colors.white,
+      color: selected ? AppColors.textBlack : Colors.white,
       borderRadius: BorderRadius.circular(999),
       child: InkWell(
         borderRadius: BorderRadius.circular(999),
@@ -468,9 +468,7 @@ class _MessMembersBodyState extends State<MessMembersBody> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(999),
             border: Border.all(
-              color: selected
-                  ? const Color(0xFF1C1917)
-                  : const Color(0xFFD6D3D1),
+              color: selected ? AppColors.textBlack : const Color(0xFFD6D3D1),
             ),
           ),
           child: Text(
@@ -478,7 +476,7 @@ class _MessMembersBodyState extends State<MessMembersBody> {
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
-              color: selected ? Colors.white : const Color(0xFF1C1917),
+              color: selected ? Colors.white : AppColors.textBlack,
             ),
           ),
         ),
@@ -500,7 +498,7 @@ class _MessMembersBodyState extends State<MessMembersBody> {
         text: 'https://miladda.rayhanabedin.tech/join/${widget.mess.code}',
       ),
     );
-    _snack('Link কপি হয়েছে');
+    _snack('লিংক কপি হয়েছে');
   }
 
   Future<void> _removeMember(MessMember member) async {
@@ -602,7 +600,7 @@ class _MessMembersBodyState extends State<MessMembersBody> {
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFF1C1917),
+                        color: AppColors.textBlack,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -612,7 +610,7 @@ class _MessMembersBodyState extends State<MessMembersBody> {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 12.5,
-                        color: Color(0xFF1C1917),
+                        color: AppColors.textBlack,
                       ),
                     ),
                   ],
@@ -753,9 +751,7 @@ class _MessMembersBodyState extends State<MessMembersBody> {
                 child: OutlinedButton.icon(
                   onPressed: _copyInvite,
                   icon: const Icon(Icons.link),
-                  label: Text(
-                    'যোগ দেওয়ার link কপি করুন (কোড: ${widget.mess.code})',
-                  ),
+                  label: Text('যোগ দেওয়ার লিংক কপি করুন'),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.primaryDark,
                     side: const BorderSide(color: AppColors.primary),
@@ -782,7 +778,7 @@ class _MessMembersBodyState extends State<MessMembersBody> {
                 child: Center(
                   child: Text(
                     'এখনো কোনো মেম্বার নেই',
-                    style: TextStyle(color: Color(0xFF1C1917)),
+                    style: TextStyle(color: AppColors.textBlack),
                   ),
                 ),
               ),
@@ -810,14 +806,14 @@ class _MessMembersBodyState extends State<MessMembersBody> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 17, color: const Color(0xFF1C1917)),
+              Icon(icon, size: 17, color: AppColors.textBlack),
               const SizedBox(width: 6),
               Text(
                 label,
                 style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFF1C1917),
+                  color: AppColors.textBlack,
                 ),
               ),
             ],
@@ -857,7 +853,7 @@ class _MessMembersBodyState extends State<MessMembersBody> {
         : AppColors.primaryLight;
     final iconBg = on ? AppColors.success : AppColors.primarySoft;
     final iconColor = on ? Colors.white : AppColors.primaryDark;
-    final titleColor = on ? const Color(0xFF166534) : const Color(0xFF1C1917);
+    final titleColor = on ? const Color(0xFF166534) : AppColors.textBlack;
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -954,7 +950,7 @@ class _MessMembersBodyState extends State<MessMembersBody> {
                           : 'বিশেষ অনুমতি বন্ধ আছে',
                       style: const TextStyle(
                         fontSize: 11.5,
-                        color: Color(0xFF1C1917),
+                        color: AppColors.textBlack,
                       ),
                     ),
                   ],
@@ -995,7 +991,7 @@ class _MessMembersBodyState extends State<MessMembersBody> {
                       style: const TextStyle(
                         fontSize: 15.5,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF1C1917),
+                        color: AppColors.textBlack,
                       ),
                     ),
                     Text(
@@ -1006,7 +1002,7 @@ class _MessMembersBodyState extends State<MessMembersBody> {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 12.5,
-                        color: Color(0xFF1C1917),
+                        color: AppColors.textBlack,
                       ),
                     ),
                   ],

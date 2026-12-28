@@ -13,7 +13,7 @@ abstract final class AvatarValidation {
       return 'ছবিটা পড়া যায়নি। অন্য ছবি বেছে নিন।';
     }
     if (byteCount > maxBytes) {
-      return 'ছবি ৫ MB-এর বেশি বড়। ছোট ছবি বেছে নিন।';
+      return 'ছবি 5 MB-এর বেশি বড়। ছোট ছবি বেছে নিন।';
     }
     return null;
   }

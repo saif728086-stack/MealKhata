@@ -136,6 +136,28 @@ class MessController extends ChangeNotifier {
     }
   }
 
+  /// "সর্বশেষ ডিটেইলস" on the network error state: show the
+  /// last cached mess list instead of the error. Returns false
+  /// when nothing was ever cached.
+  Future<bool> showLastCachedDetails() async {
+    final cached = await OfflineCache.read('my_messes');
+    if (cached is List && cached.isNotEmpty) {
+      final messes = [
+        for (final v in cached)
+          if (v is Map) Mess.fromJson(Map<String, dynamic>.from(v)),
+      ];
+      if (messes.isNotEmpty) {
+        _myMesses = messes;
+        _isOfflineCached = true;
+        _errorMessage = null;
+        _hasLoadedMesses = true;
+        notifyListeners();
+        return true;
+      }
+    }
+    return false;
+  }
+
   bool _isLoading = false;
   String? _errorMessage;
   Mess? _resultMess;

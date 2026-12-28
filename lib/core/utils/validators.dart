@@ -35,7 +35,7 @@ abstract final class Validators {
       return 'পাসওয়ার্ড দিন';
     }
     if (value.length < 8) {
-      return 'পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে';
+      return 'পাসওয়ার্ড কমপক্ষে 8 অক্ষরের হতে হবে';
     }
     return null;
   }

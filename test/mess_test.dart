@@ -173,17 +173,15 @@ void main() {
       );
       await pumpApp(tester, repository);
       await openMyMess(tester);
-      await openCreate(tester);
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'মেসের নাম'),
-        'বন্ধু মেস',
-      );
-      await tester.tap(find.widgetWithText(FilledButton, 'মেস তৈরি করুন'));
-      await tester.pumpAndSettle();
+      // Load failure shows the error state with retry, never the
+      // no-mess empty state or create button.
+      expect(find.text('ইন্টারনেট সংযোগ নেই'), findsOneWidget);
       expect(
         find.text('মেসের সুবিধা এখনো চালু হয়নি। শীঘ্রই আসছে।'),
         findsOneWidget,
       );
+      expect(find.text('আবার চেষ্টা করুন'), findsOneWidget);
+      expect(find.text('এখনো কোনো মেস তৈরি করা হয়নি'), findsNothing);
     });
   });
 

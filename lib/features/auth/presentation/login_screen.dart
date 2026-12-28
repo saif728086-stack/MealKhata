@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes/app_routes.dart';
+import '../../../app/theme/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../core/pending_invite.dart';
 import '../../../core/utils/validators.dart';
@@ -66,16 +67,16 @@ class _LoginScreenState extends State<LoginScreen> {
                   const AuthScenicHeader(),
                   if (Navigator.of(context).canPop())
                     Positioned(
-                      top: 14,
+                      top: MediaQuery.of(context).padding.top + 10,
                       left: 14,
                       child: Material(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(14),
                         child: IconButton(
-                          tooltip: 'Back',
+                          tooltip: 'পেছনে',
                           icon: const Icon(
                             Icons.arrow_back,
-                            color: Color(0xFF1C1917),
+                            color: AppColors.textBlack,
                           ),
                           onPressed: () => Navigator.of(context).pop(),
                         ),
@@ -155,8 +156,9 @@ class _LoginScreenState extends State<LoginScreen> {
                         const SizedBox(height: AppSpacing.xl),
                         GoogleSignInButton(enabled: !controller.isLoading),
                         const SizedBox(height: AppSpacing.xl),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Text(
                               'অ্যাকাউন্ট নেই?',

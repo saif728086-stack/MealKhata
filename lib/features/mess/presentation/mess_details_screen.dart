@@ -81,11 +81,11 @@ class _MessDetailsScreenState extends State<MessDetailsScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 const Text(
-                                  'Add Member',
+                                  'সদস্য যোগ করুন',
                                   style: TextStyle(
                                     fontSize: 20,
                                     fontWeight: FontWeight.w800,
-                                    color: Color(0xFF1C1917),
+                                    color: AppColors.textBlack,
                                   ),
                                 ),
                                 Text(
@@ -93,7 +93,7 @@ class _MessDetailsScreenState extends State<MessDetailsScreen> {
                                   '${mess.myRole?.labelBn ?? 'সদস্য'}',
                                   style: const TextStyle(
                                     fontSize: 13,
-                                    color: Color(0xFF1C1917),
+                                    color: AppColors.textBlack,
                                   ),
                                 ),
                               ],
@@ -127,7 +127,7 @@ class _MessDetailsScreenState extends State<MessDetailsScreen> {
                                     fontSize: 16,
                                     fontWeight: FontWeight.w800,
                                     letterSpacing: 1.2,
-                                    color: Color(0xFF1C1917),
+                                    color: AppColors.textBlack,
                                   ),
                                 ),
                               ),
@@ -148,13 +148,13 @@ class _MessDetailsScreenState extends State<MessDetailsScreen> {
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(
-                                    content: Text('Link কপি হয়েছে'),
+                                    content: Text('লিংক কপি হয়েছে'),
                                   ),
                                 );
                               }
                             },
                             icon: const Icon(Icons.link),
-                            label: const Text('যোগ দেওয়ার link কপি করুন'),
+                            label: const Text('যোগ দেওয়ার লিংক কপি করুন'),
                             style: FilledButton.styleFrom(
                               backgroundColor: AppColors.primary,
                               foregroundColor: Colors.white,
@@ -187,7 +187,7 @@ class _MessDetailsScreenState extends State<MessDetailsScreen> {
                               child: const Icon(
                                 Icons.phone_disabled_outlined,
                                 size: 21,
-                                color: Color(0xFF1C1917),
+                                color: AppColors.textBlack,
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -200,14 +200,14 @@ class _MessDetailsScreenState extends State<MessDetailsScreen> {
                                     style: TextStyle(
                                       fontSize: 15.5,
                                       fontWeight: FontWeight.w700,
-                                      color: Color(0xFF1C1917),
+                                      color: AppColors.textBlack,
                                     ),
                                   ),
                                   Text(
-                                    'account না থাকলেও শুধু নাম দিয়ে যোগ করুন',
+                                    'অ্যাকাউন্ট না থাকলেও শুধু নাম দিয়ে যোগ করুন',
                                     style: TextStyle(
                                       fontSize: 12.5,
-                                      color: Color(0xFF1C1917),
+                                      color: AppColors.textBlack,
                                     ),
                                   ),
                                 ],
@@ -246,14 +246,14 @@ class _MessDetailsScreenState extends State<MessDetailsScreen> {
                         const SizedBox(height: 12),
                         Text(
                           'ঠিকানা: ${mess.address}',
-                          style: const TextStyle(color: Color(0xFF1C1917)),
+                          style: TextStyle(color: AppColors.textBlack),
                         ),
                       ],
                       if (mess.description != null) ...[
                         const SizedBox(height: 4),
                         Text(
                           mess.description!,
-                          style: const TextStyle(color: Color(0xFF1C1917)),
+                          style: TextStyle(color: AppColors.textBlack),
                         ),
                       ],
                     ],

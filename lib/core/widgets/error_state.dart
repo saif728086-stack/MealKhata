@@ -12,12 +12,19 @@ class ErrorState extends StatelessWidget {
     required this.message,
     this.onRetry,
     this.retryLabel = 'আবার চেষ্টা করুন',
+    this.onSecondary,
+    this.secondaryLabel,
   });
 
   final String title;
   final String message;
   final VoidCallback? onRetry;
   final String retryLabel;
+
+  /// Optional second action shown beside retry, same size
+  /// (e.g. "সর্বশেষ ডিটেইলস" on the network error state).
+  final VoidCallback? onSecondary;
+  final String? secondaryLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -45,11 +52,32 @@ class ErrorState extends StatelessWidget {
         Text(message, style: textTheme.bodyMedium, textAlign: TextAlign.center),
         if (onRetry != null) ...[
           const SizedBox(height: AppSpacing.xl),
-          AppSecondaryButton(
-            label: retryLabel,
-            icon: Icons.refresh,
-            onPressed: onRetry,
-          ),
+          if (onSecondary != null && secondaryLabel != null)
+            Row(
+              children: [
+                Expanded(
+                  child: AppSecondaryButton(
+                    label: retryLabel,
+                    icon: Icons.refresh,
+                    onPressed: onRetry,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: AppSecondaryButton(
+                    label: secondaryLabel!,
+                    icon: Icons.history,
+                    onPressed: onSecondary,
+                  ),
+                ),
+              ],
+            )
+          else
+            AppSecondaryButton(
+              label: retryLabel,
+              icon: Icons.refresh,
+              onPressed: onRetry,
+            ),
         ],
       ],
     );
