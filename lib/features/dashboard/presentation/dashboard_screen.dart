@@ -46,7 +46,15 @@ class _DashboardScreenState extends State<DashboardScreen>
     if (_refreshing) return;
     _refreshing = true;
     try {
-      await widget.authController.loadAvatarUrl();
+      // Avatar is decoration: never let it block (or hang) the
+      // mess load behind it on a dead connection.
+      () async {
+        try {
+          await widget.authController.loadAvatarUrl();
+        } catch (_) {
+          // Decoration only.
+        }
+      }();
       await widget.messController.loadMyMesses();
       final messes = widget.messController.myMesses;
       if (messes.isNotEmpty) {
@@ -360,10 +368,45 @@ class _DashboardScreenState extends State<DashboardScreen>
                     const SizedBox(height: AppSpacing.lg),
                     MessErrorBanner(message: controller.errorMessage!),
                     const SizedBox(height: AppSpacing.md),
-                    AppSecondaryButton(
-                      label: 'আবার চেষ্টা করুন',
-                      icon: Icons.refresh,
-                      onPressed: controller.loadMyMesses,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: AppSecondaryButton(
+                            label: 'আবার চেষ্টা করুন',
+                            icon: Icons.refresh,
+                            onPressed: _refreshAll,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: AppSecondaryButton(
+                            label: 'সর্বশেষ ডিটেইলস',
+                            icon: Icons.history,
+                            onPressed: () async {
+                              final shown = await controller
+                                  .showLastCachedDetails();
+                              if (!context.mounted) return;
+                              if (shown) {
+                                final cachedMess = controller.myMesses.first;
+                                await widget.accountsController.loadSummary(
+                                  cachedMess.id,
+                                );
+                                await widget.accountsController
+                                    .loadMemberBalances(cachedMess.id);
+                                await controller.loadMembers(cachedMess.id);
+                              } else {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'আগের কোনো তথ্য সংরক্ষিত নেই',
+                                    ),
+                                  ),
+                                );
+                              }
+                            },
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ],

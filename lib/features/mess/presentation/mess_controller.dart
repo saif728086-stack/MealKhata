@@ -59,7 +59,10 @@ class MessController extends ChangeNotifier {
     _errorMessage = null;
     notifyListeners();
     try {
-      _members = await withRetry(() => _repository.members(messId));
+      _members = await withRetry(
+        () => _repository.members(messId),
+        maxAttempts: 2,
+      );
       OfflineCache.save('members_$messId', [
         for (final member in _members) member.toJson(),
       ]);
@@ -89,24 +92,39 @@ class MessController extends ChangeNotifier {
     _errorMessage = null;
     notifyListeners();
     try {
-      await _repository.claimOfflineMemberships();
-      _myMesses = await withRetry(() => _repository.myMesses());
+      // Best-effort and time-capped: a hanging claim call offline
+      // must never keep the dashboard on skeleton forever.
+      try {
+        await withTimeout(
+          () => _repository.claimOfflineMemberships(),
+          timeout: const Duration(seconds: 3),
+        );
+      } catch (_) {
+        // Claiming must never block the dashboard.
+      }
+      _myMesses = await withRetry(() => _repository.myMesses(), maxAttempts: 2);
       _isOfflineCached = false;
       OfflineCache.save('my_messes', [
         for (final mess in _myMesses) mess.toJson(),
       ]);
-      _pendingRequest = await withRetry(() => _repository.pendingRequest());
+      // Pending data is decoration next to the mess list: a slow
+      // or failing pending call must not fail the whole load.
+      try {
+        _pendingRequest = await withTimeout(() => _repository.pendingRequest());
+      } catch (_) {
+        _pendingRequest = null;
+      }
       if (_myMesses.isNotEmpty && _myMesses.first.myRole == MessRole.manager) {
         try {
-          _pendingMembers = await _repository.pendingMembers(
-            _myMesses.first.id,
+          _pendingMembers = await withTimeout(
+            () => _repository.pendingMembers(_myMesses.first.id),
           );
         } catch (_) {
           _pendingMembers = const [];
         }
         try {
-          _pendingMealRequests = await _repository.pendingMealRequests(
-            _myMesses.first.id,
+          _pendingMealRequests = await withTimeout(
+            () => _repository.pendingMealRequests(_myMesses.first.id),
           );
         } catch (_) {
           _pendingMealRequests = const [];
@@ -116,19 +134,18 @@ class MessController extends ChangeNotifier {
         _pendingMealRequests = const [];
       }
     } catch (error) {
-      final cached = await OfflineCache.read('my_messes');
-      if (cached is List && cached.isNotEmpty) {
-        _myMesses = [
-          for (final v in cached)
-            if (v is Map) Mess.fromJson(Map<String, dynamic>.from(v)),
-        ];
+      // Offline: do NOT silently swap in the cache. The user
+      // asked for the two options every time — আবার চেষ্টা করুন /
+      // সর্বশেষ ডিটেইলস — so the error state shows even when a
+      // cache exists, and সর্বশেষ ডিটেইলস loads it on tap.
+      // Only when mess data is already on screen (a refresh
+      // failed) do we keep showing it, flagged offline.
+      if (_myMesses.isNotEmpty) {
         _isOfflineCached = true;
-        _errorMessage = null;
-      } else {
-        _errorMessage = error is MessFailure
-            ? error.message
-            : friendlyErrorMessage(error);
       }
+      _errorMessage = error is MessFailure
+          ? error.message
+          : friendlyErrorMessage(error);
     } finally {
       _isLoadingMesses = false;
       _hasLoadedMesses = true;
@@ -337,6 +354,39 @@ class MessController extends ChangeNotifier {
         role: role,
       );
       await loadMembers(messId);
+      return true;
+    } on MessFailure catch (failure) {
+      _errorMessage = failure.message;
+      notifyListeners();
+      return false;
+    } catch (error) {
+      _errorMessage = friendlyErrorMessage(error);
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// মাস বন্ধ করুন: closes the current period any day; the
+  /// server notifies all members. PDF share is the caller's job.
+  Future<bool> closeCurrentPeriod(String messId) async {
+    try {
+      await _repository.closeCurrentPeriod(messId);
+      return true;
+    } on MessFailure catch (failure) {
+      _errorMessage = failure.message;
+      notifyListeners();
+      return false;
+    } catch (error) {
+      _errorMessage = friendlyErrorMessage(error);
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// নতুন মাস শুরু: same members, fresh period.
+  Future<bool> startNewPeriod(String messId) async {
+    try {
+      await _repository.startNewPeriod(messId);
       return true;
     } on MessFailure catch (failure) {
       _errorMessage = failure.message;

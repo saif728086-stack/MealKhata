@@ -186,19 +186,16 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
         _snack(widget.accountsController.errorMessage ?? 'মোছা যায়নি');
       }
     });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('হিসাব মুছে ফেলা হয়েছে'),
-        duration: const Duration(seconds: 5),
-        action: SnackBarAction(
-          label: 'ফিরিয়ে আনুন',
-          onPressed: () {
-            _deleteTimers[key]?.cancel();
-            _deleteTimers.remove(key);
-            if (mounted) setState(() => _hiddenIds.remove(key));
-          },
-        ),
-      ),
+    showCompactSnackBar(
+      context,
+      message: 'হিসাব মুছে ফেলা হয়েছে',
+      actionLabel: 'ফিরিয়ে আনুন',
+      duration: const Duration(seconds: 5),
+      onAction: () {
+        _deleteTimers[key]?.cancel();
+        _deleteTimers.remove(key);
+        if (mounted) setState(() => _hiddenIds.remove(key));
+      },
     );
   }
 

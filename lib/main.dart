@@ -8,6 +8,7 @@ import 'app/app.dart';
 import 'core/config/supabase_config.dart';
 import 'core/error_log.dart';
 import 'core/pending_invite.dart';
+import 'core/push_notifications.dart';
 
 Future<void> main() async {
   await runZonedGuarded(() async {
@@ -32,6 +33,8 @@ Future<void> main() async {
       SupabaseConfig.initialized = true;
     }
     await PendingInvite.load();
+    // Fire-and-forget: push setup must not delay first frame.
+    unawaited(PushNotifications.init());
     runApp(const MilAddaApp());
   }, (error, stack) => ErrorLog.record(error, stack));
 }

@@ -12,9 +12,9 @@ import 'network_error.dart';
 import 'widgets/confirm_dialog.dart';
 
 /// Current app version. Keep in sync with pubspec.yaml
-/// (`version: 1.0.2+4`).
-const String appVersion = '1.0.2';
-const int appVersionCode = 4;
+/// (`version: 1.0.3+5`).
+const String appVersion = '1.0.3';
+const int appVersionCode = 5;
 
 const String _versionJsonUrl = 'https://miladda.rayhanabedin.tech/version.json';
 

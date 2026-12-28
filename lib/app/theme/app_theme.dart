@@ -232,9 +232,9 @@ abstract final class AppTheme {
           height: 1.4,
         ),
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-        ),
+        insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        actionOverflowThreshold: 1.0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: AppColors.background,

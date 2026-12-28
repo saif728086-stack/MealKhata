@@ -2,8 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../accounts/domain/accounts.dart' show MemberBalance;
 import '../../accounts/presentation/accounts_controller.dart';
 import '../../accounts/presentation/add_entry_screen.dart';
+import '../../accounts/presentation/history_report_screens.dart'
+    show shareMonthlyPdf;
 import '../../../core/utils/bangla_date.dart';
 import '../../../core/widgets/widgets.dart';
 import '../domain/mess.dart';
@@ -39,6 +42,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await messController.loadPendingMealRequests(mess.id);
+      await messController.loadMembers(mess.id);
     });
   }
 
@@ -47,32 +51,78 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
           Navigator.of(context)
               .pushNamed(AppRoutes.addEntry, arguments: (kind, mess));
 
-  Future<void> _toggleMonth(BuildContext context) async {
-    final closed = await accountsController.monthClosed(mess.id);
-    if (!context.mounted) return;
+  /// মাস বন্ধ করুন — any day, no calendar rule (Rayhan
+  /// 2026-12-28). Closes the current period, server notifies
+  /// every member, PDF report opens for sharing, then prompts
+  /// নতুন মাস শুরু with the same members.
+  Future<void> _closeMonth(BuildContext context) async {
+    final memberCount = messController.members.length;
     final yes = await showConfirmDialog(
       context,
-      icon: closed ? Icons.lock_open_outlined : Icons.lock_outline,
-      title: closed ? 'মাস খুলবেন?' : 'মাস বন্ধ করবেন?',
+      icon: Icons.lock_outline,
+      title: 'মাস বন্ধ করবেন?',
       detail: mess.name,
-      warning: closed
-          ? 'আবার হিসাব যোগ ও বদলানো যাবে।'
-          : 'বন্ধ মাসে আর হিসাব যোগ বা বদলানো যাবে না।',
-      confirmLabel: closed ? 'খুলুন' : 'বন্ধ করুন',
-      confirmColor: closed ? AppColors.success : AppColors.error,
+      warning:
+          'যেকোনো দিন মাস বন্ধ করা যাবে। বন্ধ করলে এই মাসে আর '
+          'হিসাব যোগ বা বদলানো যাবে না, সব সদস্যের কাছে '
+          'notification যাবে আর PDF রিপোর্ট share করা যাবে।',
+      confirmLabel: 'মাস বন্ধ করুন',
+      confirmColor: AppColors.error,
     );
     if (!yes || !context.mounted) return;
-    final ok = await accountsController.setMonthStatus(mess.id, !closed);
+    // Balances first, while the period is still open.
+    List<MemberBalance> rows = const [];
+    try {
+      rows = await accountsController.memberBalances(mess.id);
+    } catch (_) {
+      rows = const [];
+    }
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          ok
-              ? (closed ? 'মাস খোলা হয়েছে' : 'মাসের হিসাব বন্ধ হয়েছে')
-              : (accountsController.errorMessage ?? 'কাজটি হয়নি'),
-        ),
-      ),
+    final ok = await messController.closeCurrentPeriod(mess.id);
+    if (!context.mounted) return;
+    if (!ok) {
+      showCompactSnackBar(
+        context,
+        message: messController.errorMessage ?? 'মাস বন্ধ করা যায়নি',
+      );
+      return;
+    }
+    showCompactSnackBar(
+      context,
+      message: 'মাস বন্ধ হয়েছে। সবার কাছে notification গেছে।',
     );
+    if (rows.isNotEmpty) {
+      await shareMonthlyPdf(mess, rows);
+    }
+    if (!context.mounted) return;
+    final start = await showConfirmDialog(
+      context,
+      icon: Icons.play_circle_outline,
+      title: 'নতুন মাস শুরু করবেন?',
+      detail: memberCount > 0
+          ? 'আগের $memberCount জন সদস্যই থাকবে'
+          : 'আগের সব সদস্যই থাকবে',
+      warning: 'নতুন মাসের হিসাব আজ থেকে শুরু হবে। সদস্য বদলাবে না।',
+      confirmLabel: 'নতুন মাস শুরু করুন',
+      confirmColor: AppColors.success,
+    );
+    if (!start || !context.mounted) return;
+    await _startMonth(context);
+  }
+
+  Future<void> _startMonth(BuildContext context) async {
+    final ok = await messController.startNewPeriod(mess.id);
+    if (!context.mounted) return;
+    showCompactSnackBar(
+      context,
+      message: ok
+          ? 'নতুন মাস শুরু হয়েছে। আগের সদস্যরাই আছে।'
+          : (messController.errorMessage ?? 'নতুন মাস শুরু করা যায়নি'),
+    );
+    if (ok) {
+      await accountsController.loadSummary(mess.id);
+      await accountsController.loadMemberBalances(mess.id);
+    }
   }
 
   @override
@@ -203,9 +253,29 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
             if (isManager)
               (
                 Icons.lock_outline,
-                'মাসের হিসাব বন্ধ/খুলুন',
-                'বন্ধ মাসে হিসাব বদলানো যাবে না',
-                () => _toggleMonth(context),
+                'মাস বন্ধ করুন',
+                'যেকোনো দিন বন্ধ করা যাবে, PDF সবার কাছে যাবে',
+                () => _closeMonth(context),
+              ),
+            if (isManager)
+              (
+                Icons.play_circle_outline,
+                'নতুন মাস শুরু করুন',
+                'আগের সব সদস্য নিয়েই নতুন মাস',
+                () async {
+                  final yes = await showConfirmDialog(
+                    context,
+                    icon: Icons.play_circle_outline,
+                    title: 'নতুন মাস শুরু করবেন?',
+                    detail: mess.name,
+                    warning:
+                        'আগের সব সদস্যই থাকবে। নতুন মাসের হিসাব '
+                        'আজ থেকে শুরু হবে।',
+                    confirmLabel: 'নতুন মাস শুরু করুন',
+                    confirmColor: AppColors.success,
+                  );
+                  if (yes && context.mounted) await _startMonth(context);
+                },
               ),
           ]),
         ],

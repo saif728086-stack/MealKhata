@@ -98,6 +98,7 @@ class AccountsController extends ChangeNotifier {
     try {
       _summary = await withRetry(
         () => _repository.summary(messId, _selectedMonth),
+        maxAttempts: 2,
       );
       _summaryFromCache = false;
       _hasLoadedSummary = true;
@@ -145,28 +146,77 @@ class AccountsController extends ChangeNotifier {
     }
   }
 
-  Future<bool> addMeal(String messId, String userId, double quantity) => _save(
-    () => _repository.addMeal(
-      messId: messId,
-      userId: userId,
-      quantity: quantity,
-      date: DateTime.now(),
-    ),
-    messId,
-  );
+  /// Rayhan's rule (2026-12-28): no bazar, no meal. Meal rate is
+  /// bazar ÷ meals, so a meal before any bazar in that month is
+  /// meaningless. Checked against the entry date's month before
+  /// insert; returns false (with the message set) when blocked.
+  static const String bazarFirstMessage =
+      'আগে বাজার যোগ করুন, তারপর মিল যোগ করা যাবে।';
+
+  Future<bool> _hasBazarFor(String messId, DateTime date) async {
+    // Fast path: the loaded summary already covers this month.
+    if (_hasLoadedSummary &&
+        _summaryKey ==
+            '${messId}_${date.year}-'
+                '${date.month.toString().padLeft(2, '0')}') {
+      return _summary.totalBazar > 0;
+    }
+    final summary = await withTimeout(() => _repository.summary(messId, date));
+    return summary.totalBazar > 0;
+  }
+
+  Future<bool> _addMealsGuarded(
+    String messId,
+    DateTime date,
+    Future<void> Function() insert,
+  ) async {
+    _isSaving = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      if (!await _hasBazarFor(messId, date)) {
+        _errorMessage = bazarFirstMessage;
+        return false;
+      }
+    } on AccountsFailure catch (failure) {
+      _errorMessage = failure.message;
+      return false;
+    } catch (error) {
+      _errorMessage = friendlyErrorMessage(error);
+      return false;
+    } finally {
+      _isSaving = false;
+      notifyListeners();
+    }
+    return _save(insert, messId);
+  }
+
+  Future<bool> addMeal(String messId, String userId, double quantity) {
+    final date = DateTime.now();
+    return _addMealsGuarded(
+      messId,
+      date,
+      () => _repository.addMeal(
+        messId: messId,
+        userId: userId,
+        quantity: quantity,
+        date: date,
+      ),
+    );
+  }
 
   Future<bool> addMeals(
     String messId,
     List<MealInput> meals, {
     DateTime? date,
-  }) => _save(
-    () => _repository.addMeals(
-      messId: messId,
-      meals: meals,
-      date: date ?? DateTime.now(),
-    ),
-    messId,
-  );
+  }) {
+    final entryDate = date ?? DateTime.now();
+    return _addMealsGuarded(
+      messId,
+      entryDate,
+      () => _repository.addMeals(messId: messId, meals: meals, date: entryDate),
+    );
+  }
 
   Future<bool> addBazar(
     String messId,
@@ -231,6 +281,7 @@ class AccountsController extends ChangeNotifier {
     try {
       final value = await withRetry(
         () => _repository.detailedMonth(messId, _selectedMonth),
+        maxAttempts: 2,
       );
       _detailedFromCache = false;
       OfflineCache.save('detailed_${messId}_$_monthKey', value.toJson());
@@ -273,6 +324,7 @@ class AccountsController extends ChangeNotifier {
     try {
       final rows = await withRetry(
         () => _repository.memberBalances(messId, _selectedMonth),
+        maxAttempts: 2,
       );
       _memberBalances = rows;
       _balancesFromCache = false;

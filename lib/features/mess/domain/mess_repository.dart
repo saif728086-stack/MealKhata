@@ -85,4 +85,14 @@ abstract interface class MessRepository {
   /// Claims an offline membership carrying my email, if any.
   /// Silent no-op when already in a mess (one email, one mess).
   Future<void> claimOfflineMemberships();
+
+  /// Manager closes the current accounting period (মাস) on any
+  /// day — periods are not tied to calendar months. Server
+  /// notifies every active member. Needs migration 00013;
+  /// before that it fails with a clear database-update message.
+  Future<void> closeCurrentPeriod(String messId);
+
+  /// Manager starts a new accounting period with the same
+  /// members (membership is untouched). Needs migration 00013.
+  Future<void> startNewPeriod(String messId);
 }

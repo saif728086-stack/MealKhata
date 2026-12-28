@@ -243,4 +243,19 @@ class MockMessRepository implements MessRepository {
       email: old.email,
     );
   }
+
+  int closePeriodCalls = 0;
+  int startPeriodCalls = 0;
+
+  @override
+  Future<void> closeCurrentPeriod(String messId) async {
+    if (failure != null) throw failure!;
+    closePeriodCalls++;
+  }
+
+  @override
+  Future<void> startNewPeriod(String messId) async {
+    if (failure != null) throw failure!;
+    startPeriodCalls++;
+  }
 }

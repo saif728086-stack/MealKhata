@@ -328,7 +328,12 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
         EntryKind.meal => false,
       };
     }
-    if (ok && mounted) await _showSuccess();
+    if (!mounted) return;
+    if (ok) {
+      await _showSuccess();
+    } else if (controller.errorMessage != null) {
+      showCompactSnackBar(context, message: controller.errorMessage!);
+    }
   }
 
   // ---------- shared pieces ----------
@@ -1057,6 +1062,42 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
                     if (isExpenseScreen) ...[
                       _tabs(),
                       const SizedBox(height: 20),
+                    ],
+                    if (_kind == EntryKind.meal &&
+                        widget.accountsController.hasLoadedSummary &&
+                        widget.accountsController.summary.totalBazar <= 0 &&
+                        _date.year ==
+                            widget.accountsController.selectedMonth.year &&
+                        _date.month ==
+                            widget.accountsController.selectedMonth.month) ...[
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: AppColors.errorSoft,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(
+                              Icons.shopping_cart_outlined,
+                              color: AppColors.error,
+                              size: 20,
+                            ),
+                            SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                AccountsController.bazarFirstMessage,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  height: 1.4,
+                                  color: AppColors.textBlack,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
                     ],
                     if (_kind == EntryKind.meal) _mealForm(members),
                     if (_kind == EntryKind.bazar) ..._bazarForm(members),

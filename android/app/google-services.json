@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "624242299765",
+    "project_id": "mil-adda",
+    "storage_bucket": "mil-adda.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:624242299765:android:db7f200309de85f85f393c",
+        "android_client_info": {
+          "package_name": "com.rayhan.miladda"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQvR4b7_mrvDVQXVLZpCDfiNlrPdh332o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

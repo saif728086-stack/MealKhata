@@ -19,10 +19,18 @@ class SupabaseAccountsRepository implements AccountsRepository {
       return const AccountsFailure(networkErrorMessage);
     }
     final text = error.toString();
-    if (text.contains('month_closed')) {
+    if (text.contains('bazar_first')) {
       return const AccountsFailure(
-        'এই মাসের হিসাব বন্ধ করা হয়েছে। আগে মাস খুলুন।',
+        'আগে বাজার যোগ করুন, তারপর মিল যোগ করা যাবে।',
       );
+    }
+    if (text.contains('no_open_period')) {
+      return const AccountsFailure(
+        'নতুন মাস শুরু করা হয়নি। ম্যানেজারকে নতুন মাস শুরু করতে বলুন।',
+      );
+    }
+    if (text.contains('month_closed')) {
+      return const AccountsFailure('এই মাসের হিসাব বন্ধ করা হয়েছে।');
     }
     if (text.contains('manager_only')) {
       return const AccountsFailure('শুধু ম্যানেজার এই কাজ করতে পারবেন।');
@@ -232,17 +240,33 @@ class SupabaseAccountsRepository implements AccountsRepository {
     try {
       final start = DateTime(month.year, month.month);
       final end = DateTime(month.year, month.month + 1);
+      // Period-aware when migration 00013 is live and viewing the
+      // current month: a period closed/started mid-month must not
+      // mix entries. Guarded: any failure falls back to dates.
+      String? periodId;
+      final now = DateTime.now();
+      if (month.year == now.year && month.month == now.month) {
+        try {
+          final result = await _client.rpc(
+            'current_period_id',
+            params: {'p_mess_id': messId},
+          );
+          if (result is String && result.isNotEmpty) periodId = result;
+        } catch (_) {
+          periodId = null;
+        }
+      }
       Future<List<Map<String, dynamic>>> load(
         String table,
         String columns,
       ) async {
-        final rows = await _client
-            .from(table)
-            .select(columns)
-            .eq('mess_id', messId)
-            .gte('entry_date', _date(start))
-            .lt('entry_date', _date(end))
-            .order('entry_date', ascending: false);
+        var query = _client.from(table).select(columns).eq('mess_id', messId);
+        query = periodId != null
+            ? query.eq('period_id', periodId)
+            : query
+                  .gte('entry_date', _date(start))
+                  .lt('entry_date', _date(end));
+        final rows = await query.order('entry_date', ascending: false);
         return [
           for (final row in rows as List) Map<String, dynamic>.from(row as Map),
         ];

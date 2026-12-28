@@ -29,6 +29,72 @@ Future<Map<String, String>> _names(List<dynamic> rows, String key) async {
 
 String _time(String iso) => formatBanglaDateTimeText(iso);
 
+/// Chat typing bar; padded by keyboard height so it always
+/// stays visible above the keyboard.
+class ChatInputBar extends StatelessWidget {
+  const ChatInputBar({
+    super.key,
+    required this.controller,
+    required this.onSend,
+  });
+  final TextEditingController controller;
+  final VoidCallback onSend;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: Container(
+        decoration: const BoxDecoration(
+          color: AppColors.background,
+          border: Border(top: BorderSide(color: AppColors.border)),
+        ),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: controller,
+                    decoration: InputDecoration(
+                      hintText: 'মেসেজ লিখুন...',
+                      filled: true,
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(26),
+                        borderSide: const BorderSide(color: AppColors.border),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(26),
+                        borderSide: const BorderSide(color: AppColors.border),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 12,
+                      ),
+                    ),
+                    onSubmitted: (_) => onSend(),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                CircleAvatar(
+                  radius: 24,
+                  backgroundColor: AppColors.primary,
+                  child: IconButton(
+                    icon: const Icon(Icons.send, color: Colors.white, size: 20),
+                    onPressed: onSend,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Member chat for one mess.
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key, required this.mess});
@@ -112,6 +178,7 @@ class _ChatScreenState extends State<ChatScreen> {
   Widget build(BuildContext context) {
     final myId = _db.auth.currentUser?.id;
     return Scaffold(
+      resizeToAvoidBottomInset: true,
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -131,53 +198,7 @@ class _ChatScreenState extends State<ChatScreen> {
           IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
         ],
       ),
-      bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
-          color: AppColors.background,
-          border: Border(top: BorderSide(color: AppColors.border)),
-        ),
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _input,
-                    decoration: InputDecoration(
-                      hintText: 'মেসেজ লিখুন...',
-                      filled: true,
-                      fillColor: Colors.white,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(26),
-                        borderSide: const BorderSide(color: AppColors.border),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(26),
-                        borderSide: const BorderSide(color: AppColors.border),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 12,
-                      ),
-                    ),
-                    onSubmitted: (_) => _send(),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                CircleAvatar(
-                  radius: 24,
-                  backgroundColor: AppColors.primary,
-                  child: IconButton(
-                    icon: const Icon(Icons.send, color: Colors.white, size: 20),
-                    onPressed: _send,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+      bottomNavigationBar: ChatInputBar(controller: _input, onSend: _send),
       body: Column(
         children: [
           Expanded(
@@ -994,8 +1015,10 @@ class HelpScreen extends StatelessWidget {
       ),
       (
         'মাস বন্ধ করলে কী হয়?',
-        'মাস শেষে ম্যানেজার হিসাব বন্ধ করলে ওই মাসে আর কোনো হিসাব '
-            'যোগ বা মোছা যাবে না। দরকার হলে ম্যানেজার আবার মাস খুলতে পারবেন।',
+        'ম্যানেজার যেকোনো দিন মাস বন্ধ করতে পারবেন। বন্ধ মাসে আর '
+            'কোনো হিসাব যোগ বা মোছা যাবে না, সবার কাছে notification '
+            'আর PDF রিপোর্ট যাবে। তারপর আগের সব সদস্য নিয়েই নতুন '
+            'মাস শুরু করা যাবে।',
       ),
       (
         'PDF রিপোর্ট কীভাবে পাবো?',

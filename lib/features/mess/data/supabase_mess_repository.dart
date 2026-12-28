@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/config/supabase_config.dart';
+import '../../../core/error_log.dart';
 import '../../../core/network_error.dart';
 import '../domain/mess.dart';
 import '../domain/mess_repository.dart';
@@ -38,6 +39,12 @@ class SupabaseMessRepository implements MessRepository {
   }
 
   MessFailure _mapError(PostgrestException error) {
+    // Keep the raw server error on-device: the generic Bengali
+    // message alone made the meal-request failure undebuggable.
+    ErrorLog.record(
+      'Postgrest ${error.code}: ${error.message} ${error.details ?? ''}',
+      null,
+    );
     if (isNetworkError(error)) {
       return const MessFailure(networkErrorMessage);
     }
@@ -67,9 +74,34 @@ class SupabaseMessRepository implements MessRepository {
     if (message.contains('member_not_found')) {
       return const MessFailure('সদস্যটি এই মেসে নেই।');
     }
-    if (message.contains('duplicate') ||
+    if (error.code == '23505' ||
+        message.contains('duplicate') ||
         message.contains('meal_requests_mess_id_user_id')) {
       return const MessFailure('এই তারিখে আগেই রিকুয়েস্ট পাঠানো হয়েছে।');
+    }
+    if (error.code == '42501' || message.contains('row-level security')) {
+      return const MessFailure(
+        'এই তারিখে আগেই রিকুয়েস্টের সিদ্ধান্ত হয়েছে। '
+        'নতুন তারিখে রিকুয়েস্ট পাঠান।',
+      );
+    }
+    if (message.contains('bazar_first')) {
+      return const MessFailure('আগে বাজার যোগ করুন, তারপর মিল যোগ করা যাবে।');
+    }
+    if (message.contains('period_already_open')) {
+      return const MessFailure('একটা মাস ইতিমধ্যে চলছে। আগে সেটা বন্ধ করুন।');
+    }
+    if (message.contains('no_open_period')) {
+      return const MessFailure(
+        'নতুন মাস শুরু করা হয়নি। ম্যানেজারকে নতুন মাস শুরু করতে বলুন।',
+      );
+    }
+    if (message.contains('period_migration_missing') ||
+        error.code == 'PGRST202' ||
+        message.contains('Could not find the function')) {
+      return const MessFailure(
+        'মাস বন্ধ/শুরুর জন্য database update এখনো হয়নি।',
+      );
     }
     if (message.contains('member_name_required')) {
       return const MessFailure('সদস্যের নাম দিন।');
@@ -354,17 +386,57 @@ class SupabaseMessRepository implements MessRepository {
       if (userId == null) {
         throw const MessFailure('আগে লগইন করুন।');
       }
-      // Upsert on the unique (mess, user, date, type) key so
-      // re-sending replaces the pending request instead of erroring.
-      await _client.from('meal_requests').upsert({
-        'mess_id': messId,
-        'user_id': userId,
-        'request_date': _dateOnly(date),
-        'meal_type': mealOn ? 'on' : 'off',
-        'quantity': quantity,
-        'note': (note == null || note.trim().isEmpty) ? null : note.trim(),
-        'status': 'pending',
-      }, onConflict: 'mess_id,user_id,request_date,meal_type');
+      // No upsert: PostgREST upsert against RLS failed with a
+      // generic error on the user's phone (2026-12-28, manager
+      // sending own request). Explicit select-then-write:
+      // no row -> insert; pending row -> replace it; decided row
+      // -> try to reset it to pending (manager can; a member is
+      // stopped by RLS and gets the clear decided message from
+      // _mapError instead of a generic failure).
+      final type = mealOn ? 'on' : 'off';
+      final cleanNote = (note == null || note.trim().isEmpty)
+          ? null
+          : note.trim();
+      final existing = await _client
+          .from('meal_requests')
+          .select('id, status')
+          .eq('mess_id', messId)
+          .eq('user_id', userId)
+          .eq('request_date', _dateOnly(date))
+          .eq('meal_type', type)
+          .order('created_at', ascending: false)
+          .limit(1)
+          .maybeSingle();
+      if (existing == null) {
+        await _client.from('meal_requests').insert({
+          'mess_id': messId,
+          'user_id': userId,
+          'request_date': _dateOnly(date),
+          'meal_type': type,
+          'quantity': quantity,
+          'note': cleanNote,
+          'status': 'pending',
+        });
+      } else {
+        final updated = await _client
+            .from('meal_requests')
+            .update({
+              'quantity': quantity,
+              'note': cleanNote,
+              'status': 'pending',
+            })
+            .eq('id', existing['id'] as String)
+            .select('id');
+        // RLS silently matches 0 rows when a member tries to
+        // reset an already-decided request: surface that as the
+        // clear decided message, never as fake success.
+        if ((updated as List).isEmpty) {
+          throw const MessFailure(
+            'এই তারিখে আগেই রিকুয়েস্টের সিদ্ধান্ত হয়েছে। '
+            'নতুন তারিখে রিকুয়েস্ট পাঠান।',
+          );
+        }
+      }
     } on MessFailure {
       rethrow;
     } on PostgrestException catch (error) {
@@ -484,6 +556,14 @@ class SupabaseMessRepository implements MessRepository {
       throw MessFailure(friendlyErrorMessage(error));
     }
   }
+
+  @override
+  Future<void> closeCurrentPeriod(String messId) =>
+      _rpcVoid('close_current_period', {'p_mess_id': messId});
+
+  @override
+  Future<void> startNewPeriod(String messId) =>
+      _rpcVoid('start_new_period', {'p_mess_id': messId});
 
   @override
   Future<void> claimOfflineMemberships() async {
