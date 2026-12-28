@@ -9,19 +9,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../core/network_error.dart';
+import '../../../core/utils/amount_format.dart';
 import '../../../core/utils/bangla_date.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../mess/domain/mess.dart';
 import '../domain/accounts.dart';
 import 'accounts_controller.dart';
-
-String fmtBn(double value) {
-  const digits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
-  return value.toStringAsFixed(2).split('').map((c) {
-    final i = int.tryParse(c);
-    return i == null ? c : digits[i];
-  }).join();
-}
 
 /// Warning popup before deleting an entry. Returns true only when
 /// the user taps the red confirm button.
@@ -39,7 +32,9 @@ Future<bool> confirmDeleteEntry(BuildContext context, String detail) {
   );
 }
 
-/// All recent entries; manager can delete (locked month rejects).
+/// Entries of the viewed period/month (the dashboard
+/// selection, steppable with the month arrows like বিস্তারিত
+/// হিসাব); manager can delete (locked month rejects).
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({
     super.key,
@@ -68,6 +63,19 @@ class _HistoryScreenState extends State<HistoryScreen> {
     _future = widget.accountsController.history(widget.mess.id);
   }
 
+  void _reload() {
+    setState(() {
+      _future = widget.accountsController.history(widget.mess.id);
+    });
+  }
+
+  /// Month arrows step the calendar month and clear any picked
+  /// period, exactly like the detailed screen; forward from a
+  /// closed period in the current month lands on চলমান.
+  void _changeMonth(int delta) {
+    if (widget.accountsController.changeMonth(delta)) _reload();
+  }
+
   @override
   void dispose() {
     // Leaving the screen commits pending deletes immediately.
@@ -88,7 +96,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Future<void> _delete(AccountEntry entry) async {
     final yes = await confirmDeleteEntry(
       context,
-      '${entry.title} — ${entry.memberName} — ${fmtBn(entry.amount)}\nতারিখ: ${formatBanglaDateText(entry.date)}',
+      '${entry.title} — ${entry.memberName} — ${formatAmount(entry.amount)}\nতারিখ: ${formatBanglaDateText(entry.date)}',
     );
     if (!yes || !mounted) return;
     final key = '${entry.table}:${entry.id}';
@@ -128,8 +136,39 @@ class _HistoryScreenState extends State<HistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final isManager = widget.mess.canAddEntries;
+    final accounts = widget.accountsController;
     return Scaffold(
-      appBar: AppBar(title: const Text('হিসাবের ইতিহাস')),
+      appBar: AppBar(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('হিসাবের ইতিহাস'),
+            Text(
+              accounts.viewFullLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.chevron_left),
+            tooltip: 'আগের মাস',
+            onPressed: () => _changeMonth(-1),
+          ),
+          IconButton(
+            icon: const Icon(Icons.chevron_right),
+            tooltip: 'পরের মাস',
+            onPressed: accounts.isCurrentMonth ? null : () => _changeMonth(1),
+          ),
+        ],
+      ),
       body: FutureBuilder<List<AccountEntry>>(
         future: _future,
         builder: (context, snapshot) {
@@ -146,9 +185,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 child: ErrorState(
                   title: 'হিসাব আনা যায়নি',
                   message: friendlyErrorMessage(snapshot.error!),
-                  onRetry: () => setState(() {
-                    _future = widget.accountsController.history(widget.mess.id);
-                  }),
+                  onRetry: _reload,
                 ),
               ),
             );
@@ -157,7 +194,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               .where((e) => !_hiddenIds.contains('${e.table}:${e.id}'))
               .toList();
           if (entries.isEmpty) {
-            return const Center(child: Text('এখনো কোনো হিসাব যোগ হয়নি'));
+            return const Center(child: Text('এই মাসে কোনো হিসাব নেই'));
           }
           return RefreshIndicator(
             color: AppColors.primary,
@@ -168,7 +205,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
             },
             child: ListView.separated(
               physics: const AlwaysScrollableScrollPhysics(),
-              key: const PageStorageKey('history'),
+              // Per-view scroll position: stepping months must
+              // not inherit the previous view's offset.
+              key: PageStorageKey('history-${accounts.viewFullLabel}'),
               padding: const EdgeInsets.all(18),
               itemCount: entries.length,
               separatorBuilder: (_, _) => const SizedBox(height: 10),
@@ -198,7 +237,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          fmtBn(entry.amount),
+                          formatAmount(entry.amount),
                           style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
@@ -255,7 +294,7 @@ class _ReportScreenState extends State<ReportScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          'মাসিক রিপোর্ট — ${formatBanglaMonth(widget.accountsController.selectedMonth)}',
+          'মাসিক রিপোর্ট — ${widget.accountsController.viewFullLabel}',
         ),
       ),
       body: FutureBuilder<List<MemberBalance>>(
@@ -326,8 +365,8 @@ class _ReportScreenState extends State<ReportScreen> {
                             ),
                             Text(
                               row.balance >= 0
-                                  ? 'পাওনা ${fmtBn(row.balance)}'
-                                  : 'বাকি ${fmtBn(-row.balance)}',
+                                  ? 'পাওনা ${formatAmount(row.balance)}'
+                                  : 'বাকি ${formatAmount(-row.balance)}',
                               style: TextStyle(
                                 fontWeight: FontWeight.w700,
                                 color: row.balance >= 0
@@ -339,7 +378,7 @@ class _ReportScreenState extends State<ReportScreen> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'মিল ${fmtBn(row.meals)}  •  জমা ${fmtBn(row.deposits)}  •  খরচ ${fmtBn(row.cost)}',
+                          'মিল ${formatAmount(row.meals)}  •  জমা ${formatAmount(row.deposits)}  •  খরচ ${formatAmount(row.cost)}',
                           style: TextStyle(color: AppColors.textBlack),
                         ),
                       ],
@@ -359,8 +398,10 @@ class _ReportScreenState extends State<ReportScreen> {
                     final text = [
                       '${widget.mess.name} — মাসিক রিপোর্ট',
                       for (final row in rows)
-                        '${row.name}, মিল ${row.meals}, জমা ${row.deposits}, '
-                            'খরচ ${row.cost}, ব্যালান্স ${row.balance}',
+                        '${row.name}, মিল ${formatAmount(row.meals)}, '
+                            'জমা ${formatAmount(row.deposits)}, '
+                            'খরচ ${formatAmount(row.cost)}, '
+                            'ব্যালান্স ${formatAmount(row.balance)}',
                     ].join('\n');
                     await Clipboard.setData(ClipboardData(text: text));
                     if (context.mounted) {
@@ -484,26 +525,11 @@ Future<Uint8List> renderMonthlyReportPng(
     painter.paint(canvas, Offset(dx, y));
   }
 
-  // Logo: three ascending bars, same as the app logo.
-  const barW = 11.0;
-  const barGap = 5.0;
-  const logoBottom = 78.0;
-  final barHeights = [20.0, 30.0, 40.0];
-  final barColors = [
-    AppColors.primaryLight,
-    AppColors.primary,
-    const Color(0xFF292524),
-  ];
-  for (var i = 0; i < 3; i++) {
-    final x = margin + i * (barW + barGap);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(x, logoBottom - barHeights[i], barW, barHeights[i]),
-        const Radius.circular(3),
-      ),
-      Paint()..color = barColors[i],
-    );
-  }
+  // Logo: chevron symbol, same as the app logo.
+  canvas.save();
+  canvas.translate(margin, 30);
+  const MilAddaChevronPainter().paint(canvas, const Size(52, 52));
+  canvas.restore();
 
   drawText(
     'মিল আড্ডা',
@@ -583,12 +609,12 @@ Future<Uint8List> renderMonthlyReportPng(
     final y = tableTop + headerH + rowH * i + 7;
     final cells = [
       row.name.isEmpty ? 'সদস্য' : row.name,
-      fmtBn(row.meals),
-      fmtBn(row.deposits),
-      fmtBn(row.cost),
+      formatAmount(row.meals),
+      formatAmount(row.deposits),
+      formatAmount(row.cost),
       row.balance >= 0
-          ? 'পাওনা ${fmtBn(row.balance)}'
-          : 'বাকি ${fmtBn(-row.balance)}',
+          ? 'পাওনা ${formatAmount(row.balance)}'
+          : 'বাকি ${formatAmount(-row.balance)}',
     ];
     for (var c = 0; c < cells.length; c++) {
       drawText(

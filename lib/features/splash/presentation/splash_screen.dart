@@ -3,9 +3,12 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../core/motion.dart';
+import '../../../core/widgets/app_logo.dart';
 
-/// Animated splash (cream style chosen by Rayhan): the three logo
-/// bars rise one by one, then the name and tagline fade up.
+/// Animated splash (cream style chosen by Rayhan): the chevron
+/// logo symbol scales in inside its circle, then the tagline
+/// fades up. No app-name text under the logo.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key, required this.nextRoute, this.nextBuilder});
 
@@ -30,20 +33,8 @@ class _SplashScreenState extends State<SplashScreen>
 
   // Animations are created once for the life of the splash,
   // not rebuilt on every frame.
-  late final List<Animation<double>> _barAnimations = [
-    for (var index = 0; index < 3; index++)
-      CurvedAnimation(
-        parent: _controller,
-        curve: Interval(
-          0.05 + index * 0.16,
-          0.47 + index * 0.16,
-          curve: Curves.easeOutBack,
-        ),
-      ),
-  ];
   late final Animation<double> _circleFade = _makeFade(0);
-  late final Animation<double> _nameFade = _makeFade(0.45);
-  late final Animation<double> _taglineFade = _makeFade(0.62);
+  late final Animation<double> _taglineFade = _makeFade(0.45);
   late final Animation<double> _progressFade = _makeFade(0.75);
 
   Animation<double> _makeFade(double start) => CurvedAnimation(
@@ -69,12 +60,19 @@ class _SplashScreenState extends State<SplashScreen>
     Navigator.of(context).pushReplacement(
       PageRouteBuilder<void>(
         settings: RouteSettings(name: widget.nextRoute),
-        transitionDuration: const Duration(milliseconds: 450),
-        reverseTransitionDuration: const Duration(milliseconds: 300),
+        transitionDuration: durationOrZero(
+          context,
+          const Duration(milliseconds: 450),
+        ),
+        reverseTransitionDuration: durationOrZero(
+          context,
+          const Duration(milliseconds: 300),
+        ),
         opaque: false,
         pageBuilder: (context, animation, secondaryAnimation) =>
             builder(context),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          if (animationsDisabled(context)) return child;
           if (_routeAnimation != animation) {
             _routeAnimation = animation;
             final curved = CurvedAnimation(
@@ -97,12 +95,27 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (animationsDisabled(context) &&
+        _controller.status != AnimationStatus.completed) {
+      // Animations OFF: jump straight to the final frame (logo
+      // and tagline fully visible) instead of sitting on a
+      // blank first frame. The completed listener then moves on
+      // after its short hold, same as the animated path.
+      _controller.value = 1;
+    }
+  }
+
+  @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _timers.add(
         Timer(const Duration(milliseconds: 150), () {
-          if (mounted) _controller.forward();
+          if (mounted && !animationsDisabled(context)) {
+            _controller.forward();
+          }
         }),
       );
     });
@@ -122,31 +135,6 @@ class _SplashScreenState extends State<SplashScreen>
     }
     _controller.dispose();
     super.dispose();
-  }
-
-  Widget _riseBar(int index, double height, Color color) {
-    final animation = _barAnimations[index];
-    return AnimatedBuilder(
-      animation: animation,
-      builder: (context, child) {
-        final t = animation.value;
-        return Transform.translate(
-          offset: Offset(0, (1 - t.clamp(0.0, 1.0)) * 46),
-          child: Transform(
-            alignment: Alignment.bottomCenter,
-            transform: Matrix4.diagonal3Values(1, t.clamp(0.02, 1.25), 1),
-            child: Container(
-              width: 24,
-              height: height,
-              decoration: BoxDecoration(
-                color: color,
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
-          ),
-        );
-      },
-    );
   }
 
   Widget _fadeUp(Animation<double> animation, Widget child) {
@@ -185,41 +173,10 @@ class _SplashScreenState extends State<SplashScreen>
                   color: Color(0xFFFFEDD5),
                   shape: BoxShape.circle,
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 52),
-                      child: _riseBar(0, 42, AppColors.primaryLight),
-                    ),
-                    const SizedBox(width: 9),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 52),
-                      child: _riseBar(1, 66, AppColors.primary),
-                    ),
-                    const SizedBox(width: 9),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 52),
-                      child: _riseBar(2, 92, AppColors.textPrimary),
-                    ),
-                  ],
-                ),
+                child: const Center(child: AppLogo(size: 138)),
               ),
             ),
             const SizedBox(height: 34),
-            _fadeUp(
-              _nameFade,
-              const Text(
-                'মিল আড্ডা',
-                style: TextStyle(
-                  fontSize: 44,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
             _fadeUp(
               _taglineFade,
               const Text(
@@ -234,6 +191,9 @@ class _SplashScreenState extends State<SplashScreen>
                 width: 90,
                 height: 5,
                 child: LinearProgressIndicator(
+                  // Indeterminate spinner would keep animating
+                  // even with animations OFF; show it full/static.
+                  value: animationsDisabled(context) ? 1 : null,
                   minHeight: 5,
                   borderRadius: BorderRadius.circular(3),
                   backgroundColor: const Color(0xFFFFEDD5),

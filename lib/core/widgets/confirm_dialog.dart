@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_colors.dart';
+import '../motion.dart';
 
 /// Beautiful shared confirmation popup (Rayhan): cream rounded
 /// card, soft icon circle, title, detail in a soft peach inner
@@ -22,7 +23,7 @@ Future<bool> showConfirmDialog(
   Color? iconColor,
   Color? iconBackground,
 }) async {
-  final yes = await showDialog<bool>(
+  final yes = await showAppDialog<bool>(
     context: context,
     builder: (dialogContext) => Dialog(
       backgroundColor: AppColors.background,

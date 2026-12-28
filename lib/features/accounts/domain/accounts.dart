@@ -153,6 +153,53 @@ class MemberBalance {
   );
 }
 
+/// One accounting period (মাস) of a mess. Periods are not tied
+/// to calendar months: a manager can close one mid-month and
+/// start the next the same day, so a closed period can share a
+/// calendar month with the open one. Entries carry the period
+/// they belong to, which is how a closed period stays viewable.
+class AccountingPeriod {
+  const AccountingPeriod({
+    required this.id,
+    required this.startDate,
+    this.messId = '',
+    this.endDate,
+    this.status = 'open',
+  });
+
+  final String id;
+  final String messId;
+  final DateTime startDate;
+
+  /// Null while the period is still open.
+  final DateTime? endDate;
+
+  /// `open` or `closed`.
+  final String status;
+
+  bool get isOpen => status == 'open';
+  bool get isClosed => status == 'closed';
+
+  factory AccountingPeriod.fromJson(Map<String, dynamic> json) =>
+      AccountingPeriod(
+        id: json['id'] as String? ?? '',
+        messId: json['mess_id'] as String? ?? '',
+        startDate:
+            DateTime.tryParse(json['start_date'] as String? ?? '') ??
+            DateTime.now(),
+        endDate: DateTime.tryParse(json['end_date'] as String? ?? ''),
+        status: json['status'] as String? ?? 'open',
+      );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'mess_id': messId,
+    'start_date': startDate.toIso8601String(),
+    'end_date': endDate?.toIso8601String(),
+    'status': status,
+  };
+}
+
 /// One member's meal for one day, split by সকাল/দুপুর/রাত.
 class MealInput {
   const MealInput({
@@ -176,12 +223,46 @@ class MessNotification {
     required this.title,
     required this.body,
     required this.createdAt,
+    this.type,
+    this.actorId,
+    this.actorName,
   });
   final String id;
   final String kind;
   final String title;
   final String body;
   final DateTime createdAt;
+
+  /// Legacy `type` column; live rows may carry the real kind
+  /// here while `kind` sits at its 'notice' default.
+  final String? type;
+
+  /// Who caused the notification, when the row records it.
+  final String? actorId;
+  final String? actorName;
+}
+
+/// One bazar duty assignment (`bazar_duties` row) with the
+/// assignee's display name resolved from profiles.
+class BazarDuty {
+  const BazarDuty({
+    required this.id,
+    required this.userId,
+    required this.date,
+    this.name = '',
+    this.note,
+  });
+  final String id;
+  final String userId;
+
+  /// Duty day (local calendar date, time ignored).
+  final DateTime date;
+
+  /// Assignee name; empty when the profile lookup found none.
+  final String name;
+  final String? note;
+
+  String get displayName => name.trim().isEmpty ? 'সদস্য' : name.trim();
 }
 
 /// One meal entry row for the বিস্তারিত হিসাব table.
@@ -377,9 +458,24 @@ class DetailedMonth {
 }
 
 abstract interface class AccountsRepository {
-  Future<DetailedMonth> detailedMonth(String messId, DateTime month);
+  /// All accounting periods of the mess, newest first, so a
+  /// closed period can be picked and viewed again.
+  Future<List<AccountingPeriod>> periods(String messId);
+
+  /// When [periodId] is given the figures are that period's,
+  /// whatever calendar month [month] names; otherwise they are
+  /// the calendar month's (the open period for the current one).
+  Future<DetailedMonth> detailedMonth(
+    String messId,
+    DateTime month, {
+    String? periodId,
+  });
   Future<void> updateEntryAmount(String table, String id, double amount);
-  Future<DashboardSummary> summary(String messId, DateTime month);
+  Future<DashboardSummary> summary(
+    String messId,
+    DateTime month, {
+    String? periodId,
+  });
   Future<void> addMeal({
     required String messId,
     required String userId,
@@ -408,9 +504,24 @@ abstract interface class AccountsRepository {
     String? note,
     required DateTime date,
   });
-  Future<List<AccountEntry>> history(String messId);
+
+  /// Entries of the viewed period/month only, newest first.
+  /// When [periodId] is given they are that period's, whatever
+  /// calendar month [month] names; otherwise they are the
+  /// calendar month's (the open period for the current one,
+  /// like [detailedMonth], so a period closed mid-month never
+  /// mixes into the চলমান history).
+  Future<List<AccountEntry>> history(
+    String messId,
+    DateTime month, {
+    String? periodId,
+  });
   Future<void> deleteEntry(String table, String id);
-  Future<List<MemberBalance>> memberBalances(String messId, DateTime month);
+  Future<List<MemberBalance>> memberBalances(
+    String messId,
+    DateTime month, {
+    String? periodId,
+  });
   Future<bool> monthClosed(String messId, DateTime month);
   Future<void> setMonthStatus(String messId, DateTime month, bool closed);
   Future<void> removeMember(String messId, String userId);
@@ -423,6 +534,10 @@ abstract interface class AccountsRepository {
     required DateTime date,
   });
   Future<List<MessNotification>> notifications(String messId);
+
+  /// Bazar duties scheduled on [date] (one calendar day) for
+  /// the dashboard banner. Empty when nobody has duty that day.
+  Future<List<BazarDuty>> bazarDutiesOn(String messId, DateTime date);
 }
 
 class AccountsFailure implements Exception {

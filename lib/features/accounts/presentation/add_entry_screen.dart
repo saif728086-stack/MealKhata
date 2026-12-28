@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../core/utils/amount_format.dart';
 import '../../../core/utils/bangla_date.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../../core/motion.dart';
 import '../../mess/domain/mess.dart';
 import '../../mess/presentation/mess_controller.dart';
 import '../domain/accounts.dart';
@@ -18,26 +20,6 @@ extension EntryKindLabel on EntryKind {
     EntryKind.expense => 'খরচ যুক্ত',
   };
   bool get needsMember => this == EntryKind.deposit;
-}
-
-String _fmt(double value) {
-  final text = value == value.roundToDouble()
-      ? value.toInt().toString()
-      : value.toStringAsFixed(2);
-  const digits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
-  return text.split('').map((c) {
-    final i = int.tryParse(c);
-    return i == null ? c : digits[i];
-  }).join();
-}
-
-String _fmtMoney(double value) {
-  final text = value.toStringAsFixed(2);
-  const digits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
-  return text.split('').map((c) {
-    final i = int.tryParse(c);
-    return i == null ? c : digits[i];
-  }).join();
 }
 
 /// Entry form matching the Mess Manager layout in cream/orange:
@@ -78,6 +60,13 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
   bool _sharesTouched = false;
   final Map<String, List<double>> _meals = {};
   static const _mealLabels = ['সকাল', 'দুপুর', 'রাত'];
+
+  /// Validation stays quiet until the user actually types:
+  /// after আরও যোগ করুন the cleared amount must not instantly
+  /// show সঠিক পরিমাণ দিন on a fresh form (user report
+  /// 2026-12-28). Typing in the amount field (or a submit
+  /// attempt) turns interaction validation back on.
+  AutovalidateMode _autovalidateMode = AutovalidateMode.onUserInteraction;
 
   @override
   void initState() {
@@ -138,16 +127,31 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
       _noteController.text.trim().isEmpty ? null : _noteController.text.trim();
 
   void _reset() {
+    // Suppress validation first, then clear + reset the form
+    // state so no stale error survives into the fresh form.
+    _autovalidateMode = AutovalidateMode.disabled;
     _amountController.clear();
     _noteController.clear();
     _expenseNoteController.clear();
     _meals.clear();
     _depositAsBuyer = false;
     setState(() {});
+    // Reset after the disabled-autovalidate frame lands, else
+    // reset() re-validates the cleared amount and the error
+    // flashes back on the fresh form.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _formKey.currentState?.reset();
+    });
+  }
+
+  void _onAmountChanged(String _) {
+    setState(() {
+      _autovalidateMode = AutovalidateMode.onUserInteraction;
+    });
   }
 
   Future<void> _showSuccess() async {
-    final again = await showDialog<bool>(
+    final again = await showAppDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => Dialog(
@@ -293,7 +297,12 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
       }
       ok = await controller.addMeals(messId, inputs, date: _date);
     } else {
-      if (!(_formKey.currentState?.validate() ?? false)) return;
+      if (!(_formKey.currentState?.validate() ?? false)) {
+        setState(() {
+          _autovalidateMode = AutovalidateMode.onUserInteraction;
+        });
+        return;
+      }
       if (_kind == EntryKind.deposit && _memberId == null) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('মেম্বারের নাম সিলেক্ট করুন')),
@@ -510,6 +519,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
   ) async {
     final picked = await showModalBottomSheet<String>(
       context: context,
+      sheetAnimationStyle: instantSheetAnimationStyle(context),
       isScrollControlled: true,
       backgroundColor: AppColors.background,
       shape: const RoundedRectangleBorder(
@@ -664,12 +674,17 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
           onPressed: _disabledReason == null ? _submit : null,
           style: FilledButton.styleFrom(
             backgroundColor: AppColors.primary,
+            foregroundColor: Colors.white,
+            // Solid orange even while disabled (amount/member
+            // still missing): never the washed-out pale wash.
+            disabledBackgroundColor: AppColors.primary,
+            disabledForegroundColor: Colors.white,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(18),
             ),
             textStyle: const TextStyle(
               fontSize: 17,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w700,
             ),
           ),
           child: widget.accountsController.isSaving
@@ -724,7 +739,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
-                  _fmt(value),
+                  formatAmount(value),
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 16,
@@ -800,7 +815,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
                         ),
                       ),
                       Text(
-                        'মোট: ${_fmt((_meals[member.id] ?? [0, 0, 0]).fold(0.0, (a, b) => a + b))}',
+                        'মোট: ${formatAmount((_meals[member.id] ?? [0, 0, 0]).fold(0.0, (a, b) => a + b))}',
                         style: const TextStyle(
                           fontWeight: FontWeight.w700,
                           color: AppColors.primaryDark,
@@ -836,7 +851,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
       hint: 'যেমন: 1000',
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       validator: _amountValidator,
-      onChanged: (_) => setState(() {}),
+      onChanged: _onAmountChanged,
     ),
     const SizedBox(height: 20),
     _label('বাজার তালিকা (বাধ্যতামূলক নয়)'),
@@ -904,11 +919,11 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
         hint: 'যেমন: 500',
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         validator: _amountValidator,
-        onChanged: (_) => setState(() {}),
+        onChanged: _onAmountChanged,
       ),
       const SizedBox(height: 22),
       Text(
-        'সিলেক্ট করা মেম্বারদের নামে ${_fmtMoney(perPerson)} ৳ অন্যান্য খরচ উঠবে',
+        'সিলেক্ট করা মেম্বারদের নামে ${formatAmount(perPerson)} ৳ অন্যান্য খরচ উঠবে',
         textAlign: TextAlign.center,
         style: const TextStyle(
           fontSize: 17,
@@ -976,7 +991,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
       hint: 'যেমন: 3000',
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       validator: _amountValidator,
-      onChanged: (_) => setState(() {}),
+      onChanged: _onAmountChanged,
     ),
     const SizedBox(height: 20),
     _label('টাকা জমা দানকারী মেম্বার'),
@@ -1024,7 +1039,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
               final amount =
                   double.tryParse(_amountController.text.trim()) ?? 0;
               return Form(
-                autovalidateMode: AutovalidateMode.onUserInteraction,
+                autovalidateMode: _autovalidateMode,
                 key: _formKey,
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),

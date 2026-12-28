@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/network_error.dart';
 import '../domain/accounts.dart';
+import '../domain/notification_display.dart';
 
 class SupabaseAccountsRepository implements AccountsRepository {
   const SupabaseAccountsRepository();
@@ -44,22 +45,69 @@ class SupabaseAccountsRepository implements AccountsRepository {
     return const AccountsFailure('কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।');
   }
 
+  /// The per-period RPCs ship in their own migration. Until it
+  /// lands, viewing a closed period must say so plainly instead
+  /// of failing generically or showing zeros.
+  static const String periodRpcMissingMessage =
+      'বন্ধ মাস দেখার database update হয়নি। '
+      'কিছুক্ষণ পরে আবার চেষ্টা করুন।';
+
+  bool _isMissingPeriodRpc(Object error) {
+    final text = error.toString();
+    return text.contains('dashboard_summary_period') ||
+        text.contains('member_balances_period') ||
+        text.contains('period_migration_missing') ||
+        text.contains('PGRST202') ||
+        text.contains('42883') ||
+        text.contains('Could not find the function');
+  }
+
+  AccountsFailure _mapPeriod(Object error) => _isMissingPeriodRpc(error)
+      ? const AccountsFailure(periodRpcMissingMessage)
+      : _map(error);
+
   @override
-  Future<DashboardSummary> summary(String messId, DateTime month) async {
+  Future<List<AccountingPeriod>> periods(String messId) async {
     try {
-      final result = await _client.rpc(
-        'dashboard_summary',
-        params: {
-          'p_mess_id': messId,
-          'p_year': month.year,
-          'p_month': month.month,
-        },
-      );
+      final rows = await _client
+          .from('accounting_periods')
+          .select('id, mess_id, start_date, end_date, status')
+          .eq('mess_id', messId)
+          .order('start_date', ascending: false);
+      return [
+        for (final row in rows as List)
+          AccountingPeriod.fromJson(Map<String, dynamic>.from(row as Map)),
+      ];
+    } catch (error) {
+      throw _map(error);
+    }
+  }
+
+  @override
+  Future<DashboardSummary> summary(
+    String messId,
+    DateTime month, {
+    String? periodId,
+  }) async {
+    try {
+      final result = periodId != null
+          ? await _client.rpc(
+              'dashboard_summary_period',
+              params: {'p_mess_id': messId, 'p_period_id': periodId},
+            )
+          : await _client.rpc(
+              'dashboard_summary',
+              params: {
+                'p_mess_id': messId,
+                'p_year': month.year,
+                'p_month': month.month,
+              },
+            );
       return DashboardSummary.fromJson(
         Map<String, dynamic>.from(result as Map),
       );
     } catch (error) {
-      throw _map(error);
+      throw periodId != null ? _mapPeriod(error) : _map(error);
     }
   }
 
@@ -206,20 +254,84 @@ class SupabaseAccountsRepository implements AccountsRepository {
           .eq('mess_id', messId)
           .order('created_at', ascending: false)
           .limit(100);
+      final maps = [
+        for (final row in rows as List) Map<String, dynamic>.from(row as Map),
+      ];
+      // Actor names for the detail sheet, best-effort: the feed
+      // must still load if this lookup fails.
+      final actorIds = {
+        for (final map in maps)
+          if (map['actor_id'] is String) map['actor_id'] as String,
+      }.toList();
+      if (actorIds.isNotEmpty) {
+        try {
+          final profiles = await _client
+              .from('profiles')
+              .select('id, full_name')
+              .inFilter('id', actorIds);
+          final names = {
+            for (final p in profiles as List)
+              (p as Map)['id'] as String: p['full_name'] as String?,
+          };
+          for (final map in maps) {
+            map['actor_name'] = names[map['actor_id']];
+          }
+        } catch (_) {
+          // Names are decoration; rows still display.
+        }
+      }
+      // Repairs legacy rows whose title is a raw date/amount
+      // and whose kind never left the 'notice' default.
+      return [for (final map in maps) normalizeNotificationRow(map)];
+    } catch (error) {
+      throw _map(error);
+    }
+  }
+
+  @override
+  Future<List<BazarDuty>> bazarDutiesOn(String messId, DateTime date) async {
+    try {
+      final rows = await _client
+          .from('bazar_duties')
+          .select('id, user_id, duty_date, note')
+          .eq('mess_id', messId)
+          .eq('duty_date', _date(date))
+          .order('created_at');
+      final maps = [
+        for (final row in rows as List) Map<String, dynamic>.from(row as Map),
+      ];
+      // Assignee names, best-effort like the notification feed:
+      // the banner must still show if this lookup fails.
+      final names = <String, String>{};
+      final ids = {
+        for (final map in maps)
+          if (map['user_id'] is String) map['user_id'] as String,
+      }.toList();
+      if (ids.isNotEmpty) {
+        try {
+          final profiles = await _client
+              .from('profiles')
+              .select('id, full_name')
+              .inFilter('id', ids);
+          for (final p in profiles as List) {
+            names[(p as Map)['id'] as String] =
+                (p['full_name'] as String?) ?? '';
+          }
+        } catch (_) {
+          // Names are decoration; duties still display.
+        }
+      }
       return [
-        for (final row in rows as List)
-          () {
-            final map = Map<String, dynamic>.from(row as Map);
-            return MessNotification(
-              id: map['id'] as String,
-              kind: (map['kind'] as String?) ?? 'notice',
-              title: (map['title'] as String?) ?? '',
-              body: (map['body'] as String?) ?? '',
-              createdAt:
-                  DateTime.tryParse(map['created_at'] as String? ?? '') ??
-                  DateTime.now(),
-            );
-          }(),
+        for (final map in maps)
+          BazarDuty(
+            id: map['id']?.toString() ?? '',
+            userId: map['user_id']?.toString() ?? '',
+            date: DateTime.tryParse(map['duty_date']?.toString() ?? '') ?? date,
+            name: names[map['user_id']] ?? '',
+            note: (map['note'] as String?)?.trim().isEmpty ?? true
+                ? null
+                : (map['note'] as String).trim(),
+          ),
       ];
     } catch (error) {
       throw _map(error);
@@ -235,34 +347,53 @@ class SupabaseAccountsRepository implements AccountsRepository {
     }
   }
 
+  /// Which period_id a period/month view filters by, or null
+  /// to filter by the calendar month's date range instead.
+  ///
+  /// An explicitly picked period (e.g. a closed one sharing
+  /// this calendar month) filters by period_id directly.
+  /// Otherwise period-aware when migration 00013 is live and
+  /// viewing the current month: the open period via
+  /// current_period_id, so a period closed/started mid-month
+  /// must not mix entries. Guarded: any failure of the
+  /// current-period lookup falls back to dates.
+  Future<String?> _filterPeriodId(
+    String messId,
+    DateTime month,
+    String? periodId,
+  ) async {
+    if (periodId != null) return periodId;
+    final now = DateTime.now();
+    if (month.year != now.year || month.month != now.month) return null;
+    try {
+      final result = await _client.rpc(
+        'current_period_id',
+        params: {'p_mess_id': messId},
+      );
+      if (result is String && result.isNotEmpty) return result;
+    } catch (_) {
+      // Fall through to the calendar-month date range.
+    }
+    return null;
+  }
+
   @override
-  Future<DetailedMonth> detailedMonth(String messId, DateTime month) async {
+  Future<DetailedMonth> detailedMonth(
+    String messId,
+    DateTime month, {
+    String? periodId,
+  }) async {
     try {
       final start = DateTime(month.year, month.month);
       final end = DateTime(month.year, month.month + 1);
-      // Period-aware when migration 00013 is live and viewing the
-      // current month: a period closed/started mid-month must not
-      // mix entries. Guarded: any failure falls back to dates.
-      String? periodId;
-      final now = DateTime.now();
-      if (month.year == now.year && month.month == now.month) {
-        try {
-          final result = await _client.rpc(
-            'current_period_id',
-            params: {'p_mess_id': messId},
-          );
-          if (result is String && result.isNotEmpty) periodId = result;
-        } catch (_) {
-          periodId = null;
-        }
-      }
+      final filterPeriodId = await _filterPeriodId(messId, month, periodId);
       Future<List<Map<String, dynamic>>> load(
         String table,
         String columns,
       ) async {
         var query = _client.from(table).select(columns).eq('mess_id', messId);
-        query = periodId != null
-            ? query.eq('period_id', periodId)
+        query = filterPeriodId != null
+            ? query.eq('period_id', filterPeriodId)
             : query
                   .gte('entry_date', _date(start))
                   .lt('entry_date', _date(end));
@@ -383,8 +514,19 @@ class SupabaseAccountsRepository implements AccountsRepository {
   }
 
   @override
-  Future<List<AccountEntry>> history(String messId) async {
+  Future<List<AccountEntry>> history(
+    String messId,
+    DateTime month, {
+    String? periodId,
+  }) async {
     try {
+      // Same period/month filter as detailedMonth: a picked
+      // period by period_id, the current month by its open
+      // period, any other month by its date range. Never the
+      // latest entries across all periods.
+      final start = DateTime(month.year, month.month);
+      final end = DateTime(month.year, month.month + 1);
+      final filterPeriodId = await _filterPeriodId(messId, month, periodId);
       // Raw rows first, then one profiles lookup for all names
       // (no FK embed: entry tables point at auth.users).
       final raw = <(String, String, String, Map<String, dynamic>)>[];
@@ -394,10 +536,16 @@ class SupabaseAccountsRepository implements AccountsRepository {
         String amountKey,
         String ownerKey,
       ) async {
-        final rows = await _client
+        var query = _client
             .from(table)
             .select('id, entry_date, $amountKey, $ownerKey')
-            .eq('mess_id', messId)
+            .eq('mess_id', messId);
+        query = filterPeriodId != null
+            ? query.eq('period_id', filterPeriodId)
+            : query
+                  .gte('entry_date', _date(start))
+                  .lt('entry_date', _date(end));
+        final rows = await query
             .order('entry_date', ascending: false)
             .limit(50);
         for (final row in rows as List) {
@@ -469,17 +617,23 @@ class SupabaseAccountsRepository implements AccountsRepository {
   @override
   Future<List<MemberBalance>> memberBalances(
     String messId,
-    DateTime month,
-  ) async {
+    DateTime month, {
+    String? periodId,
+  }) async {
     try {
-      final result = await _client.rpc(
-        'member_balances',
-        params: {
-          'p_mess_id': messId,
-          'p_year': month.year,
-          'p_month': month.month,
-        },
-      );
+      final result = periodId != null
+          ? await _client.rpc(
+              'member_balances_period',
+              params: {'p_mess_id': messId, 'p_period_id': periodId},
+            )
+          : await _client.rpc(
+              'member_balances',
+              params: {
+                'p_mess_id': messId,
+                'p_year': month.year,
+                'p_month': month.month,
+              },
+            );
       final rows = [
         for (final row in result as List) Map<String, dynamic>.from(row as Map),
       ];
@@ -515,7 +669,7 @@ class SupabaseAccountsRepository implements AccountsRepository {
           }(),
       ];
     } catch (error) {
-      throw _map(error);
+      throw periodId != null ? _mapPeriod(error) : _map(error);
     }
   }
 
@@ -585,14 +739,41 @@ class SupabaseAccountsRepository implements AccountsRepository {
 class MockAccountsRepository implements AccountsRepository {
   DashboardSummary value = const DashboardSummary();
   DetailedMonth detailedValue = const DetailedMonth();
+  List<AccountingPeriod> periodsValue = const [];
+  List<MemberBalance> balancesValue = const [];
   int addCalls = 0;
   DateTime? lastSummaryMonth;
   DateTime? lastDetailedMonth;
   DateTime? lastBalancesMonth;
+  String? lastSummaryPeriodId;
+  String? lastDetailedPeriodId;
+  String? lastBalancesPeriodId;
+  String? lastPeriodsMessId;
+
+  /// History fixtures: [historyValue] is the calendar-month
+  /// pool (the mock filters it to the asked month, like the
+  /// real date-range query); [historyByPeriodId] holds each
+  /// period's own entries, returned only for that period.
+  List<AccountEntry> historyValue = const [];
+  Map<String, List<AccountEntry>> historyByPeriodId = const {};
+  String? lastHistoryMessId;
+  DateTime? lastHistoryMonth;
+  String? lastHistoryPeriodId;
 
   @override
-  Future<DetailedMonth> detailedMonth(String messId, DateTime month) async {
+  Future<List<AccountingPeriod>> periods(String messId) async {
+    lastPeriodsMessId = messId;
+    return periodsValue;
+  }
+
+  @override
+  Future<DetailedMonth> detailedMonth(
+    String messId,
+    DateTime month, {
+    String? periodId,
+  }) async {
     lastDetailedMonth = month;
+    lastDetailedPeriodId = periodId;
     return detailedValue;
   }
 
@@ -604,13 +785,33 @@ class MockAccountsRepository implements AccountsRepository {
   ) async => addCalls++;
 
   @override
-  Future<DashboardSummary> summary(String messId, DateTime month) async {
+  Future<DashboardSummary> summary(
+    String messId,
+    DateTime month, {
+    String? periodId,
+  }) async {
     lastSummaryMonth = month;
+    lastSummaryPeriodId = periodId;
     return value;
   }
 
   @override
-  Future<List<AccountEntry>> history(String messId) async => const [];
+  Future<List<AccountEntry>> history(
+    String messId,
+    DateTime month, {
+    String? periodId,
+  }) async {
+    lastHistoryMessId = messId;
+    lastHistoryMonth = month;
+    lastHistoryPeriodId = periodId;
+    if (periodId != null) return historyByPeriodId[periodId] ?? const [];
+    return [
+      for (final entry in historyValue)
+        if (DateTime.tryParse(entry.date) case final date?
+            when date.year == month.year && date.month == month.month)
+          entry,
+    ];
+  }
 
   @override
   Future<void> deleteEntry(String table, String id) async => addCalls++;
@@ -618,10 +819,12 @@ class MockAccountsRepository implements AccountsRepository {
   @override
   Future<List<MemberBalance>> memberBalances(
     String messId,
-    DateTime month,
-  ) async {
+    DateTime month, {
+    String? periodId,
+  }) async {
     lastBalancesMonth = month;
-    return const [];
+    lastBalancesPeriodId = periodId;
+    return balancesValue;
   }
 
   @override
@@ -689,4 +892,15 @@ class MockAccountsRepository implements AccountsRepository {
   @override
   Future<List<MessNotification>> notifications(String messId) async =>
       notificationRows;
+
+  List<BazarDuty> bazarDutyRows = const [];
+  String? lastBazarDutyMessId;
+  DateTime? lastBazarDutyDate;
+
+  @override
+  Future<List<BazarDuty>> bazarDutiesOn(String messId, DateTime date) async {
+    lastBazarDutyMessId = messId;
+    lastBazarDutyDate = date;
+    return bazarDutyRows;
+  }
 }

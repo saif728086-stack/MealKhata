@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../core/utils/amount_format.dart';
 import '../../../core/utils/bangla_date.dart';
 import '../../../core/widgets/widgets.dart';
 import '../domain/mess.dart';
@@ -49,17 +50,6 @@ class _MealRequestScreenState extends State<MealRequestScreen> {
   }
 
   String _fmtDate(DateTime date) => formatBanglaDate(date);
-
-  String _fmtQty(double value) {
-    const digits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
-    final text = value == value.roundToDouble()
-        ? value.toInt().toString()
-        : value.toString();
-    return text
-        .split('')
-        .map((c) => int.tryParse(c) == null ? c : digits[int.parse(c)])
-        .join();
-  }
 
   Future<void> _pickDate() async {
     final now = DateTime.now();
@@ -219,7 +209,7 @@ class _MealRequestScreenState extends State<MealRequestScreen> {
                         : null,
                   ),
                   Text(
-                    '${_fmtQty(_quantity)} মিল',
+                    '${formatAmount(_quantity)} মিল',
                     style: const TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
@@ -319,10 +309,12 @@ class _MealRequestScreenState extends State<MealRequestScreen> {
   }
 
   Widget _requestCard(MealRequest request) {
-    final (label, color) = switch (request.status) {
-      'approved' => ('অনুমোদিত', AppColors.success),
-      'rejected' => ('বাতিল', AppColors.error),
-      _ => ('অপেক্ষায়', AppColors.primaryDark),
+    // Status icon matches the decision: green tick only when
+    // approved, red cross when rejected.
+    final (label, color, statusIcon) = switch (request.status) {
+      'approved' => ('অনুমোদিত', AppColors.success, Icons.check_circle),
+      'rejected' => ('বাতিল', AppColors.error, Icons.cancel),
+      _ => ('অপেক্ষায়', AppColors.primaryDark, Icons.hourglass_top_rounded),
     };
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -360,7 +352,7 @@ class _MealRequestScreenState extends State<MealRequestScreen> {
               children: [
                 Text(
                   request.mealOn
-                      ? 'মিল চালু (${_fmtQty(request.quantity)} মিল)'
+                      ? 'মিল চালু (${formatAmount(request.quantity)} মিল)'
                       : 'মিল বন্ধ',
                   style: const TextStyle(
                     fontSize: 15,
@@ -383,13 +375,20 @@ class _MealRequestScreenState extends State<MealRequestScreen> {
               color: color.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(14),
             ),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: color,
-              ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(statusIcon, size: 14, color: color),
+                const SizedBox(width: 4),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: color,
+                  ),
+                ),
+              ],
             ),
           ),
         ],

@@ -24,15 +24,20 @@ class _MessRepository extends MockMessRepository {
 
 class _FailingAccountsRepository extends MockAccountsRepository {
   @override
-  Future<DashboardSummary> summary(String messId, DateTime month) async {
+  Future<DashboardSummary> summary(
+    String messId,
+    DateTime month, {
+    String? periodId,
+  }) async {
     throw const AccountsFailure(networkErrorMessage);
   }
 
   @override
   Future<List<MemberBalance>> memberBalances(
     String messId,
-    DateTime month,
-  ) async {
+    DateTime month, {
+    String? periodId,
+  }) async {
     throw const AccountsFailure(networkErrorMessage);
   }
 }
@@ -69,6 +74,7 @@ void main() {
 
     expect(find.text('হিসাব আনা যায়নি'), findsOneWidget);
     expect(find.text('মেস ব্যালান্স'), findsNothing);
+    expect(find.text('0৳'), findsNothing);
     expect(find.text('0.00৳'), findsNothing);
 
     await tester.scrollUntilVisible(

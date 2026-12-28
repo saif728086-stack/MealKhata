@@ -3,9 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
+import '../../../core/utils/amount_format.dart';
 import '../../../core/utils/bangla_date.dart';
 import '../../../core/app_update.dart';
+import '../../../core/motion.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../accounts/domain/accounts.dart';
 import '../../accounts/presentation/accounts_controller.dart';
 import '../../accounts/presentation/add_entry_screen.dart';
 import '../../auth/presentation/auth_controller.dart';
@@ -13,12 +16,13 @@ import '../../mess/domain/mess.dart';
 import '../../mess/presentation/mess_action_button.dart';
 import '../../mess/presentation/mess_controller.dart';
 import '../../mess/presentation/mess_error_banner.dart';
+import 'bazar_duty_banner.dart';
 
 /// Dashboard in the approved design (2026-12-27): profile header,
 /// month pill, pastel summary cards, gradient "আমার হিসাব" card,
 /// quick actions and bottom navigation.
 ///
-/// Figures show 0.00 until the meal/bazar/deposit steps land;
+/// Figures show 0 until the meal/bazar/deposit steps land;
 /// nothing is invented.
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
@@ -58,14 +62,23 @@ class _DashboardScreenState extends State<DashboardScreen>
       await widget.messController.loadMyMesses();
       final messes = widget.messController.myMesses;
       if (messes.isNotEmpty) {
-        await widget.accountsController.loadSummary(messes.first.id);
-        await widget.accountsController.loadMemberBalances(messes.first.id);
-        await widget.messController.loadMembers(messes.first.id);
+        await _loadDashboardData(messes.first.id);
       }
     } finally {
       _refreshing = false;
     }
   }
+
+  /// Summary, balances and members in parallel: sequential
+  /// loads tripled the offline skeleton time (user report
+  /// 2026-12-28). Each load records its own error state, so
+  /// one failing section never blocks the others.
+  Future<void> _loadDashboardData(String messId) => Future.wait([
+    widget.accountsController.loadSummary(messId),
+    widget.accountsController.loadMemberBalances(messId),
+    widget.messController.loadMembers(messId),
+    widget.accountsController.loadTodayBazarDuties(messId),
+  ]);
 
   Future<void> _pushAndRefresh(String route, [Object? args]) async {
     await Navigator.of(context).pushNamed(route, arguments: args);
@@ -102,11 +115,15 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   void _goHome() {
     if (_scrollController.hasClients) {
-      _scrollController.animateTo(
-        0,
-        duration: const Duration(milliseconds: 350),
-        curve: Curves.easeOut,
-      );
+      if (animationsDisabled(context)) {
+        _scrollController.jumpTo(0);
+      } else {
+        _scrollController.animateTo(
+          0,
+          duration: const Duration(milliseconds: 350),
+          curve: Curves.easeOut,
+        );
+      }
     }
     _refreshAll();
   }
@@ -121,8 +138,7 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   void _reloadMess() => widget.messController.loadMyMesses();
 
-  String get _monthLabel =>
-      formatBanglaMonth(widget.accountsController.selectedMonth);
+  String get _monthLabel => widget.accountsController.viewLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -183,13 +199,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                           if (!context.mounted) return;
                           if (shown) {
                             final cachedMess = controller.myMesses.first;
-                            await widget.accountsController.loadSummary(
-                              cachedMess.id,
-                            );
-                            await widget.accountsController.loadMemberBalances(
-                              cachedMess.id,
-                            );
-                            await controller.loadMembers(cachedMess.id);
+                            await _loadDashboardData(cachedMess.id);
                           } else {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
@@ -347,6 +357,17 @@ class _DashboardScreenState extends State<DashboardScreen>
                       ),
                       const SizedBox(height: 12),
                     ],
+                    if (widget
+                        .accountsController
+                        .todayBazarDuties
+                        .isNotEmpty) ...[
+                      BazarDutyBanner(
+                        duties: widget.accountsController.todayBazarDuties,
+                        currentUserId: user?.id,
+                        onTap: () => _pushAndRefresh(AppRoutes.duty, mess),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     _monthRow(mess),
                     const SizedBox(height: 12),
                     _summarySection(mess),
@@ -388,12 +409,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                               if (!context.mounted) return;
                               if (shown) {
                                 final cachedMess = controller.myMesses.first;
-                                await widget.accountsController.loadSummary(
-                                  cachedMess.id,
-                                );
-                                await widget.accountsController
-                                    .loadMemberBalances(cachedMess.id);
-                                await controller.loadMembers(cachedMess.id);
+                                await _loadDashboardData(cachedMess.id);
                               } else {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(
@@ -421,18 +437,6 @@ class _DashboardScreenState extends State<DashboardScreen>
       ),
     );
   }
-
-  String _fmt(double value) {
-    const digits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
-    final text = value.toStringAsFixed(2);
-    return text.split('').map((c) {
-      final i = int.tryParse(c);
-      return i == null ? c : digits[i];
-    }).join();
-  }
-
-  String _fmtInt(double value) =>
-      value == value.roundToDouble() ? _fmt(value).split('.')[0] : _fmt(value);
 
   Widget _header(String name, Mess? mess) {
     return Row(
@@ -517,9 +521,176 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
+  /// Reloads only the figures after the viewed month/period
+  /// changes from the picker (summary + member balances).
+  Future<void> _reloadAccounts(Mess mess) async {
+    await widget.accountsController.loadSummary(mess.id);
+    await widget.accountsController.loadMemberBalances(mess.id);
+  }
+
+  /// Month/period picker: চলমান মাস, every accounting period
+  /// (বন্ধ মাস ones included — they can share this calendar
+  /// month, so the arrows alone cannot reach them), then the
+  /// previous calendar months.
+  Future<void> _showMonthPeriodPicker(Mess mess) async {
+    final accounts = widget.accountsController;
+    final periodsFuture = accounts.periods(mess.id);
+    final now = DateTime.now();
+    final currentMonth = DateTime(now.year, now.month);
+
+    Future<void> pick(VoidCallback select) async {
+      select();
+      Navigator.of(context).pop();
+      await _reloadAccounts(mess);
+    }
+
+    Widget tile({
+      required IconData icon,
+      required String title,
+      String? subtitle,
+      required bool selected,
+      required VoidCallback onTap,
+    }) {
+      return ListTile(
+        leading: Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            color: AppColors.primarySoft,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Icon(icon, color: AppColors.primaryDark, size: 21),
+        ),
+        title: Text(
+          title,
+          style: const TextStyle(
+            fontSize: 15.5,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textBlack,
+          ),
+        ),
+        subtitle: subtitle == null
+            ? null
+            : Text(
+                subtitle,
+                style: const TextStyle(color: AppColors.textBlack),
+              ),
+        trailing: selected
+            ? const Icon(Icons.check_circle, color: AppColors.primary)
+            : null,
+        onTap: onTap,
+      );
+    }
+
+    await showModalBottomSheet<void>(
+      context: context,
+      sheetAnimationStyle: instantSheetAnimationStyle(context),
+      backgroundColor: AppColors.background,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (context) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+          ),
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(12, 18, 12, 18),
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(8, 0, 8, 10),
+                child: Text(
+                  'মাস বেছে নিন',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textBlack,
+                  ),
+                ),
+              ),
+              tile(
+                icon: Icons.calendar_month,
+                title: 'চলমান মাস',
+                subtitle: formatBanglaMonth(currentMonth),
+                selected:
+                    !accounts.hasSelectedPeriod && accounts.isCurrentMonth,
+                onTap: () => pick(() => accounts.selectMonth(currentMonth)),
+              ),
+              FutureBuilder<List<AccountingPeriod>>(
+                future: periodsFuture,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const ListTile(
+                      leading: SizedBox(
+                        width: 42,
+                        height: 42,
+                        child: Center(
+                          child: SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        ),
+                      ),
+                      title: Text('বন্ধ মাসের তালিকা আনা হচ্ছে…'),
+                    );
+                  }
+                  if (snapshot.hasError) {
+                    return ListTile(
+                      leading: const Icon(
+                        Icons.error_outline,
+                        color: AppColors.error,
+                      ),
+                      title: const Text('বন্ধ মাসের তালিকা আনা যায়নি'),
+                      subtitle: Text(
+                        snapshot.error is AccountsFailure
+                            ? (snapshot.error! as AccountsFailure).message
+                            : 'আবার চেষ্টা করুন।',
+                      ),
+                    );
+                  }
+                  final periods = snapshot.data ?? const [];
+                  return Column(
+                    children: [
+                      for (final period in periods)
+                        tile(
+                          icon: period.isClosed
+                              ? Icons.lock_outline
+                              : Icons.play_circle_outline,
+                          title: AccountsController.periodLabel(period),
+                          selected: accounts.selectedPeriod?.id == period.id,
+                          onTap: () =>
+                              pick(() => accounts.selectPeriod(period)),
+                        ),
+                    ],
+                  );
+                },
+              ),
+              for (var i = 1; i <= 6; i++)
+                () {
+                  final month = DateTime(now.year, now.month - i);
+                  return tile(
+                    icon: Icons.history,
+                    title: formatBanglaMonth(month),
+                    subtitle: 'আগের মাস',
+                    selected:
+                        !accounts.hasSelectedPeriod &&
+                        accounts.selectedMonth == month,
+                    onTap: () => pick(() => accounts.selectMonth(month)),
+                  );
+                }(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _monthRow(Mess mess) {
     final accounts = widget.accountsController;
     final isCurrent = accounts.isCurrentMonth;
+    final isClosedPeriod = accounts.selectedPeriod?.isClosed ?? false;
     Widget arrow(IconData icon, int delta, bool enabled) {
       return InkWell(
         onTap: enabled
@@ -546,32 +717,59 @@ class _DashboardScreenState extends State<DashboardScreen>
           child: FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppColors.textPrimary,
+            child: Material(
+              color: AppColors.textPrimary,
+              borderRadius: BorderRadius.circular(18),
+              child: InkWell(
+                // Whole pill opens the month/period picker; the
+                // chevron arrows inside keep their own taps.
+                onTap: () => _showMonthPeriodPicker(mess),
                 borderRadius: BorderRadius.circular(18),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  arrow(Icons.chevron_left, -1, true),
-                  const Icon(
-                    Icons.calendar_month,
-                    size: 15,
-                    color: Colors.white,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 4,
                   ),
-                  const SizedBox(width: 6),
-                  Text(
-                    _monthLabel,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      arrow(Icons.chevron_left, -1, true),
+                      const Icon(
+                        Icons.calendar_month,
+                        size: 15,
+                        color: Colors.white,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        _monthLabel,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: AppColors.primary,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.65),
+                            width: 1.5,
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.arrow_drop_down,
+                          size: 22,
+                          color: Colors.white,
+                        ),
+                      ),
+                      arrow(Icons.chevron_right, 1, !isCurrent),
+                    ],
                   ),
-                  arrow(Icons.chevron_right, 1, !isCurrent),
-                ],
+                ),
               ),
             ),
           ),
@@ -595,7 +793,11 @@ class _DashboardScreenState extends State<DashboardScreen>
               ),
               const SizedBox(width: 6),
               Text(
-                isCurrent ? 'চলমান' : 'আগের মাস',
+                isClosedPeriod
+                    ? 'বন্ধ মাস'
+                    : isCurrent
+                    ? 'চলমান'
+                    : 'আগের মাস',
                 style: TextStyle(
                   color: isCurrent ? AppColors.success : AppColors.primaryDark,
                   fontSize: 13,
@@ -620,7 +822,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   /// Dark floating tooltip explaining one summary figure, with the
-  /// মিল আড্ডা three-bars mini logo.
+  /// মিল আড্ডা chevron mini logo.
   void _showFormula(String text) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -635,25 +837,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           duration: const Duration(seconds: 4),
           content: Row(
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  for (final (height, color) in [
-                    (11.0, AppColors.primaryLight),
-                    (17.0, AppColors.primary),
-                    (24.0, Colors.white),
-                  ])
-                    Container(
-                      width: 6,
-                      height: height,
-                      margin: const EdgeInsets.only(right: 3),
-                      decoration: BoxDecoration(
-                        color: color,
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                    ),
-                ],
-              ),
+              const AppLogo(size: 38),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
@@ -797,7 +981,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                   fit: BoxFit.scaleDown,
                                   alignment: Alignment.centerLeft,
                                   child: Text(
-                                    '${_fmt(summary.messBalance)}৳',
+                                    '${formatAmount(summary.messBalance)}৳',
                                     maxLines: 1,
                                     style: const TextStyle(
                                       fontSize: 28,
@@ -855,7 +1039,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                             FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Text(
-                                '${_fmt(summary.mealRate)}৳',
+                                '${formatAmount(summary.mealRate)}৳',
                                 style: const TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w800,
@@ -892,7 +1076,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                         child: _stat(
                           Icons.soup_kitchen_outlined,
                           const Color(0xFFEDE9FF),
-                          _fmt(summary.totalMeals),
+                          formatAmount(summary.totalMeals),
                           'মোট মিল',
                         ),
                       ),
@@ -904,7 +1088,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                           child: _stat(
                             Icons.shopping_cart_outlined,
                             const Color(0xFFFFE4E6),
-                            '${_fmt(summary.totalBazar)}৳',
+                            '${formatAmount(summary.totalBazar)}৳',
                             'মিল খরচ',
                           ),
                         ),
@@ -918,7 +1102,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                     Expanded(
                       child: _labelAmount(
                         'মোট বাজার',
-                        '${_fmt(summary.totalBazar)}৳',
+                        '${formatAmount(summary.totalBazar)}৳',
                       ),
                     ),
                     Expanded(
@@ -928,14 +1112,14 @@ class _DashboardScreenState extends State<DashboardScreen>
                         ),
                         child: _labelAmount(
                           'অন্যান্য খরচ',
-                          '${_fmt(summary.totalExpenses)}৳',
+                          '${formatAmount(summary.totalExpenses)}৳',
                         ),
                       ),
                     ),
                     Expanded(
                       child: _labelAmount(
                         'মোট খরচ',
-                        '${_fmt(totalCost)}৳',
+                        '${formatAmount(totalCost)}৳',
                         alignEnd: true,
                       ),
                     ),
@@ -950,14 +1134,14 @@ class _DashboardScreenState extends State<DashboardScreen>
                             _showFormula('মেসের মোট জমা = সবার জমা একসাথে'),
                         child: _labelAmount(
                           '↓ মেসের মোট জমা',
-                          '${_fmt(summary.totalDeposits)}৳',
+                          '${formatAmount(summary.totalDeposits)}৳',
                         ),
                       ),
                     ),
                     Expanded(
                       child: _labelAmount(
                         '↑ মোট খরচ',
-                        '${_fmt(totalCost)}৳',
+                        '${formatAmount(totalCost)}৳',
                         alignEnd: true,
                       ),
                     ),
@@ -1075,7 +1259,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    _fmt(widget.accountsController.summary.myBalance),
+                    formatAmount(widget.accountsController.summary.myBalance),
                     maxLines: 1,
                     style: const TextStyle(
                       fontSize: 24,
@@ -1094,10 +1278,10 @@ class _DashboardScreenState extends State<DashboardScreen>
                   runSpacing: 8,
                   children: [
                     _chip(
-                      'জমা ${_fmt(widget.accountsController.summary.myDeposits)}',
+                      'জমা ${formatAmount(widget.accountsController.summary.myDeposits)}',
                     ),
                     _chip(
-                      'খরচ ${_fmt(widget.accountsController.summary.myCost)}',
+                      'খরচ ${formatAmount(widget.accountsController.summary.myCost)}',
                     ),
                   ],
                 ),
@@ -1124,7 +1308,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      _fmt(widget.accountsController.summary.myMeals),
+                      formatAmount(widget.accountsController.summary.myMeals),
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
@@ -1337,25 +1521,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      for (final (height, color) in [
-                        (14.0, AppColors.primaryLight),
-                        (22.0, AppColors.primary),
-                        (32.0, Colors.white),
-                      ])
-                        Container(
-                          width: 8,
-                          height: height,
-                          margin: const EdgeInsets.only(right: 4),
-                          decoration: BoxDecoration(
-                            color: color,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                        ),
-                    ],
-                  ),
+                  const AppLogo(size: 56),
                   const SizedBox(height: 16),
                   Text(
                     'মেস: ${mess?.name ?? 'মিল আড্ডা'}',
@@ -1460,7 +1626,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     final accounts = widget.accountsController;
     final rows = accounts.memberBalancesList;
     final heading = accounts.hasLoadedBalances
-        ? 'সকল মেম্বার (${_fmtInt(rows.length.toDouble())})'
+        ? 'সকল মেম্বার (${formatAmount(rows.length.toDouble())})'
         : 'সকল মেম্বার';
     Widget section(Widget child) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1595,7 +1761,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                           ),
                         ),
                         Text(
-                          '${_fmt(row.balance)}৳',
+                          '${formatAmount(row.balance)}৳',
                           style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w800,
@@ -1617,9 +1783,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                   ),
                   child: Column(
                     children: [
-                      _memberRow('মোট মিল', _fmt(row.meals)),
-                      _memberRow('মোট জমা', '${_fmt(row.deposits)}৳'),
-                      _memberRow('মোট খরচ', '${_fmt(row.cost)}৳'),
+                      _memberRow('মোট মিল', formatAmount(row.meals)),
+                      _memberRow('মোট জমা', '${formatAmount(row.deposits)}৳'),
+                      _memberRow('মোট খরচ', '${formatAmount(row.cost)}৳'),
                     ],
                   ),
                 ),

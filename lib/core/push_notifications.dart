@@ -9,13 +9,16 @@ import 'config/supabase_config.dart';
 import 'error_log.dart';
 
 /// Background FCM handler. Notification messages are shown by
-/// Android itself when the app is backgrounded/killed; this
-/// covers data messages by showing a local notification.
+/// Android itself when the app is backgrounded/killed, so only
+/// data-only messages need a local notification here (showing
+/// both would duplicate the shade entry).
 @pragma('vm:entry-point')
 Future<void> firebaseBackgroundHandler(RemoteMessage message) async {
   try {
     await Firebase.initializeApp();
-    await PushNotifications.showLocal(message);
+    if (message.notification == null) {
+      await PushNotifications.showLocal(message);
+    }
   } catch (_) {
     // Never crash the background isolate.
   }
@@ -23,11 +26,16 @@ Future<void> firebaseBackgroundHandler(RemoteMessage message) async {
 
 /// Firebase Cloud Messaging client.
 ///
-/// Client-ready only: sending needs a server credential
-/// (Firebase service account) in a Supabase Edge Function.
-/// See docs/push-notifications.md. The token is stored on
-/// profiles.fcm_token (migration 00013); if that column does
-/// not exist yet the save is skipped silently.
+/// Token flow: the classic FCM token is saved to
+/// profiles.fcm_token (column live since migration 00013) and
+/// the send-push Edge Function targets it as `token`.
+/// firebase_messaging 17 deprecates getToken/onTokenRefresh in
+/// favour of register()/onRegistered, but register() throws on
+/// Android unless FID registration is enabled in the manifest
+/// and then yields a Firebase Installation ID, which FCM
+/// targets as `fid`, not `token` — so the token API is the
+/// correct match for the stored column and the function.
+/// Sending steps: docs/push-notifications.md.
 class PushNotifications {
   PushNotifications._();
 
@@ -36,6 +44,7 @@ class PushNotifications {
   static bool _localReady = false;
   static StreamSubscription<String>? _tokenSub;
   static StreamSubscription<AuthState>? _authSub;
+  static String? _lastToken;
 
   static const AndroidNotificationChannel _channel = AndroidNotificationChannel(
     'mil_adda_default',
@@ -58,22 +67,34 @@ class PushNotifications {
         sound: true,
       );
       FirebaseMessaging.onMessage.listen(showLocal);
-      _tokenSub ??= messaging.onRegistered.listen(saveToken);
-      await messaging.register();
-      // Save again after login (token may arrive before auth).
+      // ignore: deprecated_member_use
+      _tokenSub ??= messaging.onTokenRefresh.listen(saveToken);
+      await _fetchAndSaveToken(messaging);
+      // Save again after login (token may arrive before auth,
+      // and a different user may sign in on this phone).
       if (SupabaseConfig.initialized) {
         _authSub ??= Supabase.instance.client.auth.onAuthStateChange.listen((
           state,
         ) async {
           if (state.session != null) {
-            // Re-register so onRegistered fires and token saves
-            // under the now signed-in user.
-            await messaging.register();
+            await _fetchAndSaveToken(messaging);
           }
         });
       }
     } catch (e, s) {
       // Push must never block app start (e.g. no Play services).
+      ErrorLog.record(e, s);
+    }
+  }
+
+  static Future<void> _fetchAndSaveToken(FirebaseMessaging messaging) async {
+    try {
+      // ignore: deprecated_member_use
+      final token = await messaging.getToken();
+      if (token != null && token.isNotEmpty) {
+        await saveToken(token);
+      }
+    } catch (e, s) {
       ErrorLog.record(e, s);
     }
   }
@@ -98,8 +119,10 @@ class PushNotifications {
     final body = notification?.body ?? message.data['body'] as String?;
     if (title == null && body == null) return;
     await _initLocal();
+    final idSource =
+        message.data['notification_id'] as String? ?? message.messageId;
     await _local.show(
-      id: message.hashCode & 0x7fffffff,
+      id: (idSource?.hashCode ?? message.hashCode) & 0x7fffffff,
       title: title ?? 'মিল আড্ডা',
       body: body ?? '',
       notificationDetails: NotificationDetails(
@@ -116,19 +139,34 @@ class PushNotifications {
   }
 
   /// Stores the token on the signed-in user's profile.
-  /// Guarded: missing column / offline / signed out = no-op.
+  /// Signed out = remember it for the post-login save;
+  /// offline = no-op (next app start / token refresh retries).
   static Future<void> saveToken(String token) async {
+    _lastToken = token;
     if (!SupabaseConfig.initialized) return;
     try {
       final client = Supabase.instance.client;
       final user = client.auth.currentUser;
       if (user == null) return;
-      await client
+      final updated = await client
           .from('profiles')
           .update({'fcm_token': token})
-          .eq('id', user.id);
+          .eq('id', user.id)
+          .select('id');
+      if ((updated as List).isEmpty) {
+        // No profile row yet: create the minimum row so the
+        // token is not lost. On conflict only fcm_token is
+        // merged, other columns keep their values.
+        await client.from('profiles').upsert({
+          'id': user.id,
+          'fcm_token': token,
+        });
+      }
     } catch (_) {
-      // Column may not exist until migration 00013 runs.
+      // Offline or RLS hiccup: retried on next start/login.
     }
   }
+
+  /// Last token seen this run, if any (diagnostics/tests).
+  static String? get lastToken => _lastToken;
 }

@@ -1,9 +1,79 @@
-// Supabase Edge Function: send FCM push for a notification row.
-// Requires secret FIREBASE_SERVICE_ACCOUNT (service-account JSON
-// from Firebase console). Never commit that key.
-// Deploy: supabase functions deploy send-push
-// Trigger: Database Webhook on INSERT into public.notifications.
+// Supabase Edge Function: send FCM push for one
+// mess_notifications row (Database Webhook on INSERT).
+//
+// Recipients:
+//   row.user_id set  -> that member only
+//   row.user_id null -> every active member of row.mess_id,
+//                       except row.actor_id (the person who
+//                       added the entry does not need a push)
+// Tokens come from profiles.fcm_token (live since migration
+// 00013). Requires secret FIREBASE_SERVICE_ACCOUNT (Firebase
+// service-account JSON; never commit it). Optional secret
+// WEBHOOK_SECRET: when set, the webhook must send it as the
+// x-webhook-secret header. Deploy steps:
+// docs/push-notifications.md
 import { createClient } from "jsr:@supabase/supabase-js@2";
+
+const TITLES: Record<string, string> = {
+  meal: "মিল যোগ হয়েছে",
+  deposit: "টাকা জমা হয়েছে",
+  bazar: "বাজার খরচ যোগ হয়েছে",
+  expense: "অন্যান্য খরচ যোগ হয়েছে",
+  join_request: "যোগ দেওয়ার অনুরোধ",
+  join_approved: "যোগ দেওয়া অনুমোদিত হয়েছে",
+  meal_request: "মিল রিকুয়েস্ট",
+  meal_request_decided: "মিল রিকুয়েস্টের সিদ্ধান্ত হয়েছে",
+  bazar_duty: "বাজার ডিউটি দেওয়া হয়েছে",
+  permission: "বিশেষ অনুমতি",
+  month_closed: "মাস বন্ধ হয়েছে",
+  month_started: "নতুন মাস শুরু হয়েছে",
+  notice: "নোটিশ",
+};
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}([T ].*)?$/;
+const AMOUNT_ONLY = /^[৳$]?\s*[0-9][0-9,]*(\.[0-9]+)?\s*(টাকা)?$/;
+
+function isBadText(value: string): boolean {
+  return value === "" || ISO_DATE.test(value) || AMOUNT_ONLY.test(value);
+}
+
+// Legacy rows carry a raw date/amount as title/body; never
+// push that to a phone shade. Mirrors the app-side mapping in
+// lib/features/accounts/domain/notification_display.dart.
+function displayText(row: any): { kind: string; title: string; body: string } {
+  const kind = TITLES[row.kind] && row.kind !== "notice"
+    ? row.kind
+    : TITLES[row.type] && row.type !== "notice"
+    ? row.type
+    : row.kind ?? row.type ?? "notice";
+  const rawTitle = String(row.title ?? "").trim();
+  const rawBody = String(row.body ?? row.message ?? "").trim();
+  const amountMatch = [rawTitle, rawBody]
+    .find((v) => AMOUNT_ONLY.test(v))
+    ?.replace(/[^0-9.]/g, "");
+  const amount = amountMatch
+    ? String(parseFloat(amountMatch)).replace(/\.0+$/, "")
+    : null;
+  const title = isBadText(rawTitle)
+    ? TITLES[kind] ?? "হিসাব যোগ হয়েছে"
+    : rawTitle;
+  let body = rawBody;
+  if (isBadText(rawBody)) {
+    body = kind === "meal" && amount
+      ? `${amount} মিল যোগ হয়েছে।`
+      : amount
+      ? `${amount} টাকার হিসাব যোগ হয়েছে।`
+      : title;
+    if (kind === "deposit" && amount) {
+      body = `${amount} টাকা জমা হয়েছে।`;
+    } else if (kind === "bazar" && amount) {
+      body = `${amount} টাকা বাজার খরচ যোগ হয়েছে।`;
+    } else if (kind === "expense" && amount) {
+      body = `${amount} টাকা অন্যান্য খরচ যোগ হয়েছে।`;
+    }
+  }
+  return { kind, title, body };
+}
 
 async function accessToken(sa: any): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
@@ -45,45 +115,132 @@ async function accessToken(sa: any): Promise<string> {
       assertion: jwt,
     }),
   });
-  return (await res.json()).access_token;
+  const json = await res.json();
+  if (!json.access_token) {
+    throw new Error(
+      `oauth token failed: ${res.status} ${json.error ?? "unknown"}`,
+    );
+  }
+  return json.access_token;
 }
 
 Deno.serve(async (req) => {
+  const webhookSecret = Deno.env.get("WEBHOOK_SECRET");
+  if (
+    webhookSecret &&
+    req.headers.get("x-webhook-secret") !== webhookSecret
+  ) {
+    return Response.json({ error: "unauthorized" }, { status: 401 });
+  }
+
   const sa = JSON.parse(Deno.env.get("FIREBASE_SERVICE_ACCOUNT") ?? "{}");
-  if (!sa.project_id) {
+  if (!sa.project_id || !sa.private_key || !sa.client_email) {
     return Response.json({ error: "secret not set" }, { status: 500 });
   }
-  const payload = await req.json();
-  const row = payload.record ?? payload;
+
+  const payload = await req.json().catch(() => null);
+  // Database Webhook shape: { type: "INSERT", table, record }.
+  // A bare record (manual test call) is also accepted.
+  if (payload?.type && payload.type !== "INSERT") {
+    return Response.json({ skipped: `not an insert: ${payload.type}` });
+  }
+  const row = payload?.record ?? payload;
+  if (!row || (!row.user_id && !row.mess_id)) {
+    return Response.json({ error: "no record" }, { status: 400 });
+  }
+
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   );
-  const { data: profile } = await supabase.from("profiles")
-    .select("fcm_token").eq("id", row.user_id).single();
-  if (!profile?.fcm_token) return Response.json({ skipped: "no token" });
-  const token = await accessToken(sa);
-  const res = await fetch(
-    `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        message: {
-          token: profile.fcm_token,
-          notification: {
-            title: row.title ?? "মিল আড্ডা",
-            body: row.body ?? row.message ?? "",
-          },
-          android: {
-            notification: { channel_id: "mil_adda_default" },
-          },
-        },
-      }),
-    },
+
+  // Resolve recipient user ids.
+  let recipientIds: string[] = [];
+  if (row.user_id) {
+    recipientIds = [row.user_id];
+  } else {
+    const { data: members, error } = await supabase
+      .from("mess_members")
+      .select("user_id")
+      .eq("mess_id", row.mess_id)
+      .eq("status", "active");
+    if (error) {
+      return Response.json({ error: error.message }, { status: 500 });
+    }
+    recipientIds = (members ?? [])
+      .map((m: any) => m.user_id)
+      .filter((id: string) => id && id !== row.actor_id);
+  }
+  if (recipientIds.length === 0) {
+    return Response.json({ skipped: "no recipients" });
+  }
+
+  const { data: profiles, error: profileError } = await supabase
+    .from("profiles")
+    .select("id, fcm_token")
+    .in("id", recipientIds)
+    .not("fcm_token", "is", null);
+  if (profileError) {
+    return Response.json({ error: profileError.message }, { status: 500 });
+  }
+  const targets = (profiles ?? []).filter(
+    (p: any) => typeof p.fcm_token === "string" && p.fcm_token.trim() !== "",
   );
-  return Response.json({ status: res.status, body: await res.text() });
+  // One push per device token, even if two profiles share it.
+  const seen = new Set<string>();
+  const uniqueTargets = targets.filter((p: any) => {
+    if (seen.has(p.fcm_token)) return false;
+    seen.add(p.fcm_token);
+    return true;
+  });
+  if (uniqueTargets.length === 0) {
+    return Response.json({
+      skipped: "no tokens",
+      recipients: recipientIds.length,
+    });
+  }
+
+  const { kind, title, body } = displayText(row);
+  const token = await accessToken(sa);
+  const results = [];
+  for (const target of uniqueTargets) {
+    const res = await fetch(
+      `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          message: {
+            token: target.fcm_token,
+            notification: { title, body },
+            data: {
+              kind: String(kind),
+              title,
+              body,
+              mess_id: String(row.mess_id ?? ""),
+              notification_id: String(row.id ?? ""),
+            },
+            android: {
+              priority: "high",
+              notification: { channel_id: "mil_adda_default" },
+            },
+          },
+        }),
+      },
+    );
+    const text = await res.text();
+    // Dead token (app uninstalled / token rotated): clear it
+    // so later sends skip this device.
+    if (res.status === 404 || text.includes("UNREGISTERED")) {
+      await supabase.from("profiles")
+        .update({ fcm_token: null })
+        .eq("id", target.id)
+        .eq("fcm_token", target.fcm_token);
+    }
+    results.push({ user_id: target.id, status: res.status });
+  }
+  return Response.json({ sent: results.length, results });
 });

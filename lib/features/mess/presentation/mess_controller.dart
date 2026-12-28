@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/network_error.dart';
@@ -62,6 +64,8 @@ class MessController extends ChangeNotifier {
       _members = await withRetry(
         () => _repository.members(messId),
         maxAttempts: 2,
+        baseDelay: firstLoadBaseDelay,
+        attemptTimeout: firstLoadAttemptTimeout,
       );
       OfflineCache.save('members_$messId', [
         for (final member in _members) member.toJson(),
@@ -87,52 +91,116 @@ class MessController extends ChangeNotifier {
     }
   }
 
-  Future<void> loadMyMesses() async {
-    _isLoadingMesses = true;
-    _errorMessage = null;
-    notifyListeners();
-    try {
-      // Best-effort and time-capped: a hanging claim call offline
-      // must never keep the dashboard on skeleton forever.
+  bool _claimInFlight = false;
+
+  /// Set when the background claim finishes while a mess load
+  /// is still running, so that load can re-check once at the
+  /// end (the claim may have created the membership after the
+  /// mess query already ran).
+  bool _claimFinishedDuringLoad = false;
+
+  /// Claim is best-effort decoration for the first load: it
+  /// runs in the background and never blocks the skeleton.
+  /// When it finishes and the user still shows no mess, one
+  /// reload (without claiming again) picks up a membership
+  /// the claim just created.
+  void _claimInBackground() {
+    if (_claimInFlight) return;
+    _claimInFlight = true;
+    unawaited(() async {
+      var claimed = false;
       try {
         await withTimeout(
           () => _repository.claimOfflineMemberships(),
-          timeout: const Duration(seconds: 3),
+          timeout: const Duration(seconds: 4),
         );
+        claimed = true;
       } catch (_) {
-        // Claiming must never block the dashboard.
+        // Claiming must never block or fail the dashboard.
       }
-      _myMesses = await withRetry(() => _repository.myMesses(), maxAttempts: 2);
+      _claimInFlight = false;
+      if (!claimed) return;
+      if (_isLoadingMesses) {
+        _claimFinishedDuringLoad = true;
+      } else if (_hasLoadedMesses &&
+          _myMesses.isEmpty &&
+          _errorMessage == null) {
+        unawaited(loadMyMesses(claim: false));
+      }
+    }());
+  }
+
+  Future<Mess?> _fetchPendingRequest() async {
+    try {
+      return await withTimeout(
+        () => _repository.pendingRequest(),
+        timeout: firstLoadAttemptTimeout,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Manager pending lists are banners next to the mess list:
+  /// load them in parallel in the background so a slow call
+  /// cannot hold the skeleton, then notify when they land.
+  void _loadPendingListsInBackground() {
+    if (_myMesses.isEmpty || _myMesses.first.myRole != MessRole.manager) {
+      _pendingMembers = const [];
+      _pendingMealRequests = const [];
+      return;
+    }
+    final messId = _myMesses.first.id;
+    unawaited(() async {
+      await Future.wait([
+        () async {
+          try {
+            _pendingMembers = await withTimeout(
+              () => _repository.pendingMembers(messId),
+              timeout: const Duration(seconds: 2),
+            );
+          } catch (_) {
+            _pendingMembers = const [];
+          }
+        }(),
+        () async {
+          try {
+            _pendingMealRequests = await withTimeout(
+              () => _repository.pendingMealRequests(messId),
+              timeout: const Duration(seconds: 2),
+            );
+          } catch (_) {
+            _pendingMealRequests = const [];
+          }
+        }(),
+      ]);
+      notifyListeners();
+    }());
+  }
+
+  Future<void> loadMyMesses({bool claim = true}) async {
+    _isLoadingMesses = true;
+    _errorMessage = null;
+    notifyListeners();
+    // Non-blocking: a hanging claim call offline must never
+    // keep the dashboard on skeleton (user report 2026-12-28).
+    if (claim) _claimInBackground();
+    // Runs beside the mess query, capped at one attempt
+    // timeout, so it adds nothing to the worst-case stage.
+    final pendingRequest = _fetchPendingRequest();
+    try {
+      _myMesses = await withRetry(
+        () => _repository.myMesses(),
+        maxAttempts: 2,
+        baseDelay: firstLoadBaseDelay,
+        attemptTimeout: firstLoadAttemptTimeout,
+      );
       _isOfflineCached = false;
       OfflineCache.save('my_messes', [
         for (final mess in _myMesses) mess.toJson(),
       ]);
-      // Pending data is decoration next to the mess list: a slow
-      // or failing pending call must not fail the whole load.
-      try {
-        _pendingRequest = await withTimeout(() => _repository.pendingRequest());
-      } catch (_) {
-        _pendingRequest = null;
-      }
-      if (_myMesses.isNotEmpty && _myMesses.first.myRole == MessRole.manager) {
-        try {
-          _pendingMembers = await withTimeout(
-            () => _repository.pendingMembers(_myMesses.first.id),
-          );
-        } catch (_) {
-          _pendingMembers = const [];
-        }
-        try {
-          _pendingMealRequests = await withTimeout(
-            () => _repository.pendingMealRequests(_myMesses.first.id),
-          );
-        } catch (_) {
-          _pendingMealRequests = const [];
-        }
-      } else {
-        _pendingMembers = const [];
-        _pendingMealRequests = const [];
-      }
+      _pendingRequest = await pendingRequest;
+      _loadPendingListsInBackground();
     } catch (error) {
       // Offline: do NOT silently swap in the cache. The user
       // asked for the two options every time — আবার চেষ্টা করুন /
@@ -150,6 +218,12 @@ class MessController extends ChangeNotifier {
       _isLoadingMesses = false;
       _hasLoadedMesses = true;
       notifyListeners();
+      if (_claimFinishedDuringLoad) {
+        _claimFinishedDuringLoad = false;
+        if (_myMesses.isEmpty && _errorMessage == null) {
+          unawaited(loadMyMesses(claim: false));
+        }
+      }
     }
   }
 

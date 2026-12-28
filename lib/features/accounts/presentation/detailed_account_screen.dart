@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/network_error.dart';
+import '../../../core/utils/amount_format.dart';
 import '../../../core/utils/bangla_date.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../mess/domain/mess.dart';
@@ -104,7 +105,7 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
   }
 
   Future<void> _editAmount(String table, String id, double current) async {
-    final controller = TextEditingController(text: current.toStringAsFixed(0));
+    final controller = TextEditingController(text: formatAmount(current));
     final amount = await showDialog<double>(
       context: context,
       builder: (context) => AlertDialog(
@@ -220,7 +221,9 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      '${formatBanglaMonth(selected)} মাসের হিসাব',
+                      widget.accountsController.hasSelectedPeriod
+                          ? widget.accountsController.viewFullLabel
+                          : '${formatBanglaMonth(selected)} মাসের হিসাব',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -550,11 +553,11 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('সকাল : ${fmtBn(meal.breakfast)}'),
-          Text('দুপুর: ${fmtBn(meal.lunch)}'),
-          Text('রাত: ${fmtBn(meal.dinner)}'),
+          Text('সকাল : ${formatAmount(meal.breakfast)}'),
+          Text('দুপুর: ${formatAmount(meal.lunch)}'),
+          Text('রাত: ${formatAmount(meal.dinner)}'),
           Text(
-            'মোট :${fmtBn(meal.total)}',
+            'মোট :${formatAmount(meal.total)}',
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           if (_canEdit)
@@ -777,7 +780,7 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
             date: entry.date,
             lines: [
               _line('নাম: ${entry.name}', bold: true),
-              _line('টাকার পরিমাণ: ${fmtBn(entry.amount)}'),
+              _line('টাকার পরিমাণ: ${formatAmount(entry.amount)}'),
               _line('তারিখ: ${_dateBn(entry.date)}'),
               if (entry.note != null && entry.note!.isNotEmpty)
                 _line(entry.note!),
@@ -786,7 +789,7 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
             onDelete: () => _delete(
               'deposits',
               entry.id,
-              '${entry.name}-এর জমা — ${fmtBn(entry.amount)} টাকা\nতারিখ: ${_dateBn(entry.date)}',
+              '${entry.name}-এর জমা — ${formatAmount(entry.amount)} টাকা\nতারিখ: ${_dateBn(entry.date)}',
             ),
           ),
       ],
@@ -809,7 +812,7 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
           _card(
             date: entry.date,
             lines: [
-              _line('খরচের পরিমাণ: ${fmtBn(entry.amount)}', bold: true),
+              _line('খরচের পরিমাণ: ${formatAmount(entry.amount)}', bold: true),
               _line('বাজার তালিকা: ${entry.note ?? '—'}'),
               _line('বাজারকারী: ${entry.buyerName}'),
               _line('তারিখ: ${_dateBn(entry.date)}'),
@@ -818,7 +821,7 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
             onDelete: () => _delete(
               'bazar_entries',
               entry.id,
-              'বাজার — ${fmtBn(entry.amount)} টাকা (${entry.buyerName})\nতারিখ: ${_dateBn(entry.date)}',
+              'বাজার — ${formatAmount(entry.amount)} টাকা (${entry.buyerName})\nতারিখ: ${_dateBn(entry.date)}',
             ),
           ),
       ],
@@ -843,7 +846,7 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
           _card(
             date: entry.date,
             lines: [
-              _line('সর্বমোট খরচ: ${fmtBn(entry.amount)}', bold: true),
+              _line('সর্বমোট খরচ: ${formatAmount(entry.amount)}', bold: true),
               _line('খরচের বিবরণ: ${entry.category}'),
               _line('তারিখ: ${_dateBn(entry.date)}'),
               _line(
@@ -857,7 +860,7 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
             onDelete: () => _delete(
               'expenses',
               entry.id,
-              '${entry.category} — ${fmtBn(entry.amount)} টাকা\nতারিখ: ${_dateBn(entry.date)}',
+              '${entry.category} — ${formatAmount(entry.amount)} টাকা\nতারিখ: ${_dateBn(entry.date)}',
             ),
             onEye: single
                 ? null

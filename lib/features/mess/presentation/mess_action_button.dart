@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes/app_routes.dart';
+import '../../../core/motion.dart';
 import '../../../core/widgets/widgets.dart';
 import 'mess_controller.dart';
 
@@ -17,6 +18,7 @@ class MessActionButton extends StatelessWidget {
   Future<void> _showChoices(BuildContext context) async {
     final route = await showModalBottomSheet<String>(
       context: context,
+      sheetAnimationStyle: instantSheetAnimationStyle(context),
       builder: (sheetContext) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,

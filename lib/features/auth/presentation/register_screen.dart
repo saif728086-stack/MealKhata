@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
+import '../../../core/motion.dart';
 import '../../../core/pending_invite.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/widgets.dart';
@@ -59,7 +60,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final notice = widget.controller.noticeMessage;
     if (notice != null) {
       widget.controller.clearNotice();
-      await showDialog<void>(
+      await showAppDialog<void>(
         context: context,
         builder: (dialogContext) => AlertDialog(
           icon: const Icon(

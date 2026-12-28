@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../motion.dart';
+
 /// Scales its child down slightly while pressed, so main action
 /// buttons give immediate tap feedback.
 class PressableScale extends StatefulWidget {
@@ -27,7 +29,7 @@ class _PressableScaleState extends State<PressableScale> {
       onPointerCancel: (_) => _set(false),
       child: AnimatedScale(
         scale: _pressed && widget.enabled ? 0.97 : 1,
-        duration: const Duration(milliseconds: 110),
+        duration: durationOrZero(context, const Duration(milliseconds: 110)),
         curve: Curves.easeOut,
         child: widget.child,
       ),

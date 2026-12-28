@@ -2,9 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../../core/motion.dart';
 
 /// Scenic cream/orange header for login and register: sun, layered
-/// hills, little houses and trees, with the three-bar logo in a
+/// hills, little houses and trees, with the chevron logo in a
 /// white circle. Drawn with CustomPaint — no image assets.
 class AuthScenicHeader extends StatelessWidget {
   const AuthScenicHeader({super.key, this.height = 230});
@@ -40,17 +41,9 @@ class AuthScenicHeader extends StatelessWidget {
                         ),
                       ],
                     ),
-                    child: const Center(child: AppLogo(size: 58)),
+                    child: const Center(child: AppLogo(size: 72)),
                   ),
                   const SizedBox(height: 12),
-                  const Text(
-                    'মিল আড্ডা',
-                    style: TextStyle(
-                      fontSize: 27,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textBlack,
-                    ),
-                  ),
                   const Text(
                     'হিসাব সহজ, মেস নিশ্চিন্ত',
                     style: TextStyle(
@@ -197,7 +190,7 @@ class GoogleSignInButton extends StatelessWidget {
   final bool enabled;
 
   Future<void> _showComingSoon(BuildContext context) {
-    return showDialog<void>(
+    return showAppDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: Colors.white,

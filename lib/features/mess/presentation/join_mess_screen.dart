@@ -5,6 +5,7 @@ import '../../../core/constants/app_spacing.dart';
 import '../../../core/pending_invite.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../../core/motion.dart';
 import 'mess_controller.dart';
 import 'mess_error_banner.dart';
 
@@ -49,7 +50,7 @@ class _JoinMessScreenState extends State<JoinMessScreen> {
       await PendingInvite.clear();
       if (!mounted) return;
       if (widget.controller.resultMess?.isPending ?? false) {
-        await showDialog<void>(
+        await showAppDialog<void>(
           context: context,
           builder: (context) => AlertDialog(
             icon: const Icon(

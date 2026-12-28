@@ -86,7 +86,8 @@ void main() {
     await tester.tap(find.text('জমা টাকার তালিকা'));
     await tester.pumpAndSettle();
     expect(find.textContaining('নাম: Saif'), findsOneWidget);
-    expect(find.textContaining('3000.00'), findsOneWidget);
+    expect(find.textContaining('টাকার পরিমাণ: 3000'), findsOneWidget);
+    expect(find.textContaining('3000.00'), findsNothing);
 
     await tester.tap(find.text('মিলের খরচ'));
     await tester.pumpAndSettle();

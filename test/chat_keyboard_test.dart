@@ -30,4 +30,23 @@ void main() {
     // Keyboard top is at y=500; input must end above it.
     expect(tester.getBottomLeft(field).dy, lessThanOrEqualTo(500));
   });
+
+  testWidgets('emoji row inserts into the field', (tester) async {
+    final controller = TextEditingController(text: 'হাই ');
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: const SizedBox.expand(),
+          bottomNavigationBar: ChatInputBar(
+            controller: controller,
+            onSend: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('😂'));
+    await tester.pump();
+    expect(controller.text, 'হাই 😂');
+  });
 }

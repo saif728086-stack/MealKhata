@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../core/motion.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../accounts/presentation/accounts_controller.dart';
 import '../domain/mess.dart';
@@ -880,7 +881,7 @@ class _MessMembersBodyState extends State<MessMembersBody> {
                 );
               },
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 280),
+          duration: durationOrZero(context, const Duration(milliseconds: 280)),
           curve: Curves.easeOut,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
@@ -891,7 +892,10 @@ class _MessMembersBodyState extends State<MessMembersBody> {
           child: Row(
             children: [
               AnimatedContainer(
-                duration: const Duration(milliseconds: 280),
+                duration: durationOrZero(
+                  context,
+                  const Duration(milliseconds: 280),
+                ),
                 curve: Curves.easeOut,
                 width: 34,
                 height: 34,
@@ -908,7 +912,10 @@ class _MessMembersBodyState extends State<MessMembersBody> {
                         ),
                       )
                     : AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 220),
+                        duration: durationOrZero(
+                          context,
+                          const Duration(milliseconds: 220),
+                        ),
                         transitionBuilder: (child, animation) =>
                             ScaleTransition(
                               scale: animation,
@@ -931,7 +938,10 @@ class _MessMembersBodyState extends State<MessMembersBody> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 220),
+                      duration: durationOrZero(
+                        context,
+                        const Duration(milliseconds: 220),
+                      ),
                       child: Text(
                         on
                             ? 'হিসাব যোগ করতে পারে'

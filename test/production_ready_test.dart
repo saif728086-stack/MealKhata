@@ -22,13 +22,21 @@ class _FlakyAccountsRepository extends MockAccountsRepository {
   bool fail = false;
 
   @override
-  Future<DashboardSummary> summary(String messId, DateTime month) async {
+  Future<DashboardSummary> summary(
+    String messId,
+    DateTime month, {
+    String? periodId,
+  }) async {
     if (fail) throw const AccountsFailure('network down');
     return value;
   }
 
   @override
-  Future<DetailedMonth> detailedMonth(String messId, DateTime month) async {
+  Future<DetailedMonth> detailedMonth(
+    String messId,
+    DateTime month, {
+    String? periodId,
+  }) async {
     if (fail) throw const AccountsFailure('network down');
     return detailedValue;
   }
@@ -36,8 +44,9 @@ class _FlakyAccountsRepository extends MockAccountsRepository {
   @override
   Future<List<MemberBalance>> memberBalances(
     String messId,
-    DateTime month,
-  ) async {
+    DateTime month, {
+    String? periodId,
+  }) async {
     if (fail) throw const AccountsFailure('network down');
     return const [
       MemberBalance(
@@ -311,7 +320,11 @@ void main() {
 
 class _HistoryRepository extends MockAccountsRepository {
   @override
-  Future<List<AccountEntry>> history(String messId) async => const [
+  Future<List<AccountEntry>> history(
+    String messId,
+    DateTime month, {
+    String? periodId,
+  }) async => const [
     AccountEntry(
       id: 'e1',
       table: 'bazar_entries',

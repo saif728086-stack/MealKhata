@@ -139,7 +139,11 @@ void main() {
     });
 
     testWidgets('loading state blocks duplicate submission', (tester) async {
-      final repository = MockMessRepository(delay: const Duration(seconds: 2));
+      // Delay stays under the 700ms first-load attempt budget:
+      // a slower mock now lands on the offline error state.
+      final repository = MockMessRepository(
+        delay: const Duration(milliseconds: 300),
+      );
       await pumpApp(tester, repository);
       await openMyMess(tester);
       await openCreate(tester);

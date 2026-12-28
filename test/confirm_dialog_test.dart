@@ -23,7 +23,7 @@ void main() {
               onPressed: () async {
                 result = await confirmDeleteEntry(
                   context,
-                  'মিল — 2.50\nতারিখ: 2026-12-27',
+                  'মিল — 2.5\nতারিখ: 2026-12-27',
                 );
               },
               child: const Text('open'),

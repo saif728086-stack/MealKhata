@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/network_error.dart';
 import '../../../core/offline_cache.dart';
 import '../../../core/retry.dart';
+import '../../../core/utils/bangla_date.dart';
 import '../domain/accounts.dart';
 
 class AccountsController extends ChangeNotifier {
@@ -18,18 +19,98 @@ class AccountsController extends ChangeNotifier {
   DateTime _selectedMonth = _monthStart(DateTime.now());
   DateTime get selectedMonth => _selectedMonth;
 
+  /// Accounting period being viewed instead of a calendar
+  /// month, e.g. a period closed mid-month whose figures the
+  /// calendar view can no longer reach. Null = calendar month.
+  AccountingPeriod? _selectedPeriod;
+  AccountingPeriod? get selectedPeriod => _selectedPeriod;
+  bool get hasSelectedPeriod => _selectedPeriod != null;
+
   static DateTime _monthStart(DateTime d) => DateTime(d.year, d.month);
 
-  bool get isCurrentMonth => _selectedMonth == _monthStart(DateTime.now());
+  /// A closed period is never the current month, even when it
+  /// shares the current calendar month with the open period.
+  bool get isCurrentMonth =>
+      !(_selectedPeriod?.isClosed ?? false) &&
+      _selectedMonth == _monthStart(DateTime.now());
 
   String get _monthKey =>
       '${_selectedMonth.year}-${_selectedMonth.month.toString().padLeft(2, '0')}';
 
-  /// Moves the viewed month by [delta] months. Returns false when
-  /// the move would go past the current month.
-  bool changeMonth(int delta) {
-    final next = DateTime(_selectedMonth.year, _selectedMonth.month + delta);
+  /// Cache/state key of the current view. A picked period keys
+  /// by its own id so its figures never overwrite (or read) the
+  /// calendar month's cached figures.
+  String get _viewKey =>
+      _selectedPeriod != null ? 'period_${_selectedPeriod!.id}' : _monthKey;
+
+  /// Views [period] (null clears back to the calendar month).
+  /// The viewed month follows the period's start so the month
+  /// arrows step from there.
+  void selectPeriod(AccountingPeriod? period) {
+    _selectedPeriod = period;
+    if (period != null) _selectedMonth = _monthStart(period.startDate);
+    notifyListeners();
+  }
+
+  /// Views a calendar month, clearing any picked period.
+  /// Returns false for a future month.
+  bool selectMonth(DateTime month) {
+    final next = _monthStart(month);
     if (next.isAfter(_monthStart(DateTime.now()))) return false;
+    _selectedPeriod = null;
+    _selectedMonth = next;
+    notifyListeners();
+    return true;
+  }
+
+  /// All periods of the mess, newest first, for the picker.
+  Future<List<AccountingPeriod>> periods(String messId) =>
+      withRetry(() => _repository.periods(messId), maxAttempts: 2);
+
+  /// `বন্ধ মাস: 1 ডিসেম্বর 2026 – 28 ডিসেম্বর 2026`, or for the
+  /// open period `চলমান মাস: 28 ডিসেম্বর 2026 – এখন পর্যন্ত`.
+  static String periodLabel(AccountingPeriod period) {
+    final end = period.endDate;
+    return period.isClosed
+        ? 'বন্ধ মাস: ${formatBanglaDate(period.startDate)}'
+              '${end != null ? ' – ${formatBanglaDate(end)}' : ''}'
+        : 'চলমান মাস: ${formatBanglaDate(period.startDate)} – এখন পর্যন্ত';
+  }
+
+  /// Short form for the dashboard month pill.
+  static String periodShortLabel(AccountingPeriod period) {
+    final end = period.endDate;
+    return period.isClosed
+        ? 'বন্ধ মাস: ${formatBanglaDayMonth(period.startDate)}'
+              '${end != null ? ' – ${formatBanglaDayMonth(end)}' : ''}'
+        : 'চলমান মাস: ${formatBanglaDayMonth(period.startDate)} – এখন';
+  }
+
+  /// Label of the current view for the month pill.
+  String get viewLabel => _selectedPeriod != null
+      ? periodShortLabel(_selectedPeriod!)
+      : formatBanglaMonth(_selectedMonth);
+
+  /// Label of the current view for screen/report titles.
+  String get viewFullLabel => _selectedPeriod != null
+      ? periodLabel(_selectedPeriod!)
+      : formatBanglaMonth(_selectedMonth);
+
+  /// Moves the viewed month by [delta] months, clearing any
+  /// picked period. Returns false when the move would go past
+  /// the current month. Stepping forward from a closed period
+  /// in the current calendar month lands back on the চলমান
+  /// (open) month instead of being blocked as future.
+  bool changeMonth(int delta) {
+    final current = _monthStart(DateTime.now());
+    if (_selectedPeriod != null && delta > 0 && _selectedMonth == current) {
+      _selectedPeriod = null;
+      notifyListeners();
+      return true;
+    }
+    final next = DateTime(_selectedMonth.year, _selectedMonth.month + delta);
+    if (next.isAfter(current)) return false;
+    _selectedPeriod = null;
     _selectedMonth = next;
     notifyListeners();
     return true;
@@ -85,7 +166,7 @@ class AccountsController extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
 
   Future<void> loadSummary(String messId) async {
-    final key = '${messId}_$_monthKey';
+    final key = '${messId}_$_viewKey';
     if (_summaryKey != key) {
       _summaryKey = key;
       _summary = const DashboardSummary();
@@ -97,16 +178,22 @@ class AccountsController extends ChangeNotifier {
     notifyListeners();
     try {
       _summary = await withRetry(
-        () => _repository.summary(messId, _selectedMonth),
+        () => _repository.summary(
+          messId,
+          _selectedMonth,
+          periodId: _selectedPeriod?.id,
+        ),
         maxAttempts: 2,
+        baseDelay: firstLoadBaseDelay,
+        attemptTimeout: firstLoadAttemptTimeout,
       );
       _summaryFromCache = false;
       _hasLoadedSummary = true;
       _summaryErrorMessage = null;
       _errorMessage = null;
-      OfflineCache.save('summary_${messId}_$_monthKey', _summary.toJson());
+      OfflineCache.save('summary_${messId}_$_viewKey', _summary.toJson());
     } catch (error) {
-      final cached = await OfflineCache.read('summary_${messId}_$_monthKey');
+      final cached = await OfflineCache.read('summary_${messId}_$_viewKey');
       if (cached is Map) {
         _summary = DashboardSummary.fromJson(Map<String, dynamic>.from(cached));
         _summaryFromCache = true;
@@ -274,20 +361,52 @@ class AccountsController extends ChangeNotifier {
   Future<List<MessNotification>> notifications(String messId) =>
       withRetry(() => _repository.notifications(messId));
 
-  Future<List<AccountEntry>> history(String messId) =>
-      withRetry(() => _repository.history(messId));
+  /// Today's bazar duties for the dashboard banner. Decoration,
+  /// not accounting: a failed load hides the banner instead of
+  /// blocking or erroring the dashboard.
+  List<BazarDuty> _todayBazarDuties = const [];
+  List<BazarDuty> get todayBazarDuties => _todayBazarDuties;
+
+  Future<void> loadTodayBazarDuties(String messId) async {
+    try {
+      _todayBazarDuties = await withRetry(
+        () => _repository.bazarDutiesOn(messId, DateTime.now()),
+        maxAttempts: 2,
+      );
+    } catch (_) {
+      _todayBazarDuties = const [];
+    }
+    notifyListeners();
+  }
+
+  /// History of the viewed period/month, following the same
+  /// selection as the dashboard/detailed view: a picked period
+  /// by its id, otherwise the selected calendar month (whose
+  /// current month resolves to the open period in the
+  /// repository, like [detailedMonth]).
+  Future<List<AccountEntry>> history(String messId) => withRetry(
+    () => _repository.history(
+      messId,
+      _selectedMonth,
+      periodId: _selectedPeriod?.id,
+    ),
+  );
 
   Future<DetailedMonth> detailedMonth(String messId) async {
     try {
       final value = await withRetry(
-        () => _repository.detailedMonth(messId, _selectedMonth),
+        () => _repository.detailedMonth(
+          messId,
+          _selectedMonth,
+          periodId: _selectedPeriod?.id,
+        ),
         maxAttempts: 2,
       );
       _detailedFromCache = false;
-      OfflineCache.save('detailed_${messId}_$_monthKey', value.toJson());
+      OfflineCache.save('detailed_${messId}_$_viewKey', value.toJson());
       return value;
     } catch (_) {
-      final cached = await OfflineCache.read('detailed_${messId}_$_monthKey');
+      final cached = await OfflineCache.read('detailed_${messId}_$_viewKey');
       if (cached is Map) {
         _detailedFromCache = true;
         notifyListeners();
@@ -311,7 +430,7 @@ class AccountsController extends ChangeNotifier {
       _save(() => _repository.deleteEntry(entry.table, entry.id), messId);
 
   Future<List<MemberBalance>> memberBalances(String messId) async {
-    final key = '${messId}_$_monthKey';
+    final key = '${messId}_$_viewKey';
     if (_balancesKey != key) {
       _balancesKey = key;
       _memberBalances = const [];
@@ -323,19 +442,25 @@ class AccountsController extends ChangeNotifier {
     notifyListeners();
     try {
       final rows = await withRetry(
-        () => _repository.memberBalances(messId, _selectedMonth),
+        () => _repository.memberBalances(
+          messId,
+          _selectedMonth,
+          periodId: _selectedPeriod?.id,
+        ),
         maxAttempts: 2,
+        baseDelay: firstLoadBaseDelay,
+        attemptTimeout: firstLoadAttemptTimeout,
       );
       _memberBalances = rows;
       _balancesFromCache = false;
       _hasLoadedBalances = true;
       _balancesErrorMessage = null;
-      OfflineCache.save('balances_${messId}_$_monthKey', [
+      OfflineCache.save('balances_${messId}_$_viewKey', [
         for (final row in rows) row.toJson(),
       ]);
       return rows;
     } catch (error) {
-      final cached = await OfflineCache.read('balances_${messId}_$_monthKey');
+      final cached = await OfflineCache.read('balances_${messId}_$_viewKey');
       if (cached is List) {
         final rows = [
           for (final v in cached)

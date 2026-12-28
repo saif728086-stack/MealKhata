@@ -1,5 +1,17 @@
 import 'dart:async';
 
+/// First-load budget (dashboard skeleton, user report
+/// 2026-12-28): a hanging connection must reach the error
+/// state with its retry buttons in about 2–3 seconds, not
+/// sit on the skeleton. Two attempts at these values take
+/// 700ms + 100ms + 700ms = 1.5s per load stage; the mess
+/// stage plus the parallel summary/balances/members stage
+/// therefore finish (or fail) in roughly 3s worst case.
+/// Two attempts stay, so a weak connection still gets a
+/// second chance before the error shows.
+const Duration firstLoadAttemptTimeout = Duration(milliseconds: 700);
+const Duration firstLoadBaseDelay = Duration(milliseconds: 100);
+
 /// Runs a data load with exponential backoff: up to [maxAttempts]
 /// tries, waiting [baseDelay], then double, then double again
 /// (400ms, 800ms, ...). The last error is rethrown so callers can

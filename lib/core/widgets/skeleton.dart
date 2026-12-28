@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_colors.dart';
+import '../motion.dart';
 
 /// Shimmer skeleton placeholders (Rayhan): cream/grey blocks that
 /// match the real layout while data loads, instead of a spinner
@@ -27,6 +28,13 @@ class _SkeletonScopeState extends State<SkeletonScope>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (animationsDisabled(context)) {
+      // Animations OFF: no shimmer ticker at all; boxes below
+      // render as static, clearly visible blocks.
+      _controller?.dispose();
+      _controller = null;
+      return;
+    }
     // Nested scopes reuse the ancestor animation.
     if (SkeletonScope.maybeAnimationOf(context) == null &&
         _controller == null) {
@@ -89,7 +97,10 @@ class _SkeletonBoxState extends State<SkeletonBox>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _sharedAnimation = SkeletonScope.maybeAnimationOf(context);
-    if (_sharedAnimation == null && _ownController == null) {
+    if (animationsDisabled(context)) {
+      _ownController?.dispose();
+      _ownController = null;
+    } else if (_sharedAnimation == null && _ownController == null) {
       _ownController = AnimationController(
         vsync: this,
         duration: const Duration(milliseconds: 1300),
@@ -108,6 +119,18 @@ class _SkeletonBoxState extends State<SkeletonBox>
 
   @override
   Widget build(BuildContext context) {
+    if (animationsDisabled(context)) {
+      // Static final state: solid block, never blank or stuck
+      // at the shimmer gradient's pale edge.
+      return Container(
+        width: widget.width,
+        height: widget.height,
+        decoration: BoxDecoration(
+          color: const Color(0xFFF0E2D4),
+          borderRadius: BorderRadius.circular(widget.radius),
+        ),
+      );
+    }
     final animation = _sharedAnimation ?? _ownController!;
     return AnimatedBuilder(
       animation: animation,

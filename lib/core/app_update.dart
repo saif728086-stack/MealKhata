@@ -4,6 +4,9 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+
+import 'motion.dart';
+
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -13,8 +16,8 @@ import 'widgets/confirm_dialog.dart';
 
 /// Current app version. Keep in sync with pubspec.yaml
 /// (`version: 1.0.3+5`).
-const String appVersion = '1.0.3';
-const int appVersionCode = 5;
+const String appVersion = '1.0.4';
+const int appVersionCode = 6;
 
 const String _versionJsonUrl = 'https://miladda.rayhanabedin.tech/version.json';
 
@@ -139,7 +142,7 @@ Future<void> _downloadAndInstall(
   final progress = ValueNotifier<double?>(null);
   var cancelled = false;
   unawaited(
-    showDialog<void>(
+    showAppDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => PopScope(

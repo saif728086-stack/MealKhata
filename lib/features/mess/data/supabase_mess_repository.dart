@@ -103,6 +103,13 @@ class SupabaseMessRepository implements MessRepository {
         'মাস বন্ধ/শুরুর জন্য database update এখনো হয়নি।',
       );
     }
+    if (message.contains('is_offline')) {
+      // profiles.is_offline missing on live DB until migration
+      // 00014: say so plainly instead of the generic error.
+      return const MessFailure(
+        'অ্যাকাউন্ট ছাড়া সদস্য যোগের জন্য database update এখনো হয়নি।',
+      );
+    }
     if (message.contains('member_name_required')) {
       return const MessFailure('সদস্যের নাম দিন।');
     }
@@ -233,10 +240,23 @@ class SupabaseMessRepository implements MessRepository {
       final offline = <String, bool>{};
       final emails = <String, String?>{};
       if (ids.isNotEmpty) {
-        final profiles = await _client
-            .from('profiles')
-            .select('id, full_name, avatar_url, is_offline, email')
-            .inFilter('id', ids);
+        // Live DB may lack profiles.is_offline until migration
+        // 00014 runs (2026-12-28: column absent, offline add
+        // failed). Fall back to a select without it so the
+        // member list never breaks over the missing column.
+        List<dynamic> profiles;
+        try {
+          profiles = await _client
+              .from('profiles')
+              .select('id, full_name, avatar_url, is_offline, email')
+              .inFilter('id', ids);
+        } on PostgrestException catch (error) {
+          if (!error.message.contains('is_offline')) rethrow;
+          profiles = await _client
+              .from('profiles')
+              .select('id, full_name, avatar_url, email')
+              .inFilter('id', ids);
+        }
         for (final profile in profiles) {
           names[profile['id'] as String] =
               profile['full_name'] as String? ?? '';

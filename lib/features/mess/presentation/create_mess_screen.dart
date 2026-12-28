@@ -4,6 +4,7 @@ import '../../../app/routes/app_routes.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../../core/motion.dart';
 import 'mess_controller.dart';
 import 'mess_error_banner.dart';
 
@@ -46,7 +47,7 @@ class _CreateMessScreenState extends State<CreateMessScreen> {
     );
     if (success && mounted) {
       final mess = widget.controller.resultMess;
-      await showDialog<void>(
+      await showAppDialog<void>(
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: const Text('মেস তৈরি হয়েছে'),

@@ -7,6 +7,7 @@ import '../../accounts/presentation/accounts_controller.dart';
 import '../../accounts/presentation/add_entry_screen.dart';
 import '../../accounts/presentation/history_report_screens.dart'
     show shareMonthlyPdf;
+import '../../../core/utils/amount_format.dart';
 import '../../../core/utils/bangla_date.dart';
 import '../../../core/widgets/widgets.dart';
 import '../domain/mess.dart';
@@ -353,7 +354,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                               ),
                               Text(
                                 '${_fmtDate(request.date)} — মিল '
-                                '${request.mealOn ? 'চালু (${request.quantity})' : 'বন্ধ'}'
+                                '${request.mealOn ? 'চালু (${formatAmount(request.quantity)})' : 'বন্ধ'}'
                                 '${request.note == null ? '' : ' • ${request.note}'}',
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,

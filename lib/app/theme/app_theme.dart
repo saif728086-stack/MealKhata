@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/constants/app_spacing.dart';
+import '../../core/motion.dart';
 import 'app_colors.dart';
 
 /// The single light theme used across Mil Adda.
@@ -147,8 +148,12 @@ abstract final class AppTheme {
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,
-          disabledBackgroundColor: AppColors.primarySoft,
-          disabledForegroundColor: AppColors.primaryDark,
+          // Disabled stays solid orange with white text: the
+          // pale wash read as broken/washed out (user report
+          // 2026-12-28). The reason text under submit buttons
+          // explains why a tap does nothing yet.
+          disabledBackgroundColor: AppColors.primary,
+          disabledForegroundColor: Colors.white,
           // Soft orange shadow under every primary button (Rayhan).
           elevation: 8,
           shadowColor: AppColors.primary.withValues(alpha: 0.25),
@@ -305,6 +310,9 @@ class _SmoothPageTransitionsBuilder extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
+    // Animations OFF: the new screen appears in its final state
+    // at once, no fade/slide/scale half-way frame.
+    if (animationsDisabled(context)) return child;
     final curved = CurvedAnimation(
       parent: animation,
       curve: Curves.easeOutCubic,
