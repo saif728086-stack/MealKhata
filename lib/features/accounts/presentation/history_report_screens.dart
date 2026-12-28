@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
@@ -23,43 +24,18 @@ String fmtBn(double value) {
 
 /// Warning popup before deleting an entry. Returns true only when
 /// the user taps the red confirm button.
-Future<bool> confirmDeleteEntry(BuildContext context, String detail) async {
-  final yes = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      icon: Container(
-        width: 56,
-        height: 56,
-        decoration: const BoxDecoration(
-          color: AppColors.errorSoft,
-          shape: BoxShape.circle,
-        ),
-        child: const Icon(
-          Icons.delete_outline,
-          color: AppColors.error,
-          size: 28,
-        ),
-      ),
-      title: const Text('মুছে ফেলবেন?', textAlign: TextAlign.center),
-      content: Text(
-        '$detail\n\nমুছে ফেললে এই হিসাব আর থাকবে না।',
-        textAlign: TextAlign.center,
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('বাতিল'),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: AppColors.error),
-          onPressed: () => Navigator.pop(context, true),
-          child: const Text('মুছে ফেলুন'),
-        ),
-      ],
-    ),
+Future<bool> confirmDeleteEntry(BuildContext context, String detail) {
+  return showConfirmDialog(
+    context,
+    icon: Icons.delete_outline,
+    iconColor: AppColors.error,
+    iconBackground: AppColors.errorSoft,
+    title: 'মুছে ফেলবেন?',
+    detail: detail,
+    warning: 'মুছে ফেললে এই হিসাব আর থাকবে না।',
+    confirmLabel: 'মুছে ফেলুন',
+    confirmColor: AppColors.error,
   );
-  return yes ?? false;
 }
 
 /// All recent entries; manager can delete (locked month rejects).
@@ -111,7 +87,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Future<void> _delete(AccountEntry entry) async {
     final yes = await confirmDeleteEntry(
       context,
-      '${entry.title} — ${fmtBn(entry.amount)}\nতারিখ: ${entry.date}',
+      '${entry.title} — ${entry.memberName} — ${fmtBn(entry.amount)}\nতারিখ: ${entry.date}',
     );
     if (!yes || !mounted) return;
     final key = '${entry.table}:${entry.id}';
@@ -160,7 +136,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return const Padding(
+              padding: EdgeInsets.all(18),
+              child: ListSkeleton(),
+            );
           }
           if (snapshot.hasError) {
             return Center(
@@ -182,48 +161,66 @@ class _HistoryScreenState extends State<HistoryScreen> {
           if (entries.isEmpty) {
             return const Center(child: Text('এখনো কোনো হিসাব যোগ হয়নি'));
           }
-          return ListView.separated(
-            key: const PageStorageKey('history'),
-            padding: const EdgeInsets.all(18),
-            itemCount: entries.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 10),
-            itemBuilder: (context, index) {
-              final entry = entries[index];
-              return Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: ListTile(
-                  title: Text(
-                    entry.title,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: Text(entry.date),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        fmtBn(entry.amount),
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      if (isManager)
-                        IconButton(
-                          icon: const Icon(
-                            Icons.delete_outline,
-                            color: AppColors.error,
-                          ),
-                          onPressed: () => _delete(entry),
-                        ),
-                    ],
-                  ),
-                ),
-              );
+          return RefreshIndicator(
+            color: AppColors.primary,
+            onRefresh: () async {
+              final f = widget.accountsController.history(widget.mess.id);
+              setState(() => _future = f);
+              await f;
             },
+            child: ListView.separated(
+              physics: const AlwaysScrollableScrollPhysics(),
+              key: const PageStorageKey('history'),
+              padding: const EdgeInsets.all(18),
+              itemCount: entries.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 10),
+              itemBuilder: (context, index) {
+                final entry = entries[index];
+                return Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: ListTile(
+                    title: Text(
+                      entry.memberName.isEmpty
+                          ? entry.title
+                          : '${entry.title} — ${entry.memberName}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF1C1917),
+                      ),
+                    ),
+                    subtitle: Text(
+                      entry.date,
+                      style: const TextStyle(color: Color(0xFF1C1917)),
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          fmtBn(entry.amount),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF1C1917),
+                          ),
+                        ),
+                        if (isManager)
+                          IconButton(
+                            icon: const Icon(
+                              Icons.delete_outline,
+                              color: AppColors.error,
+                            ),
+                            onPressed: () => _delete(entry),
+                          ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
           );
         },
       ),
@@ -258,12 +255,19 @@ class _ReportScreenState extends State<ReportScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('মাসিক রিপোর্ট')),
+      appBar: AppBar(
+        title: Text(
+          'মাসিক রিপোর্ট — ${widget.accountsController.selectedMonth.month}/${widget.accountsController.selectedMonth.year}',
+        ),
+      ),
       body: FutureBuilder<List<MemberBalance>>(
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return const Padding(
+              padding: EdgeInsets.all(18),
+              child: ListSkeleton(),
+            );
           }
           if (snapshot.hasError) {
             return Center(
@@ -285,80 +289,91 @@ class _ReportScreenState extends State<ReportScreen> {
           if (rows.isEmpty) {
             return const Center(child: Text('এই মাসে কোনো হিসাব নেই'));
           }
-          return ListView(
-            key: const PageStorageKey('report'),
-            padding: const EdgeInsets.all(18),
-            children: [
-              for (final row in rows)
-                Container(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              row.name.isEmpty ? 'সদস্য' : row.name,
-                              style: const TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w700,
+          return RefreshIndicator(
+            color: AppColors.primary,
+            onRefresh: () async {
+              final f = widget.accountsController.memberBalances(
+                widget.mess.id,
+              );
+              setState(() => _future = f);
+              await f;
+            },
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              key: const PageStorageKey('report'),
+              padding: const EdgeInsets.all(18),
+              children: [
+                for (final row in rows)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                row.name.isEmpty ? 'সদস্য' : row.name,
+                                style: const TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
-                          ),
-                          Text(
-                            row.balance >= 0
-                                ? 'পাওনা ${fmtBn(row.balance)}'
-                                : 'বাকি ${fmtBn(-row.balance)}',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: row.balance >= 0
-                                  ? AppColors.success
-                                  : AppColors.error,
+                            Text(
+                              row.balance >= 0
+                                  ? 'পাওনা ${fmtBn(row.balance)}'
+                                  : 'বাকি ${fmtBn(-row.balance)}',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: row.balance >= 0
+                                    ? AppColors.success
+                                    : AppColors.error,
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'মিল ${fmtBn(row.meals)}  •  জমা ${fmtBn(row.deposits)}  •  খরচ ${fmtBn(row.cost)}',
-                        style: const TextStyle(color: AppColors.textSecondary),
-                      ),
-                    ],
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'মিল ${fmtBn(row.meals)}  •  জমা ${fmtBn(row.deposits)}  •  খরচ ${fmtBn(row.cost)}',
+                          style: const TextStyle(color: Color(0xFF1C1917)),
+                        ),
+                      ],
+                    ),
                   ),
+                const SizedBox(height: 8),
+                FilledButton.icon(
+                  icon: const Icon(Icons.picture_as_pdf),
+                  label: const Text('PDF রিপোর্ট'),
+                  onPressed: () => shareMonthlyPdf(widget.mess, rows),
                 ),
-              const SizedBox(height: 8),
-              FilledButton.icon(
-                icon: const Icon(Icons.picture_as_pdf),
-                label: const Text('PDF রিপোর্ট'),
-                onPressed: () => shareMonthlyPdf(widget.mess, rows),
-              ),
-              const SizedBox(height: 10),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.copy),
-                label: const Text('রিপোর্ট কপি করুন'),
-                onPressed: () async {
-                  final text = [
-                    '${widget.mess.name} — মাসিক রিপোর্ট',
-                    for (final row in rows)
-                      '${row.name}, মিল ${row.meals}, জমা ${row.deposits}, '
-                          'খরচ ${row.cost}, ব্যালান্স ${row.balance}',
-                  ].join('\n');
-                  await Clipboard.setData(ClipboardData(text: text));
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('রিপোর্ট কপি হয়েছে')),
-                    );
-                  }
-                },
-              ),
-            ],
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.copy),
+                  label: const Text('রিপোর্ট কপি করুন'),
+                  onPressed: () async {
+                    final text = [
+                      '${widget.mess.name} — মাসিক রিপোর্ট',
+                      for (final row in rows)
+                        '${row.name}, মিল ${row.meals}, জমা ${row.deposits}, '
+                            'খরচ ${row.cost}, ব্যালান্স ${row.balance}',
+                    ].join('\n');
+                    await Clipboard.setData(ClipboardData(text: text));
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('রিপোর্ট কপি হয়েছে')),
+                      );
+                    }
+                  },
+                ),
+              ],
+            ),
           );
         },
       ),
@@ -367,59 +382,276 @@ class _ReportScreenState extends State<ReportScreen> {
 }
 
 /// Shared by মাসিক রিপোর্ট and বিস্তারিত হিসাব PDF buttons.
+///
+/// The pdf package cannot shape complex Bengali text (মিল renders
+/// as মলি), so each page is drawn with Flutter's Canvas/TextPainter
+/// — which shapes Hind Siliguri correctly — rendered to a PNG and
+/// embedded into the PDF as a full-page image.
 Future<void> shareMonthlyPdf(Mess mess, List<MemberBalance> rows) async {
-  final fontData = await rootBundle.load(
-    'assets/fonts/HindSiliguri-Regular.ttf',
-  );
-  final boldData = await rootBundle.load('assets/fonts/HindSiliguri-Bold.ttf');
-  final font = pw.Font.ttf(fontData);
-  final bold = pw.Font.ttf(boldData);
   final doc = pw.Document();
-  doc.addPage(
-    pw.Page(
-      pageFormat: PdfPageFormat.a4,
-      build: (context) => pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.start,
-        children: [
-          pw.Text('মিল আড্ডা', style: pw.TextStyle(font: bold, fontSize: 26)),
-          pw.SizedBox(height: 4),
-          pw.Text(
-            '${mess.name} — মাসিক রিপোর্ট',
-            style: pw.TextStyle(font: font, fontSize: 15),
-          ),
-          pw.SizedBox(height: 18),
-          pw.TableHelper.fromTextArray(
-            headers: ['সদস্য', 'মিল', 'জমা', 'খরচ', 'ব্যালান্স'],
-            data: [
-              for (final row in rows)
-                [
-                  row.name.isEmpty ? 'সদস্য' : row.name,
-                  fmtBn(row.meals),
-                  fmtBn(row.deposits),
-                  fmtBn(row.cost),
-                  row.balance >= 0
-                      ? 'পাওনা ${fmtBn(row.balance)}'
-                      : 'বাকি ${fmtBn(-row.balance)}',
-                ],
-            ],
-            headerStyle: pw.TextStyle(font: bold, fontSize: 12),
-            cellStyle: pw.TextStyle(font: font, fontSize: 12),
-            headerDecoration: const pw.BoxDecoration(
-              color: PdfColor.fromInt(0xFFFFF3E8),
-            ),
-            cellPadding: const pw.EdgeInsets.all(8),
-          ),
-          pw.SizedBox(height: 18),
-          pw.Text(
-            'হিসাব সহজ, মেস নিশ্চিন্ত',
-            style: pw.TextStyle(font: font, fontSize: 12),
-          ),
-        ],
+  for (final pageRows in _reportPages(rows)) {
+    final png = await renderMonthlyReportPng(mess, pageRows);
+    doc.addPage(
+      pw.Page(
+        pageFormat: PdfPageFormat.a4,
+        margin: pw.EdgeInsets.zero,
+        build: (context) => pw.Image(
+          pw.MemoryImage(png),
+          fit: pw.BoxFit.fill,
+          width: PdfPageFormat.a4.width,
+          height: PdfPageFormat.a4.height,
+        ),
       ),
-    ),
-  );
+    );
+  }
   await Printing.sharePdf(
     bytes: await doc.save(),
     filename: 'mil-adda-report.pdf',
   );
+}
+
+/// Rows that fit on one A4 page under the header.
+const int _rowsPerPage = 24;
+
+List<List<MemberBalance>> _reportPages(List<MemberBalance> rows) {
+  if (rows.isEmpty) return [const []];
+  return [
+    for (var i = 0; i < rows.length; i += _rowsPerPage)
+      rows.sublist(
+        i,
+        i + _rowsPerPage > rows.length ? rows.length : i + _rowsPerPage,
+      ),
+  ];
+}
+
+/// Draws one report page at 3x A4 logical size and returns PNG
+/// bytes. Exposed for tests so the shaping can be verified.
+Future<Uint8List> renderMonthlyReportPng(
+  Mess mess,
+  List<MemberBalance> rows,
+) async {
+  const pageW = 595.0;
+  const pageH = 842.0;
+  const scale = 3.0;
+  const margin = 40.0;
+  const contentW = pageW - margin * 2;
+
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder);
+  canvas.scale(scale);
+
+  // Page background.
+  canvas.drawRect(
+    const Rect.fromLTWH(0, 0, pageW, pageH),
+    Paint()..color = AppColors.card,
+  );
+  // Orange accent bar at the top.
+  canvas.drawRect(
+    const Rect.fromLTWH(0, 0, pageW, 8),
+    Paint()..color = AppColors.primary,
+  );
+
+  void drawText(
+    String text, {
+    required double x,
+    required double y,
+    required double width,
+    double fontSize = 13,
+    FontWeight weight = FontWeight.w400,
+    Color color = AppColors.textPrimary,
+    TextAlign align = TextAlign.left,
+    int maxLines = 1,
+  }) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          fontFamily: 'HindSiliguri',
+          fontSize: fontSize,
+          fontWeight: weight,
+          color: color,
+          height: 1.35,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+      textAlign: align,
+      maxLines: maxLines,
+      ellipsis: '…',
+    )..layout(maxWidth: width);
+    final dx = switch (align) {
+      TextAlign.right => x + width - painter.width,
+      TextAlign.center => x + (width - painter.width) / 2,
+      _ => x,
+    };
+    painter.paint(canvas, Offset(dx, y));
+  }
+
+  // Logo: three ascending bars, same as the app logo.
+  const barW = 11.0;
+  const barGap = 5.0;
+  const logoBottom = 78.0;
+  final barHeights = [20.0, 30.0, 40.0];
+  final barColors = [
+    AppColors.primaryLight,
+    AppColors.primary,
+    const Color(0xFF292524),
+  ];
+  for (var i = 0; i < 3; i++) {
+    final x = margin + i * (barW + barGap);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(x, logoBottom - barHeights[i], barW, barHeights[i]),
+        const Radius.circular(3),
+      ),
+      Paint()..color = barColors[i],
+    );
+  }
+
+  drawText(
+    'মিল আড্ডা',
+    x: margin + 58,
+    y: 38,
+    width: contentW - 58,
+    fontSize: 30,
+    weight: FontWeight.w700,
+  );
+  drawText(
+    '${mess.name} — মাসিক রিপোর্ট',
+    x: margin,
+    y: 92,
+    width: contentW,
+    fontSize: 16,
+    weight: FontWeight.w600,
+    color: AppColors.primaryDark,
+  );
+
+  // Table.
+  const tableTop = 132.0;
+  const headerH = 36.0;
+  const rowH = 34.0;
+  const colFractions = [0.24, 0.12, 0.18, 0.18, 0.28];
+  final colX = <double>[];
+  var cx = margin;
+  for (final f in colFractions) {
+    colX.add(cx);
+    cx += contentW * f;
+  }
+  final tableH = headerH + rowH * (rows.isEmpty ? 1 : rows.length);
+
+  // Header background.
+  canvas.drawRRect(
+    RRect.fromRectAndCorners(
+      Rect.fromLTWH(margin, tableTop, contentW, headerH),
+      topLeft: const Radius.circular(10),
+      topRight: const Radius.circular(10),
+    ),
+    Paint()..color = const Color(0xFFFFF1E6),
+  );
+  // Alternating row backgrounds.
+  for (var i = 0; i < rows.length; i++) {
+    if (i.isOdd) {
+      canvas.drawRect(
+        Rect.fromLTWH(margin, tableTop + headerH + rowH * i, contentW, rowH),
+        Paint()..color = AppColors.background,
+      );
+    }
+  }
+
+  const headers = ['সদস্য', 'মিল', 'জমা', 'খরচ', 'ব্যালান্স'];
+  for (var c = 0; c < headers.length; c++) {
+    drawText(
+      headers[c],
+      x: colX[c] + 10,
+      y: tableTop + 7,
+      width: contentW * colFractions[c] - 20,
+      fontSize: 13,
+      weight: FontWeight.w700,
+      align: c == 0 ? TextAlign.left : TextAlign.right,
+    );
+  }
+
+  if (rows.isEmpty) {
+    drawText(
+      'এই মাসে কোনো হিসাব নেই',
+      x: margin,
+      y: tableTop + headerH + 8,
+      width: contentW,
+      fontSize: 13,
+      align: TextAlign.center,
+    );
+  }
+  for (var i = 0; i < rows.length; i++) {
+    final row = rows[i];
+    final y = tableTop + headerH + rowH * i + 7;
+    final cells = [
+      row.name.isEmpty ? 'সদস্য' : row.name,
+      fmtBn(row.meals),
+      fmtBn(row.deposits),
+      fmtBn(row.cost),
+      row.balance >= 0
+          ? 'পাওনা ${fmtBn(row.balance)}'
+          : 'বাকি ${fmtBn(-row.balance)}',
+    ];
+    for (var c = 0; c < cells.length; c++) {
+      drawText(
+        cells[c],
+        x: colX[c] + 10,
+        y: y,
+        width: contentW * colFractions[c] - 20,
+        fontSize: 13,
+        weight: c == 0 || c == 4 ? FontWeight.w600 : FontWeight.w400,
+        color: c == 4
+            ? (row.balance >= 0 ? AppColors.success : AppColors.error)
+            : AppColors.textPrimary,
+        align: c == 0 ? TextAlign.left : TextAlign.right,
+      );
+    }
+  }
+
+  // Table border and grid lines.
+  final borderPaint = Paint()
+    ..color = AppColors.border
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1;
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(
+      Rect.fromLTWH(margin, tableTop, contentW, tableH),
+      const Radius.circular(10),
+    ),
+    borderPaint,
+  );
+  for (var c = 1; c < colX.length; c++) {
+    canvas.drawLine(
+      Offset(colX[c], tableTop),
+      Offset(colX[c], tableTop + tableH),
+      borderPaint,
+    );
+  }
+  final rowCount = rows.isEmpty ? 1 : rows.length;
+  for (var i = 0; i <= rowCount; i++) {
+    final y = tableTop + headerH + rowH * i;
+    canvas.drawLine(
+      Offset(margin, y),
+      Offset(margin + contentW, y),
+      borderPaint,
+    );
+  }
+
+  drawText(
+    'হিসাব সহজ, মেস নিশ্চিন্ত',
+    x: margin,
+    y: pageH - 56,
+    width: contentW,
+    fontSize: 12,
+    color: AppColors.textSecondary,
+    align: TextAlign.center,
+  );
+
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(
+    (pageW * scale).round(),
+    (pageH * scale).round(),
+  );
+  final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+  return byteData!.buffer.asUint8List();
 }

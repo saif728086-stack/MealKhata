@@ -188,10 +188,7 @@ class _MealRequestScreenState extends State<MealRequestScreen> {
                         ),
                       ),
                     ),
-                    const Icon(
-                      Icons.arrow_drop_down,
-                      color: AppColors.textSecondary,
-                    ),
+                    const Icon(Icons.arrow_drop_down, color: Color(0xFF1C1917)),
                   ],
                 ),
               ),
@@ -389,7 +386,7 @@ class _MealRequestScreenState extends State<MealRequestScreen> {
                   _fmtDate(request.date),
                   style: const TextStyle(
                     fontSize: 12.5,
-                    color: AppColors.textSecondary,
+                    color: Color(0xFF1C1917),
                   ),
                 ),
               ],

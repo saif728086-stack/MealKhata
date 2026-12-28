@@ -80,6 +80,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _logout(BuildContext context) async {
+    final yes = await showConfirmDialog(
+      context,
+      icon: Icons.logout_rounded,
+      iconColor: AppColors.error,
+      iconBackground: AppColors.errorSoft,
+      title: 'Logout করবেন?',
+      warning: 'আবার ঢুকতে email ও password দিয়ে login করতে হবে।',
+      confirmLabel: 'Logout করুন',
+      confirmColor: AppColors.error,
+    );
+    if (!yes) return;
     await authController.signOut();
     if (context.mounted) {
       Navigator.of(context)
@@ -165,7 +176,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     user!.email,
                     style: const TextStyle(
                       fontSize: 14,
-                      color: AppColors.textSecondary,
+                      color: Color(0xFF1C1917),
                     ),
                   ),
               ],
@@ -216,7 +227,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const Center(
             child: Text(
               'মিল আড্ডা • সংস্করণ 1.0.0',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+              style: TextStyle(color: Color(0xFF1C1917), fontSize: 13),
             ),
           ),
           const SizedBox(height: 16),
@@ -261,10 +272,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           Text(
             value,
-            style: const TextStyle(
-              fontSize: 14.5,
-              color: AppColors.textSecondary,
-            ),
+            style: const TextStyle(fontSize: 14.5, color: Color(0xFF1C1917)),
           ),
         ],
       ),

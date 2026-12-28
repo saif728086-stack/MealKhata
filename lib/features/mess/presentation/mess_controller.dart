@@ -25,6 +25,8 @@ class MessController extends ChangeNotifier {
 
   List<Mess> _myMesses = const [];
   bool _isLoadingMesses = false;
+  bool _hasLoadedMesses = false;
+  bool _hasLoadedMembers = false;
   List<MessMember> _members = const [];
   Mess? _pendingRequest;
   List<MessMember> _pendingMembers = const [];
@@ -44,6 +46,11 @@ class MessController extends ChangeNotifier {
   bool _isOfflineCached = false;
   bool get isOfflineCached => _isOfflineCached;
   bool get isLoadingMesses => _isLoadingMesses;
+
+  /// False until the first load finishes: screens must show a
+  /// skeleton, never the empty state, before that.
+  bool get hasLoadedMesses => _hasLoadedMesses;
+  bool get hasLoadedMembers => _hasLoadedMembers;
   List<MessMember> get members => _members;
   bool get isLoadingMembers => _isLoadingMembers;
 
@@ -72,6 +79,7 @@ class MessController extends ChangeNotifier {
       }
     } finally {
       _isLoadingMembers = false;
+      _hasLoadedMembers = true;
       notifyListeners();
     }
   }
@@ -123,6 +131,7 @@ class MessController extends ChangeNotifier {
       }
     } finally {
       _isLoadingMesses = false;
+      _hasLoadedMesses = true;
       notifyListeners();
     }
   }

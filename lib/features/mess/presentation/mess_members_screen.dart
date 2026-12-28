@@ -199,75 +199,15 @@ class _MessMembersBodyState extends State<MessMembersBody> {
 
   /// A manually entered real email gives that account holder
   /// access to this mess, so confirm before adding.
-  Future<bool> _confirmRealEmail(String email) async {
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Text(
-          'আসল email দিচ্ছেন?',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            color: Color(0xFF1C1917),
-          ),
-        ),
-        content: Text(
-          '$email এই email-এর account যার, সে এই মেসে ঢুকতে পারবে '
-          'এবং সদস্যের হিসাব তার account-এ চলে যাবে। '
-          'নিশ্চিত হলেই যোগ করুন।',
-          style: const TextStyle(
-            fontSize: 14.5,
-            height: 1.45,
-            color: AppColors.textSecondary,
-          ),
-        ),
-        actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        actions: [
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(false),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF1C1917),
-                    side: const BorderSide(color: AppColors.border),
-                    padding: const EdgeInsets.symmetric(vertical: 13),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  child: const Text(
-                    'বাতিল',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: FilledButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(true),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 13),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  child: const Text(
-                    'যোগ করুন',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+  Future<bool> _confirmRealEmail(String email) {
+    return showConfirmDialog(
+      context,
+      icon: Icons.mark_email_read_outlined,
+      title: 'আসল email দিচ্ছেন?',
+      detail: email,
+      warning: 'এই email-এর account যার, সে এই মেসে ঢুকতে পারবে এবং সদস্যের হিসাব তার account-এ চলে যাবে। নিশ্চিত হলেই যোগ করুন।',
+      confirmLabel: 'যোগ করুন',
     );
-    return result ?? false;
   }
 
   Future<void> _save() async {
@@ -471,7 +411,7 @@ class _MessMembersBodyState extends State<MessMembersBody> {
         const Text(
           'নাম দিলেই default email বসবে, এটা কারো আসল email নয়। '
           'সদস্যের আসল email জানা থাকলে নিজে লিখে দিন।',
-          style: TextStyle(fontSize: 13.5, color: AppColors.textSecondary),
+          style: TextStyle(fontSize: 13.5, color: Color(0xFF1C1917)),
         ),
         const SizedBox(height: 24),
         _label('উক্ত মেম্বারের ভূমিকা কি?'),
@@ -486,7 +426,7 @@ class _MessMembersBodyState extends State<MessMembersBody> {
         const Text(
           'মেম্বারকে স্পেশাল পারমিশন দিতে হলে সকল মেম্বার লিস্ট থেকে '
           'পারমিশন সেট করুন',
-          style: TextStyle(fontSize: 13.5, color: AppColors.textSecondary),
+          style: TextStyle(fontSize: 13.5, color: Color(0xFF1C1917)),
         ),
         const SizedBox(height: 28),
         SizedBox(
@@ -566,22 +506,17 @@ class _MessMembersBodyState extends State<MessMembersBody> {
   Future<void> _removeMember(MessMember member) async {
     final accounts = widget.accountsController;
     if (accounts == null) return;
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('সদস্য সরাবেন?'),
-        content: Text('${member.name} মেস থেকে বাদ যাবে।'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('না'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('সরান'),
-          ),
-        ],
-      ),
+    final yes = await showConfirmDialog(
+      context,
+      icon: Icons.person_remove_outlined,
+      iconColor: AppColors.error,
+      iconBackground: AppColors.errorSoft,
+      title: 'সদস্য সরাবেন?',
+      detail: member.name,
+      warning: 'এই সদস্য মেস থেকে বাদ যাবে।',
+      cancelLabel: 'না',
+      confirmLabel: 'সরান',
+      confirmColor: AppColors.error,
     );
     if (yes != true) return;
     final ok = await accounts.removeMember(widget.mess.id, member.id);
@@ -595,6 +530,17 @@ class _MessMembersBodyState extends State<MessMembersBody> {
     final accounts = widget.accountsController;
     if (accounts == null) return;
     final toManager = member.role != MessRole.manager;
+    final yes = await showConfirmDialog(
+      context,
+      icon: Icons.workspace_premium_outlined,
+      title: toManager ? 'ম্যানেজার করবেন?' : 'সদস্য করবেন?',
+      detail: member.name.isEmpty ? 'সদস্য' : member.name,
+      warning: toManager
+          ? 'ম্যানেজার হলে হিসাব যোগ, সদস্য ব্যবস্থাপনা সব করতে পারবে।'
+          : 'সাধারণ সদস্য হয়ে যাবে, ম্যানেজারের ক্ষমতা থাকবে না।',
+      confirmLabel: toManager ? 'ম্যানেজার করুন' : 'সদস্য করুন',
+    );
+    if (!yes) return;
     final ok = await accounts.setMemberRole(
       widget.mess.id,
       member.id,
@@ -666,7 +612,7 @@ class _MessMembersBodyState extends State<MessMembersBody> {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 12.5,
-                        color: AppColors.textSecondary,
+                        color: Color(0xFF1C1917),
                       ),
                     ),
                   ],
@@ -678,58 +624,70 @@ class _MessMembersBodyState extends State<MessMembersBody> {
           Row(
             children: [
               Expanded(
-                child: FilledButton.icon(
-                  onPressed: busy
-                      ? null
-                      : () => _decidePending(member, approve: true),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.success,
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size(0, 48),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+                child: SizedBox(
+                  height: 50,
+                  child: FilledButton.icon(
+                    onPressed: busy
+                        ? null
+                        : () => _decidePending(member, approve: true),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.success,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(0, 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      textStyle: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                    textStyle: const TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w700,
+                    icon: busy
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.check_rounded, size: 19),
+                    label: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('অনুমোদন করুন', maxLines: 1, softWrap: false),
                     ),
                   ),
-                  icon: busy
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Icon(Icons.check_rounded, size: 19),
-                  label: const Text('অনুমোদন করুন'),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: busy
-                      ? null
-                      : () => _decidePending(member, approve: false),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.error,
-                    backgroundColor: AppColors.errorSoft,
-                    side: const BorderSide(color: AppColors.error),
-                    minimumSize: const Size(0, 48),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+                child: SizedBox(
+                  height: 50,
+                  child: OutlinedButton.icon(
+                    onPressed: busy
+                        ? null
+                        : () => _decidePending(member, approve: false),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.error,
+                      backgroundColor: AppColors.errorSoft,
+                      side: const BorderSide(color: AppColors.error),
+                      minimumSize: const Size(0, 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      textStyle: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                    textStyle: const TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w700,
+                    icon: const Icon(Icons.close_rounded, size: 19),
+                    label: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('বাতিল করুন', maxLines: 1, softWrap: false),
                     ),
                   ),
-                  icon: const Icon(Icons.close_rounded, size: 19),
-                  label: const Text('বাতিল করুন'),
                 ),
               ),
             ],
@@ -743,6 +701,20 @@ class _MessMembersBodyState extends State<MessMembersBody> {
     MessMember member, {
     required bool approve,
   }) async {
+    final yes = await showConfirmDialog(
+      context,
+      icon: approve ? Icons.person_add_alt_1_outlined : Icons.close_rounded,
+      iconColor: approve ? AppColors.success : AppColors.error,
+      iconBackground: approve ? const Color(0xFFDCFCE7) : AppColors.errorSoft,
+      title: approve ? 'অনুমোদন করবেন?' : 'অনুরোধ বাতিল করবেন?',
+      detail: member.name.isEmpty ? 'সদস্য' : member.name,
+      warning: approve
+          ? 'মেসের সদস্য হয়ে হিসাব দেখতে পারবে।'
+          : 'এই অনুরোধ বাতিল হয়ে যাবে।',
+      confirmLabel: approve ? 'অনুমোদন করুন' : 'বাতিল করুন',
+      confirmColor: approve ? AppColors.success : AppColors.error,
+    );
+    if (!yes || !mounted) return;
     setState(() => _pendingBusy.add(member.id));
     final ok = approve
         ? await widget.controller.approveMember(widget.mess.id, member.id)
@@ -800,13 +772,17 @@ class _MessMembersBodyState extends State<MessMembersBody> {
               for (final member in pending) _pendingCard(member),
             ],
             const SizedBox(height: 20),
-            if (members.isEmpty)
+            if (members.isEmpty &&
+                (!widget.controller.hasLoadedMembers ||
+                    widget.controller.isLoadingMembers))
+              const ListSkeleton(count: 4)
+            else if (members.isEmpty)
               const Padding(
                 padding: EdgeInsets.only(top: 20),
                 child: Center(
                   child: Text(
                     'এখনো কোনো মেম্বার নেই',
-                    style: TextStyle(color: AppColors.textSecondary),
+                    style: TextStyle(color: Color(0xFF1C1917)),
                   ),
                 ),
               ),
@@ -852,101 +828,21 @@ class _MessMembersBodyState extends State<MessMembersBody> {
   }
 
   /// One tap never grants/revokes directly: confirm first.
-  Future<bool> _confirmPermission(
-    MessMember member, {
-    required bool grant,
-  }) async {
+  Future<bool> _confirmPermission(MessMember member, {required bool grant}) {
     final name = member.name.isEmpty ? 'এই সদস্য' : member.name;
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: grant ? const Color(0xFFDCFCE7) : AppColors.primarySoft,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                grant ? Icons.check_rounded : Icons.lock_outline,
-                color: grant ? AppColors.success : AppColors.primaryDark,
-                size: 22,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                grant ? 'অনুমতি দিতে চান?' : 'অনুমতি বাতিল করবেন?',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF1C1917),
-                ),
-              ),
-            ),
-          ],
-        ),
-        content: Text(
-          grant
-              ? '$name ম্যানেজারের মতো মিল, বাজার, টাকা জমা আর অন্যান্য খরচের হিসাব যোগ করতে পারবে।'
-              : '$name আর হিসাব যোগ করতে পারবে না, শুধু হিসাব দেখতে পারবে।',
-          style: const TextStyle(
-            fontSize: 14.5,
-            height: 1.45,
-            color: AppColors.textSecondary,
-          ),
-        ),
-        actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        actions: [
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(false),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF1C1917),
-                    side: const BorderSide(color: AppColors.border),
-                    padding: const EdgeInsets.symmetric(vertical: 13),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  child: const Text(
-                    'বাতিল',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: FilledButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(true),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: grant
-                        ? AppColors.success
-                        : AppColors.primary,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 13),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  child: Text(
-                    grant ? 'অনুমতি দিন' : 'বাতিল করুন',
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+    return showConfirmDialog(
+      context,
+      icon: grant ? Icons.check_rounded : Icons.lock_outline,
+      iconColor: grant ? AppColors.success : AppColors.primaryDark,
+      iconBackground: grant ? const Color(0xFFDCFCE7) : AppColors.primarySoft,
+      title: grant ? 'অনুমতি দিতে চান?' : 'অনুমতি বাতিল করবেন?',
+      detail: name,
+      warning: grant
+          ? 'ম্যানেজারের মতো মিল, বাজার, টাকা জমা আর অন্যান্য খরচের হিসাব যোগ করতে পারবে।'
+          : 'আর হিসাব যোগ করতে পারবে না, শুধু হিসাব দেখতে পারবে।',
+      confirmLabel: grant ? 'অনুমতি দিন' : 'বাতিল করুন',
+      confirmColor: grant ? AppColors.success : AppColors.primary,
     );
-    return result ?? false;
   }
 
   /// বিশেষ অনুমতি: a tappable chip instead of a plain switch.
@@ -1058,7 +954,7 @@ class _MessMembersBodyState extends State<MessMembersBody> {
                           : 'বিশেষ অনুমতি বন্ধ আছে',
                       style: const TextStyle(
                         fontSize: 11.5,
-                        color: AppColors.textSecondary,
+                        color: Color(0xFF1C1917),
                       ),
                     ),
                   ],
@@ -1110,7 +1006,7 @@ class _MessMembersBodyState extends State<MessMembersBody> {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 12.5,
-                        color: AppColors.textSecondary,
+                        color: Color(0xFF1C1917),
                       ),
                     ),
                   ],

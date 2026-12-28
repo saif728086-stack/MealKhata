@@ -97,12 +97,17 @@ class AccountEntry {
     required this.title,
     required this.amount,
     required this.date,
+    this.memberName = '',
   });
   final String id;
   final String table;
   final String title;
   final double amount;
   final String date;
+
+  /// Whose entry this is: meal/deposit member, bazar buyer,
+  /// expense creator. Empty when unknown.
+  final String memberName;
 }
 
 class MemberBalance {

@@ -153,9 +153,16 @@ void main() {
       await tester.tap(find.byType(FilledButton));
       await tester.pump();
       expect(repository.createCalls, 1);
-      await tester.pumpAndSettle();
+      // Skeleton shimmer animates forever, so pump past the mock
+      // delay instead of pumpAndSettle.
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 500));
+        if (find.text('ঠিক আছে').evaluate().isNotEmpty) break;
+      }
       await tester.tap(find.text('ঠিক আছে'));
-      await tester.pumpAndSettle();
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 500));
+      }
     });
 
     testWidgets('failure shows Bengali error banner', (tester) async {

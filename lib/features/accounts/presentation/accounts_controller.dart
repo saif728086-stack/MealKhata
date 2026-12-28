@@ -11,6 +11,30 @@ class AccountsController extends ChangeNotifier {
   final AccountsRepository _repository;
 
   DashboardSummary _summary = const DashboardSummary();
+
+  /// Month currently being viewed. Defaults to the current month;
+  /// the user can step back to previous months but never forward
+  /// past the current month.
+  DateTime _selectedMonth = _monthStart(DateTime.now());
+  DateTime get selectedMonth => _selectedMonth;
+
+  static DateTime _monthStart(DateTime d) => DateTime(d.year, d.month);
+
+  bool get isCurrentMonth => _selectedMonth == _monthStart(DateTime.now());
+
+  String get _monthKey =>
+      '${_selectedMonth.year}-${_selectedMonth.month.toString().padLeft(2, '0')}';
+
+  /// Moves the viewed month by [delta] months. Returns false when
+  /// the move would go past the current month.
+  bool changeMonth(int delta) {
+    final next = DateTime(_selectedMonth.year, _selectedMonth.month + delta);
+    if (next.isAfter(_monthStart(DateTime.now()))) return false;
+    _selectedMonth = next;
+    notifyListeners();
+    return true;
+  }
+
   bool _isLoading = false;
   bool _isSaving = false;
   String? _errorMessage;
@@ -41,13 +65,13 @@ class AccountsController extends ChangeNotifier {
     notifyListeners();
     try {
       _summary = await withRetry(
-        () => _repository.summary(messId, DateTime.now()),
+        () => _repository.summary(messId, _selectedMonth),
       );
       _summaryFromCache = false;
       _errorMessage = null;
-      OfflineCache.save('summary_$messId', _summary.toJson());
+      OfflineCache.save('summary_${messId}_$_monthKey', _summary.toJson());
     } catch (error) {
-      final cached = await OfflineCache.read('summary_$messId');
+      final cached = await OfflineCache.read('summary_${messId}_$_monthKey');
       if (cached is Map) {
         _summary = DashboardSummary.fromJson(Map<String, dynamic>.from(cached));
         _summaryFromCache = true;
@@ -169,13 +193,13 @@ class AccountsController extends ChangeNotifier {
   Future<DetailedMonth> detailedMonth(String messId) async {
     try {
       final value = await withRetry(
-        () => _repository.detailedMonth(messId, DateTime.now()),
+        () => _repository.detailedMonth(messId, _selectedMonth),
       );
       _detailedFromCache = false;
-      OfflineCache.save('detailed_$messId', value.toJson());
+      OfflineCache.save('detailed_${messId}_$_monthKey', value.toJson());
       return value;
     } catch (_) {
-      final cached = await OfflineCache.read('detailed_$messId');
+      final cached = await OfflineCache.read('detailed_${messId}_$_monthKey');
       if (cached is Map) {
         _detailedFromCache = true;
         notifyListeners();
@@ -201,15 +225,15 @@ class AccountsController extends ChangeNotifier {
   Future<List<MemberBalance>> memberBalances(String messId) async {
     try {
       final rows = await withRetry(
-        () => _repository.memberBalances(messId, DateTime.now()),
+        () => _repository.memberBalances(messId, _selectedMonth),
       );
       _balancesFromCache = false;
-      OfflineCache.save('balances_$messId', [
+      OfflineCache.save('balances_${messId}_$_monthKey', [
         for (final row in rows) row.toJson(),
       ]);
       return rows;
     } catch (_) {
-      final cached = await OfflineCache.read('balances_$messId');
+      final cached = await OfflineCache.read('balances_${messId}_$_monthKey');
       if (cached is List) {
         _balancesFromCache = true;
         notifyListeners();

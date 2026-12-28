@@ -2,6 +2,7 @@
 library;
 
 export 'app_card.dart';
+export 'confirm_dialog.dart';
 export 'app_loading_indicator.dart';
 export 'app_logo.dart';
 export 'app_primary_button.dart';
@@ -12,4 +13,5 @@ export 'error_state.dart';
 export 'form_guard.dart';
 export 'pressable_scale.dart';
 export 'section_heading.dart';
+export 'skeleton.dart';
 export 'user_avatar.dart';

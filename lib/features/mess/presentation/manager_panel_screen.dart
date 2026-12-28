@@ -49,6 +49,18 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   Future<void> _toggleMonth(BuildContext context) async {
     final closed = await accountsController.monthClosed(mess.id);
     if (!context.mounted) return;
+    final yes = await showConfirmDialog(
+      context,
+      icon: closed ? Icons.lock_open_outlined : Icons.lock_outline,
+      title: closed ? 'মাস খুলবেন?' : 'মাস বন্ধ করবেন?',
+      detail: mess.name,
+      warning: closed
+          ? 'আবার হিসাব যোগ ও বদলানো যাবে।'
+          : 'বন্ধ মাসে আর হিসাব যোগ বা বদলানো যাবে না।',
+      confirmLabel: closed ? 'খুলুন' : 'বন্ধ করুন',
+      confirmColor: closed ? AppColors.success : AppColors.error,
+    );
+    if (!yes || !context.mounted) return;
     final ok = await accountsController.setMonthStatus(mess.id, !closed);
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -222,7 +234,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.6,
-                  color: AppColors.textSecondary,
+                  color: Color(0xFF1C1917),
                 ),
               ),
             ),
@@ -244,80 +256,121 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                     ),
                   ],
                 ),
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    UserAvatar(
-                      name: request.requesterName,
-                      avatarUrl: request.requesterAvatarUrl,
-                      radius: 20,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            request.requesterName.isEmpty
-                                ? 'সদস্য'
-                                : request.requesterName,
-                            style: const TextStyle(
-                              fontSize: 15.5,
-                              fontWeight: FontWeight.w700,
-                            ),
+                    Row(
+                      children: [
+                        UserAvatar(
+                          name: request.requesterName,
+                          avatarUrl: request.requesterAvatarUrl,
+                          radius: 20,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                request.requesterName.isEmpty
+                                    ? 'সদস্য'
+                                    : request.requesterName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF1C1917),
+                                ),
+                              ),
+                              Text(
+                                '${_fmtDate(request.date)} — মিল '
+                                '${request.mealOn ? 'চালু (${request.quantity})' : 'বন্ধ'}'
+                                '${request.note == null ? '' : ' • ${request.note}'}',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  color: Color(0xFF1C1917),
+                                ),
+                              ),
+                            ],
                           ),
-                          Text(
-                            '${_fmtDate(request.date)} — মিল '
-                            '${request.mealOn ? 'চালু (${request.quantity})' : 'বন্ধ'}'
-                            '${request.note == null ? '' : ' • ${request.note}'}',
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                    IconButton(
-                      icon: const Icon(
-                        Icons.close_rounded,
-                        color: AppColors.error,
-                      ),
-                      tooltip: 'বাতিল করুন',
-                      onPressed: () async {
-                        final ok = await messController.decideMealRequest(
-                          mess.id,
-                          request.id,
-                          false,
-                        );
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                ok ? 'রিকুয়েস্ট বাতিল হয়েছে' : 'কাজটি হয়নি',
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: SizedBox(
+                            height: 50,
+                            child: FilledButton.icon(
+                              onPressed: () =>
+                                  _decideMeal(context, request, true),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: AppColors.success,
+                                foregroundColor: Colors.white,
+                                minimumSize: const Size(0, 48),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                textStyle: const TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              icon: const Icon(Icons.check_rounded, size: 19),
+                              label: const FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  'অনুমোদন করুন',
+                                  maxLines: 1,
+                                  softWrap: false,
+                                ),
                               ),
                             ),
-                          );
-                        }
-                      },
-                    ),
-                    FilledButton(
-                      onPressed: () async {
-                        final ok = await messController.decideMealRequest(
-                          mess.id,
-                          request.id,
-                          true,
-                        );
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                ok ? 'অনুমোদন হয়েছে' : 'কাজটি হয়নি',
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: SizedBox(
+                            height: 50,
+                            child: OutlinedButton.icon(
+                              onPressed: () =>
+                                  _decideMeal(context, request, false),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppColors.error,
+                                backgroundColor: AppColors.errorSoft,
+                                side: const BorderSide(color: AppColors.error),
+                                minimumSize: const Size(0, 48),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                textStyle: const TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              icon: const Icon(Icons.close_rounded, size: 19),
+                              label: const FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  'বাতিল করুন',
+                                  maxLines: 1,
+                                  softWrap: false,
+                                ),
                               ),
                             ),
-                          );
-                        }
-                      },
-                      child: const Text('অনুমোদন'),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -327,6 +380,40 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
         );
       },
     );
+  }
+
+  Future<void> _decideMeal(
+    BuildContext context,
+    MealRequest request,
+    bool approve,
+  ) async {
+    final yes = await showConfirmDialog(
+      context,
+      icon: approve ? Icons.check_rounded : Icons.close_rounded,
+      iconColor: approve ? AppColors.success : AppColors.error,
+      iconBackground: approve ? const Color(0xFFDCFCE7) : AppColors.errorSoft,
+      title: approve ? 'অনুমোদন করবেন?' : 'রিকুয়েস্ট বাতিল করবেন?',
+      detail: request.requesterName.isEmpty ? 'সদস্য' : request.requesterName,
+      confirmLabel: approve ? 'অনুমোদন করুন' : 'বাতিল করুন',
+      confirmColor: approve ? AppColors.success : AppColors.error,
+    );
+    if (!yes) return;
+    final ok = await messController.decideMealRequest(
+      mess.id,
+      request.id,
+      approve,
+    );
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            ok
+                ? (approve ? 'অনুমোদন হয়েছে' : 'রিকুয়েস্ট বাতিল হয়েছে')
+                : 'কাজটি হয়নি',
+          ),
+        ),
+      );
+    }
   }
 
   Widget _section(
@@ -353,7 +440,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
               fontSize: 12.5,
               fontWeight: FontWeight.w700,
               letterSpacing: 0.6,
-              color: AppColors.textSecondary,
+              color: Color(0xFF1C1917),
             ),
           ),
         ),
@@ -415,7 +502,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontSize: 12.5,
-                                color: AppColors.textSecondary,
+                                color: Color(0xFF1C1917),
                               ),
                             ),
                           ],
@@ -424,7 +511,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                       const Icon(
                         Icons.chevron_right,
                         size: 21,
-                        color: AppColors.textSecondary,
+                        color: Color(0xFF1C1917),
                       ),
                     ],
                   ),

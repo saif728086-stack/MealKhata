@@ -144,14 +144,37 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
           decoration: const InputDecoration(labelText: 'টাকার পরিমাণ'),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('না'),
-          ),
-          FilledButton(
-            onPressed: () =>
-                Navigator.pop(context, double.tryParse(controller.text)),
-            child: const Text('সেভ করুন'),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF1C1917),
+                    side: const BorderSide(color: AppColors.border),
+                    minimumSize: const Size(0, 52),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  child: const Text('বাতিল'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton(
+                  onPressed: () =>
+                      Navigator.pop(context, double.tryParse(controller.text)),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 52),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  child: const Text('সেভ করুন'),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -214,7 +237,7 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
+    final selected = widget.accountsController.selectedMonth;
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
@@ -229,13 +252,33 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      '${_monthNames[now.month - 1]} মাসের হিসাব',
+                      '${_monthNames[selected.month - 1]} ${selected.year} মাসের হিসাব',
                       style: const TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
                         color: Color(0xFF1C1917),
                       ),
                     ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.chevron_left),
+                    tooltip: 'আগের মাস',
+                    onPressed: () {
+                      if (widget.accountsController.changeMonth(-1)) {
+                        _reload();
+                      }
+                    },
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.chevron_right),
+                    tooltip: 'পরের মাস',
+                    onPressed: widget.accountsController.isCurrentMonth
+                        ? null
+                        : () {
+                            if (widget.accountsController.changeMonth(1)) {
+                              _reload();
+                            }
+                          },
                   ),
                   _pdfButton(),
                 ],
@@ -257,7 +300,10 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
                 future: _future,
                 builder: (context, snapshot) {
                   if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(child: CircularProgressIndicator());
+                    return const Padding(
+                      padding: EdgeInsets.all(18),
+                      child: ListSkeleton(),
+                    );
                   }
                   if (snapshot.hasError) {
                     return Center(
@@ -530,7 +576,7 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
         return const Text(
           '—',
           textAlign: TextAlign.center,
-          style: TextStyle(color: AppColors.textSecondary),
+          style: TextStyle(color: Color(0xFF1C1917)),
         );
       }
       return Column(
@@ -662,10 +708,7 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
           ),
           Text(
             _monthShort[date.month - 1],
-            style: const TextStyle(
-              fontSize: 12,
-              color: AppColors.textSecondary,
-            ),
+            style: const TextStyle(fontSize: 12, color: Color(0xFF1C1917)),
           ),
         ],
       ),

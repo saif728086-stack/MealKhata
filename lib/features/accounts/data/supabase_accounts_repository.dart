@@ -361,32 +361,71 @@ class SupabaseAccountsRepository implements AccountsRepository {
   @override
   Future<List<AccountEntry>> history(String messId) async {
     try {
-      final entries = <AccountEntry>[];
-      Future<void> load(String table, String title, String amountKey) async {
+      // Raw rows first, then one profiles lookup for all names
+      // (no FK embed: entry tables point at auth.users).
+      final raw = <(String, String, String, Map<String, dynamic>)>[];
+      Future<void> load(
+        String table,
+        String title,
+        String amountKey,
+        String ownerKey,
+      ) async {
         final rows = await _client
             .from(table)
-            .select('id, entry_date, $amountKey')
+            .select('id, entry_date, $amountKey, $ownerKey')
             .eq('mess_id', messId)
             .order('entry_date', ascending: false)
             .limit(50);
         for (final row in rows as List) {
-          final map = Map<String, dynamic>.from(row as Map);
-          entries.add(
-            AccountEntry(
-              id: map['id'] as String,
-              table: table,
-              title: title,
-              amount: (map[amountKey] as num).toDouble(),
-              date: map['entry_date'] as String,
-            ),
-          );
+          raw.add((
+            table,
+            title,
+            amountKey,
+            Map<String, dynamic>.from(row as Map),
+          ));
         }
       }
 
-      await load('meal_entries', 'মিল', 'quantity');
-      await load('bazar_entries', 'বাজার খরচ', 'amount');
-      await load('deposits', 'জমা', 'amount');
-      await load('expenses', 'অন্যান্য খরচ', 'amount');
+      await load('meal_entries', 'মিল', 'quantity', 'user_id');
+      await load('bazar_entries', 'বাজার খরচ', 'amount', 'buyer_id');
+      await load('deposits', 'জমা', 'amount', 'user_id');
+      await load('expenses', 'অন্যান্য খরচ', 'amount', 'created_by');
+
+      String? ownerOf(String table, Map<String, dynamic> map) =>
+          (table == 'bazar_entries'
+                  ? map['buyer_id']
+                  : table == 'expenses'
+                  ? map['created_by']
+                  : map['user_id'])
+              as String?;
+
+      final ids = <String>{
+        for (final (table, _, _, map) in raw)
+          if (ownerOf(table, map) != null) ownerOf(table, map)!,
+      };
+      final names = <String, String>{};
+      if (ids.isNotEmpty) {
+        final profiles = await _client
+            .from('profiles')
+            .select('id, full_name')
+            .inFilter('id', ids.toList());
+        for (final profile in profiles) {
+          names[profile['id'] as String] =
+              (profile['full_name'] as String?) ?? '';
+        }
+      }
+
+      final entries = [
+        for (final (table, title, amountKey, map) in raw)
+          AccountEntry(
+            id: map['id'] as String,
+            table: table,
+            title: title,
+            amount: (map[amountKey] as num).toDouble(),
+            date: map['entry_date'] as String,
+            memberName: names[ownerOf(table, map)] ?? 'সদস্য',
+          ),
+      ];
       entries.sort((a, b) => b.date.compareTo(a.date));
       return entries;
     } catch (error) {
@@ -523,10 +562,15 @@ class MockAccountsRepository implements AccountsRepository {
   DashboardSummary value = const DashboardSummary();
   DetailedMonth detailedValue = const DetailedMonth();
   int addCalls = 0;
+  DateTime? lastSummaryMonth;
+  DateTime? lastDetailedMonth;
+  DateTime? lastBalancesMonth;
 
   @override
-  Future<DetailedMonth> detailedMonth(String messId, DateTime month) async =>
-      detailedValue;
+  Future<DetailedMonth> detailedMonth(String messId, DateTime month) async {
+    lastDetailedMonth = month;
+    return detailedValue;
+  }
 
   @override
   Future<void> updateEntryAmount(
@@ -536,8 +580,10 @@ class MockAccountsRepository implements AccountsRepository {
   ) async => addCalls++;
 
   @override
-  Future<DashboardSummary> summary(String messId, DateTime month) async =>
-      value;
+  Future<DashboardSummary> summary(String messId, DateTime month) async {
+    lastSummaryMonth = month;
+    return value;
+  }
 
   @override
   Future<List<AccountEntry>> history(String messId) async => const [];
@@ -549,7 +595,10 @@ class MockAccountsRepository implements AccountsRepository {
   Future<List<MemberBalance>> memberBalances(
     String messId,
     DateTime month,
-  ) async => const [];
+  ) async {
+    lastBalancesMonth = month;
+    return const [];
+  }
 
   @override
   Future<bool> monthClosed(String messId, DateTime month) async => false;

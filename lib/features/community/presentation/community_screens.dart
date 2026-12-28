@@ -221,7 +221,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         SizedBox(height: 4),
                         Text(
                           'মেসের আড্ডা হোক জমজমাট! সদস্যদের মেসেজ দিন 👋',
-                          style: TextStyle(color: AppColors.textSecondary),
+                          style: TextStyle(color: Color(0xFF1C1917)),
                         ),
                       ],
                     ),
@@ -276,7 +276,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                   fontSize: 11,
                                   color: mine
                                       ? const Color(0xFFFFEDD5)
-                                      : AppColors.textSecondary,
+                                      : Color(0xFF1C1917),
                                 ),
                               ),
                             ],
@@ -474,6 +474,18 @@ class _DutyScreenState extends State<DutyScreen> {
                         IconButton(
                           icon: const Icon(Icons.delete_outline),
                           onPressed: () async {
+                            final yes = await showConfirmDialog(
+                              context,
+                              icon: Icons.delete_outline,
+                              iconColor: AppColors.error,
+                              iconBackground: AppColors.errorSoft,
+                              title: 'ডিউটি মুছবেন?',
+                              detail:
+                                  '${_nameMap[row['user_id']] ?? 'সদস্য'} — ${row['duty_date']}',
+                              confirmLabel: 'মুছে ফেলুন',
+                              confirmColor: AppColors.error,
+                            );
+                            if (!yes) return;
                             await _db
                                 .from('bazar_duties')
                                 .delete()
@@ -563,13 +575,36 @@ class _NoticeScreenState extends State<NoticeScreen> {
           ],
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('বাদ দিন'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('দিন'),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF1C1917),
+                    side: const BorderSide(color: AppColors.border),
+                    minimumSize: const Size(0, 52),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  child: const Text('বাদ দিন'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 52),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  child: const Text('দিন'),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -653,7 +688,7 @@ class _NoticeScreenState extends State<NoticeScreen> {
                         _time(row['created_at'] as String),
                         style: const TextStyle(
                           fontSize: 12,
-                          color: AppColors.textSecondary,
+                          color: Color(0xFF1C1917),
                         ),
                       ),
                     ],
@@ -754,104 +789,113 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 child: Text(
                   'এখনো কোনো notification নেই।\nমিল, বাজার, জমা বা খরচ যোগ হলেই এখানে দেখা যাবে।',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.textSecondary),
+                  style: TextStyle(color: Color(0xFF1C1917)),
                 ),
               ),
             );
           }
-          return ListView.builder(
-            key: const PageStorageKey('notifications'),
-            padding: const EdgeInsets.all(16),
-            itemCount: rows.length,
-            itemBuilder: (context, i) {
-              final row = rows[i];
-              final (emoji, circleColor, kindLabel) = _style(row.kind);
-              return Container(
-                margin: const EdgeInsets.only(bottom: 12),
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF1F1F1),
-                  borderRadius: BorderRadius.circular(26),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x0F292524),
-                      blurRadius: 14,
-                      offset: Offset(0, 5),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          width: 58,
-                          height: 58,
-                          decoration: BoxDecoration(
-                            color: circleColor,
-                            shape: BoxShape.circle,
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            emoji,
-                            style: const TextStyle(fontSize: 27),
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                row.body,
-                                style: const TextStyle(
-                                  fontSize: 15.5,
-                                  height: 1.4,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.notifications_none,
-                          size: 15,
-                          color: AppColors.textSecondary,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          kindLabel,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                        const Spacer(),
-                        const Icon(
-                          Icons.schedule,
-                          size: 15,
-                          color: AppColors.textSecondary,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          _when(row.createdAt),
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              );
+          return RefreshIndicator(
+            color: AppColors.primary,
+            onRefresh: () async {
+              final f = widget.accountsController.notifications(widget.mess.id);
+              setState(() => _future = f);
+              await f;
             },
+            child: ListView.builder(
+              physics: const AlwaysScrollableScrollPhysics(),
+              key: const PageStorageKey('notifications'),
+              padding: const EdgeInsets.all(16),
+              itemCount: rows.length,
+              itemBuilder: (context, i) {
+                final row = rows[i];
+                final (emoji, circleColor, kindLabel) = _style(row.kind);
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF1F1F1),
+                    borderRadius: BorderRadius.circular(26),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x0F292524),
+                        blurRadius: 14,
+                        offset: Offset(0, 5),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: 58,
+                            height: 58,
+                            decoration: BoxDecoration(
+                              color: circleColor,
+                              shape: BoxShape.circle,
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              emoji,
+                              style: const TextStyle(fontSize: 27),
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  row.body,
+                                  style: const TextStyle(
+                                    fontSize: 15.5,
+                                    height: 1.4,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.notifications_none,
+                            size: 15,
+                            color: Color(0xFF1C1917),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            kindLabel,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF1C1917),
+                            ),
+                          ),
+                          const Spacer(),
+                          const Icon(
+                            Icons.schedule,
+                            size: 15,
+                            color: Color(0xFF1C1917),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            _when(row.createdAt),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF1C1917),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
           );
         },
       ),
@@ -942,7 +986,7 @@ class HelpScreen extends StatelessWidget {
                 const SizedBox(height: 6),
                 const Text(
                   'কোনো সমস্যা বা পরামর্শ থাকলে mail করুন:',
-                  style: TextStyle(color: AppColors.textSecondary),
+                  style: TextStyle(color: Color(0xFF1C1917)),
                 ),
                 const SizedBox(height: 10),
                 Row(
@@ -1002,7 +1046,7 @@ class HelpScreen extends StatelessWidget {
                   Text(
                     item.$2,
                     style: const TextStyle(
-                      color: AppColors.textSecondary,
+                      color: Color(0xFF1C1917),
                       height: 1.45,
                     ),
                   ),

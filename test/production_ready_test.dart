@@ -258,7 +258,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('বাজার'), findsOneWidget);
+    expect(find.text('বাজার — rafi'), findsOneWidget);
 
     // Warning popup first: cancel keeps the entry.
     await tester.tap(find.byIcon(Icons.delete_outline));
@@ -266,7 +266,7 @@ void main() {
     expect(find.text('মুছে ফেলবেন?'), findsOneWidget);
     await tester.tap(find.text('বাতিল'));
     await tester.pumpAndSettle();
-    expect(find.text('বাজার'), findsOneWidget);
+    expect(find.text('বাজার — rafi'), findsOneWidget);
     expect(repository.addCalls, 0);
 
     // Confirm: hidden with undo snackbar.
@@ -277,12 +277,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 400));
     // Hidden immediately, but not deleted yet; undo restores it.
-    expect(find.text('বাজার'), findsNothing);
+    expect(find.text('বাজার — rafi'), findsNothing);
     expect(find.text('ফিরিয়ে আনুন'), findsOneWidget);
     expect(repository.addCalls, 0);
     await tester.tap(find.text('ফিরিয়ে আনুন'));
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('বাজার'), findsOneWidget);
+    expect(find.text('বাজার — rafi'), findsOneWidget);
     expect(repository.addCalls, 0);
   });
   testWidgets('login scenic header + google coming-soon dialog', (
@@ -318,6 +318,7 @@ class _HistoryRepository extends MockAccountsRepository {
       title: 'বাজার',
       amount: 500,
       date: '2026-12-05',
+      memberName: 'rafi',
     ),
   ];
 }

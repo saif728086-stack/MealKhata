@@ -88,14 +88,20 @@ void main() {
       expect(find.text('বাতিল করুন'), findsNWidgets(2));
       expect(tester.takeException(), isNull);
 
-      // Approve removes that request and refreshes the lists.
+      // Approve asks for confirmation first, then removes it.
       await tester.tap(find.text('অনুমোদন করুন').first);
+      await tester.pumpAndSettle();
+      expect(find.text('অনুমোদন করবেন?'), findsOneWidget);
+      await tester.tap(find.text('অনুমোদন করুন').last);
       await tester.pumpAndSettle();
       expect(find.text('saif hasan'), findsNothing);
       expect(controller.pendingMembers.length, 1);
 
-      // Reject removes the other request.
+      // Reject also confirms first, then removes the request.
       await tester.tap(find.text('বাতিল করুন').first);
+      await tester.pumpAndSettle();
+      expect(find.text('অনুরোধ বাতিল করবেন?'), findsOneWidget);
+      await tester.tap(find.text('বাতিল করুন').last);
       await tester.pumpAndSettle();
       expect(controller.pendingMembers, isEmpty);
       expect(find.text('অনুমোদন করুন'), findsNothing);

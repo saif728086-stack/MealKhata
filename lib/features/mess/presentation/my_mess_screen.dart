@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/theme/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../core/widgets/widgets.dart';
 import 'mess_action_button.dart';
@@ -43,10 +44,93 @@ class _MyMessScreenState extends State<MyMessScreen> {
               key: const PageStorageKey('my-mess'),
               padding: const EdgeInsets.all(AppSpacing.screenPadding),
               children: [
-                if (controller.isLoadingMesses)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: AppSpacing.xxxl),
-                    child: AppLoadingIndicator(),
+                if (!controller.hasLoadedMesses ||
+                    (controller.isLoadingMesses &&
+                        controller.myMesses.isEmpty &&
+                        controller.pendingRequest == null))
+                  const ListSkeleton(count: 3)
+                else if (controller.myMesses.isEmpty &&
+                    controller.pendingRequest != null)
+                  AppCard(
+                    padding: const EdgeInsets.all(AppSpacing.xl),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 64,
+                          height: 64,
+                          decoration: const BoxDecoration(
+                            color: AppColors.primarySoft,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.hourglass_top_rounded,
+                            size: 30,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'আপনি ইতিমধ্যে একটি মেসে যোগ দেওয়ার '
+                          'অনুরোধ করেছেন',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            height: 1.4,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 14,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.primarySoft,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Text(
+                            controller.pendingRequest!.name,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'ম্যানেজারের অনুমোদনের অপেক্ষায়',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Color(0xFF1C1917),
+                            height: 1.45,
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        AppSecondaryButton(
+                          label: 'অনুরোধ বাতিল করুন',
+                          icon: Icons.close,
+                          onPressed: () async {
+                            final yes = await showConfirmDialog(
+                              context,
+                              icon: Icons.close_rounded,
+                              iconColor: AppColors.error,
+                              iconBackground: AppColors.errorSoft,
+                              title: 'অনুরোধ বাতিল করবেন?',
+                              detail: controller.pendingRequest!.name,
+                              warning: 'যোগ দেওয়ার অনুরোধ বাতিল হয়ে যাবে।',
+                              confirmLabel: 'বাতিল করুন',
+                              confirmColor: AppColors.error,
+                            );
+                            if (!yes) return;
+                            await controller.cancelJoinRequest();
+                            await controller.loadMyMesses();
+                          },
+                        ),
+                      ],
+                    ),
                   )
                 else if (controller.myMesses.isEmpty)
                   const AppCard(
@@ -77,8 +161,13 @@ class _MyMessScreenState extends State<MyMessScreen> {
                     onPressed: controller.loadMyMesses,
                   ),
                 ],
-                const SizedBox(height: AppSpacing.xxl),
-                MessActionButton(controller: controller),
+                // While a join request is pending, creating or
+                // joining another mess is blocked server-side,
+                // so the button is hidden.
+                if (controller.pendingRequest == null) ...[
+                  const SizedBox(height: AppSpacing.xxl),
+                  MessActionButton(controller: controller),
+                ],
               ],
             );
           },

@@ -93,7 +93,7 @@ class _MessDetailsScreenState extends State<MessDetailsScreen> {
                                   '${mess.myRole?.labelBn ?? 'সদস্য'}',
                                   style: const TextStyle(
                                     fontSize: 13,
-                                    color: AppColors.textSecondary,
+                                    color: Color(0xFF1C1917),
                                   ),
                                 ),
                               ],
@@ -207,7 +207,7 @@ class _MessDetailsScreenState extends State<MessDetailsScreen> {
                                     'account না থাকলেও শুধু নাম দিয়ে যোগ করুন',
                                     style: TextStyle(
                                       fontSize: 12.5,
-                                      color: AppColors.textSecondary,
+                                      color: Color(0xFF1C1917),
                                     ),
                                   ),
                                 ],
@@ -246,18 +246,14 @@ class _MessDetailsScreenState extends State<MessDetailsScreen> {
                         const SizedBox(height: 12),
                         Text(
                           'ঠিকানা: ${mess.address}',
-                          style: const TextStyle(
-                            color: AppColors.textSecondary,
-                          ),
+                          style: const TextStyle(color: Color(0xFF1C1917)),
                         ),
                       ],
                       if (mess.description != null) ...[
                         const SizedBox(height: 4),
                         Text(
                           mess.description!,
-                          style: const TextStyle(
-                            color: AppColors.textSecondary,
-                          ),
+                          style: const TextStyle(color: Color(0xFF1C1917)),
                         ),
                       ],
                     ],
