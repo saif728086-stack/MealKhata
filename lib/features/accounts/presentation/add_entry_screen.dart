@@ -69,6 +69,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
   final _expenseNoteController = TextEditingController();
   late EntryKind _kind = widget.kind;
   late DateTime _date = widget.initialDate ?? DateTime.now();
+  late final DateTime _initialDate = _date;
   String? _memberId;
   String? _buyerId;
   bool _depositAsBuyer = false;
@@ -80,9 +81,48 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
   @override
   void initState() {
     super.initState();
+    for (final controller in [
+      _amountController,
+      _noteController,
+      _expenseNoteController,
+    ]) {
+      controller.addListener(_onFieldChanged);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       widget.messController.loadMembers(widget.mess.id);
     });
+  }
+
+  void _onFieldChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// Anything typed/picked but not saved yet.
+  bool get _isDirty =>
+      _amountController.text.trim().isNotEmpty ||
+      _noteController.text.trim().isNotEmpty ||
+      _expenseNoteController.text.trim().isNotEmpty ||
+      _memberId != null ||
+      _depositAsBuyer ||
+      _sharesTouched ||
+      _meals.values.any((parts) => parts.any((v) => v > 0)) ||
+      _date.year != _initialDate.year ||
+      _date.month != _initialDate.month ||
+      _date.day != _initialDate.day;
+
+  /// Why the submit button is disabled, or null when it can save.
+  String? get _disabledReason {
+    if (widget.accountsController.isSaving) return 'সেভ হচ্ছে...';
+    if (_kind == EntryKind.meal) {
+      final anyMeal = _meals.values.any((parts) => parts.any((v) => v > 0));
+      return anyMeal ? null : 'অন্তত একজনের মিল বসান';
+    }
+    final amount = double.tryParse(_amountController.text.trim()) ?? 0;
+    if (amount <= 0) return 'পরিমাণ দিন';
+    if (_kind == EntryKind.deposit && _memberId == null) {
+      return 'মেম্বারের নাম সিলেক্ট করুন';
+    }
+    return null;
   }
 
   @override
@@ -552,27 +592,39 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
     );
   }
 
-  Widget _submitButton(String label) => SizedBox(
-    width: double.infinity,
-    height: 62,
-    child: FilledButton(
-      onPressed: widget.accountsController.isSaving ? null : _submit,
-      style: FilledButton.styleFrom(
-        backgroundColor: AppColors.primary,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+  Widget _submitButton(String label) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      SizedBox(
+        width: double.infinity,
+        height: 62,
+        child: FilledButton(
+          onPressed: _disabledReason == null ? _submit : null,
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.primary,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+            ),
+            textStyle: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          child: widget.accountsController.isSaving
+              ? const SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.6,
+                    color: Colors.white,
+                  ),
+                )
+              : Text(label),
+        ),
       ),
-      child: widget.accountsController.isSaving
-          ? const SizedBox(
-              width: 24,
-              height: 24,
-              child: CircularProgressIndicator(
-                strokeWidth: 2.6,
-                color: Colors.white,
-              ),
-            )
-          : Text(label),
-    ),
+      if (_disabledReason != null && !widget.accountsController.isSaving)
+        DisabledReason(reason: _disabledReason!),
+    ],
   );
 
   // ---------- meal ----------
@@ -881,83 +933,91 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
   Widget build(BuildContext context) {
     final isExpenseScreen =
         widget.kind == EntryKind.bazar || widget.kind == EntryKind.expense;
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: ListenableBuilder(
-          listenable: Listenable.merge([
-            widget.accountsController,
-            widget.messController,
-          ]),
-          builder: (context, _) {
-            final members = widget.messController.members;
-            if (_buyerId == null && members.isNotEmpty) {
-              _buyerId = members.first.id;
-            }
-            if (!_sharesTouched && members.isNotEmpty) {
-              _shareIds
-                ..clear()
-                ..addAll(members.map((m) => m.id));
-            }
-            final amount = double.tryParse(_amountController.text.trim()) ?? 0;
-            return Form(
-              key: _formKey,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
-                children: [
-                  Row(
-                    children: [
-                      Material(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        child: InkWell(
+    return UnsavedChangesGuard(
+      isDirty: () => _isDirty,
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: SafeArea(
+          child: ListenableBuilder(
+            listenable: Listenable.merge([
+              widget.accountsController,
+              widget.messController,
+            ]),
+            builder: (context, _) {
+              final members = widget.messController.members;
+              if (_buyerId == null && members.isNotEmpty) {
+                _buyerId = members.first.id;
+              }
+              if (!_sharesTouched && members.isNotEmpty) {
+                _shareIds
+                  ..clear()
+                  ..addAll(members.map((m) => m.id));
+              }
+              final amount =
+                  double.tryParse(_amountController.text.trim()) ?? 0;
+              return Form(
+                autovalidateMode: AutovalidateMode.onUserInteraction,
+                key: _formKey,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
+                  children: [
+                    Row(
+                      children: [
+                        Material(
+                          color: Colors.white,
                           borderRadius: BorderRadius.circular(16),
-                          onTap: () => Navigator.of(context).maybePop(),
-                          child: const SizedBox(
-                            width: 52,
-                            height: 52,
-                            child: Icon(
-                              Icons.arrow_back,
-                              color: Color(0xFF1C1917),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(16),
+                            onTap: () => Navigator.of(context).maybePop(),
+                            child: const SizedBox(
+                              width: 52,
+                              height: 52,
+                              child: Icon(
+                                Icons.arrow_back,
+                                color: Color(0xFF1C1917),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 16),
-                      Text(
-                        _kind.title,
-                        style: const TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF1C1917),
+                        const SizedBox(width: 16),
+                        Text(
+                          _kind.title,
+                          style: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF1C1917),
+                          ),
                         ),
+                      ],
+                    ),
+                    const SizedBox(height: 22),
+                    if (isExpenseScreen) ...[
+                      _tabs(),
+                      const SizedBox(height: 20),
+                    ],
+                    if (_kind == EntryKind.meal) _mealForm(members),
+                    if (_kind == EntryKind.bazar) ..._bazarForm(members),
+                    if (_kind == EntryKind.expense)
+                      ..._expenseForm(members, amount),
+                    if (_kind == EntryKind.deposit) ..._depositForm(members),
+                    if (widget.accountsController.errorMessage != null) ...[
+                      const SizedBox(height: 16),
+                      Text(
+                        widget.accountsController.errorMessage!,
+                        style: const TextStyle(color: AppColors.error),
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 22),
-                  if (isExpenseScreen) ...[_tabs(), const SizedBox(height: 20)],
-                  if (_kind == EntryKind.meal) _mealForm(members),
-                  if (_kind == EntryKind.bazar) ..._bazarForm(members),
-                  if (_kind == EntryKind.expense)
-                    ..._expenseForm(members, amount),
-                  if (_kind == EntryKind.deposit) ..._depositForm(members),
-                  if (widget.accountsController.errorMessage != null) ...[
-                    const SizedBox(height: 16),
-                    Text(
-                      widget.accountsController.errorMessage!,
-                      style: const TextStyle(color: AppColors.error),
-                    ),
+                    const SizedBox(height: 26),
+                    _submitButton(switch (_kind) {
+                      EntryKind.meal => 'মিল যুক্ত করুন',
+                      EntryKind.deposit => 'টাকা জমা করুন',
+                      _ => 'খরচ যুক্ত করুন',
+                    }),
                   ],
-                  const SizedBox(height: 26),
-                  _submitButton(switch (_kind) {
-                    EntryKind.meal => 'মিল যুক্ত করুন',
-                    EntryKind.deposit => 'টাকা জমা করুন',
-                    _ => 'খরচ যুক্ত করুন',
-                  }),
-                ],
-              ),
-            );
-          },
+                ),
+              );
+            },
+          ),
         ),
       ),
     );

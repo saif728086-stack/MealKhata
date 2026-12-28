@@ -45,6 +45,20 @@ class DashboardSummary {
       myBalance: num_('my_balance'),
     );
   }
+
+  Map<String, dynamic> toJson() => {
+    'member_count': memberCount,
+    'total_meals': totalMeals,
+    'total_bazar': totalBazar,
+    'total_deposits': totalDeposits,
+    'total_expenses': totalExpenses,
+    'meal_rate': mealRate,
+    'mess_balance': messBalance,
+    'my_meals': myMeals,
+    'my_deposits': myDeposits,
+    'my_cost': myCost,
+    'my_balance': myBalance,
+  };
 }
 
 /// Pure calculation used by tests and previews; the server RPC
@@ -110,6 +124,28 @@ class MemberBalance {
   final double cost;
   final double balance;
   final String? avatarUrl;
+
+  Map<String, dynamic> toJson() => {
+    'user_id': userId,
+    'name': name,
+    'role': role,
+    'meals': meals,
+    'deposits': deposits,
+    'cost': cost,
+    'balance': balance,
+    'avatar_url': avatarUrl,
+  };
+
+  factory MemberBalance.fromJson(Map<String, dynamic> json) => MemberBalance(
+    userId: json['user_id'] as String? ?? '',
+    name: json['name'] as String? ?? '',
+    role: json['role'] as String? ?? 'member',
+    meals: (json['meals'] as num?)?.toDouble() ?? 0,
+    deposits: (json['deposits'] as num?)?.toDouble() ?? 0,
+    cost: (json['cost'] as num?)?.toDouble() ?? 0,
+    balance: (json['balance'] as num?)?.toDouble() ?? 0,
+    avatarUrl: json['avatar_url'] as String?,
+  );
 }
 
 /// One member's meal for one day, split by সকাল/দুপুর/রাত.
@@ -164,6 +200,28 @@ class MealDayEntry {
   final double dinner;
   final double quantity;
   double get total => quantity > 0 ? quantity : breakfast + lunch + dinner;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'user_id': userId,
+    'name': name,
+    'date': date.toIso8601String(),
+    'breakfast': breakfast,
+    'lunch': lunch,
+    'dinner': dinner,
+    'quantity': quantity,
+  };
+
+  factory MealDayEntry.fromJson(Map<String, dynamic> json) => MealDayEntry(
+    id: json['id'] as String? ?? '',
+    userId: json['user_id'] as String? ?? '',
+    name: json['name'] as String? ?? '',
+    date: DateTime.tryParse(json['date'] as String? ?? '') ?? DateTime.now(),
+    breakfast: (json['breakfast'] as num?)?.toDouble() ?? 0,
+    lunch: (json['lunch'] as num?)?.toDouble() ?? 0,
+    dinner: (json['dinner'] as num?)?.toDouble() ?? 0,
+    quantity: (json['quantity'] as num?)?.toDouble() ?? 0,
+  );
 }
 
 class DepositEntry {
@@ -181,6 +239,24 @@ class DepositEntry {
   final double amount;
   final DateTime date;
   final String? note;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'user_id': userId,
+    'name': name,
+    'amount': amount,
+    'date': date.toIso8601String(),
+    'note': note,
+  };
+
+  factory DepositEntry.fromJson(Map<String, dynamic> json) => DepositEntry(
+    id: json['id'] as String? ?? '',
+    userId: json['user_id'] as String? ?? '',
+    name: json['name'] as String? ?? '',
+    amount: (json['amount'] as num?)?.toDouble() ?? 0,
+    date: DateTime.tryParse(json['date'] as String? ?? '') ?? DateTime.now(),
+    note: json['note'] as String?,
+  );
 }
 
 class BazarEntry {
@@ -198,6 +274,24 @@ class BazarEntry {
   final double amount;
   final DateTime date;
   final String? note;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'buyer_id': buyerId,
+    'buyer_name': buyerName,
+    'amount': amount,
+    'date': date.toIso8601String(),
+    'note': note,
+  };
+
+  factory BazarEntry.fromJson(Map<String, dynamic> json) => BazarEntry(
+    id: json['id'] as String? ?? '',
+    buyerId: json['buyer_id'] as String? ?? '',
+    buyerName: json['buyer_name'] as String? ?? '',
+    amount: (json['amount'] as num?)?.toDouble() ?? 0,
+    date: DateTime.tryParse(json['date'] as String? ?? '') ?? DateTime.now(),
+    note: json['note'] as String?,
+  );
 }
 
 class ExpenseEntry {
@@ -218,6 +312,29 @@ class ExpenseEntry {
   final List<String> shareUserIds;
   final List<String> shareNames;
   bool get isSingle => shareUserIds.length == 1;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'amount': amount,
+    'category': category,
+    'date': date.toIso8601String(),
+    'share_user_ids': shareUserIds,
+    'share_names': shareNames,
+  };
+
+  factory ExpenseEntry.fromJson(Map<String, dynamic> json) => ExpenseEntry(
+    id: json['id'] as String? ?? '',
+    amount: (json['amount'] as num?)?.toDouble() ?? 0,
+    category: json['category'] as String? ?? 'অন্যান্য',
+    date: DateTime.tryParse(json['date'] as String? ?? '') ?? DateTime.now(),
+    shareUserIds: [
+      for (final v in (json['share_user_ids'] as List? ?? const []))
+        v.toString(),
+    ],
+    shareNames: [
+      for (final v in (json['share_names'] as List? ?? const [])) v.toString(),
+    ],
+  );
 }
 
 /// Everything the বিস্তারিত হিসাব screen shows for one month.
@@ -232,6 +349,26 @@ class DetailedMonth {
   final List<DepositEntry> deposits;
   final List<BazarEntry> bazars;
   final List<ExpenseEntry> expenses;
+
+  Map<String, dynamic> toJson() => {
+    'meals': [for (final e in meals) e.toJson()],
+    'deposits': [for (final e in deposits) e.toJson()],
+    'bazars': [for (final e in bazars) e.toJson()],
+    'expenses': [for (final e in expenses) e.toJson()],
+  };
+
+  factory DetailedMonth.fromJson(Map<String, dynamic> json) {
+    List<Map<String, dynamic>> rows(String key) => [
+      for (final v in (json[key] as List? ?? const []))
+        if (v is Map) Map<String, dynamic>.from(v),
+    ];
+    return DetailedMonth(
+      meals: [for (final r in rows('meals')) MealDayEntry.fromJson(r)],
+      deposits: [for (final r in rows('deposits')) DepositEntry.fromJson(r)],
+      bazars: [for (final r in rows('bazars')) BazarEntry.fromJson(r)],
+      expenses: [for (final r in rows('expenses')) ExpenseEntry.fromJson(r)],
+    );
+  }
 }
 
 abstract interface class AccountsRepository {

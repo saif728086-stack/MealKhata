@@ -15,7 +15,7 @@ import 'mess_controller.dart';
 /// Matches Rayhan's reference (2026-12-28): back box, pill tabs
 /// "সকল মেম্বার লিস্ট" | "নতুন মেম্বার যুক্ত", name + optional email,
 /// role chips, big orange button. Cream/orange theme.
-class MessMembersScreen extends StatelessWidget {
+class MessMembersScreen extends StatefulWidget {
   const MessMembersScreen({
     super.key,
     required this.mess,
@@ -30,11 +30,33 @@ class MessMembersScreen extends StatelessWidget {
   final int initialTab;
 
   @override
+  State<MessMembersScreen> createState() => _MessMembersScreenState();
+}
+
+class _MessMembersScreenState extends State<MessMembersScreen> {
+  final ValueNotifier<bool> _dirty = ValueNotifier(false);
+
+  @override
+  void dispose() {
+    _dirty.dispose();
+    super.dispose();
+  }
+
+  Future<void> _back() async {
+    if (_dirty.value) {
+      final leave = await confirmDiscardChanges(context);
+      if (!leave || !mounted) return;
+    }
+    Navigator.of(context).pop();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
         child: ListView(
+          key: const PageStorageKey('mess-members'),
           padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
           children: [
             Row(
@@ -58,7 +80,7 @@ class MessMembersScreen extends StatelessWidget {
                       Icons.arrow_back,
                       color: Color(0xFF1C1917),
                     ),
-                    onPressed: () => Navigator.of(context).pop(),
+                    onPressed: _back,
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -74,10 +96,11 @@ class MessMembersScreen extends StatelessWidget {
             ),
             const SizedBox(height: 22),
             MessMembersBody(
-              mess: mess,
-              controller: controller,
-              accountsController: accountsController,
-              initialTab: initialTab,
+              mess: widget.mess,
+              controller: widget.controller,
+              accountsController: widget.accountsController,
+              initialTab: widget.initialTab,
+              dirtyNotifier: _dirty,
             ),
           ],
         ),
@@ -97,6 +120,7 @@ class MessMembersBody extends StatefulWidget {
     this.showInvite = true,
     this.showTabs = true,
     this.initialTab = 0,
+    this.dirtyNotifier,
   });
 
   final Mess mess;
@@ -105,6 +129,10 @@ class MessMembersBody extends StatefulWidget {
   final bool showInvite;
   final bool showTabs;
   final int initialTab;
+
+  /// Reports unsaved add-form input to the hosting screen so its
+  /// back button can ask before leaving.
+  final ValueNotifier<bool>? dirtyNotifier;
 
   @override
   State<MessMembersBody> createState() => _MessMembersBodyState();
@@ -117,6 +145,7 @@ class _MessMembersBodyState extends State<MessMembersBody> {
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   bool _emailEdited = false;
+  bool _nameTouched = false;
   final Set<String> _permissionBusy = {};
   final String _fallbackSlug = 'member${1000 + Random().nextInt(9000)}';
 
@@ -129,8 +158,24 @@ class _MessMembersBodyState extends State<MessMembersBody> {
   }
 
   void _onNameChanged(String value) {
+    _nameTouched = true;
+    setState(() {});
     if (_emailEdited) return;
     _emailController.text = value.trim().isEmpty ? '' : _defaultEmail(value);
+  }
+
+  /// Add-member form has unsaved input.
+  bool get _isDirty =>
+      _nameController.text.trim().isNotEmpty ||
+      _emailEdited ||
+      _role != MessRole.member;
+
+  /// Why the add button is disabled, or null when it can save.
+  String? get _disabledReason {
+    if (_saving) return 'যোগ হচ্ছে...';
+    if (_nameController.text.trim().isEmpty) return 'নাম লিখুন';
+    if (_emailError != null) return 'সঠিক email লিখুন';
+    return null;
   }
 
   @override
@@ -269,21 +314,30 @@ class _MessMembersBodyState extends State<MessMembersBody> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (widget.showTabs) ...[
-          Row(
-            children: [
-              Expanded(child: _pillTab(0, 'সকল মেম্বার লিস্ট')),
-              const SizedBox(width: 12),
-              Expanded(child: _pillTab(1, 'নতুন মেম্বার যুক্ত')),
-            ],
-          ),
-          const SizedBox(height: 24),
+    final dirty = _tab == 1 && _isDirty;
+    if (widget.dirtyNotifier != null && widget.dirtyNotifier!.value != dirty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        widget.dirtyNotifier!.value = dirty;
+      });
+    }
+    return UnsavedChangesGuard(
+      isDirty: () => _tab == 1 && _isDirty,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (widget.showTabs) ...[
+            Row(
+              children: [
+                Expanded(child: _pillTab(0, 'সকল মেম্বার লিস্ট')),
+                const SizedBox(width: 12),
+                Expanded(child: _pillTab(1, 'নতুন মেম্বার যুক্ত')),
+              ],
+            ),
+            const SizedBox(height: 24),
+          ],
+          if (_tab == 0) _memberList() else _addForm(),
         ],
-        if (_tab == 0) _memberList() else _addForm(),
-      ],
+      ),
     );
   }
 
@@ -365,6 +419,32 @@ class _MessMembersBodyState extends State<MessMembersBody> {
     );
   }
 
+  Widget _fieldError(String? message) => message == null
+      ? const SizedBox.shrink()
+      : Padding(
+          padding: const EdgeInsets.only(top: 8, left: 4),
+          child: Text(
+            message,
+            style: const TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.error,
+            ),
+          ),
+        );
+
+  String? get _nameError => _nameTouched && _nameController.text.trim().isEmpty
+      ? 'মেম্বারের নাম লিখুন'
+      : null;
+
+  String? get _emailError {
+    if (!_emailEdited) return null;
+    final email = _emailController.text.trim();
+    if (email.isEmpty) return null;
+    final ok = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email);
+    return ok ? null : 'সঠিক email লিখুন';
+  }
+
   Widget _addForm() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -375,6 +455,7 @@ class _MessMembersBodyState extends State<MessMembersBody> {
           hint: 'Md Karim',
           onChanged: _onNameChanged,
         ),
+        _fieldError(_nameError),
         const SizedBox(height: 20),
         _label('মেম্বারের ইমেইল এড্রেস'),
         _field(
@@ -382,8 +463,9 @@ class _MessMembersBodyState extends State<MessMembersBody> {
           hint: 'apu@gmail.com',
           keyboardType: TextInputType.emailAddress,
           suffixIcon: Icons.edit_outlined,
-          onChanged: (_) => _emailEdited = true,
+          onChanged: (_) => setState(() => _emailEdited = true),
         ),
+        _fieldError(_emailError),
         const SizedBox(height: 10),
         const Text(
           'নাম দিলেই default email বসবে, এটা কারো আসল email নয়। '
@@ -409,7 +491,7 @@ class _MessMembersBodyState extends State<MessMembersBody> {
         SizedBox(
           width: double.infinity,
           child: FilledButton(
-            onPressed: _saving ? null : _save,
+            onPressed: _disabledReason == null ? _save : null,
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.primary,
               foregroundColor: Colors.white,
@@ -426,6 +508,8 @@ class _MessMembersBodyState extends State<MessMembersBody> {
             ),
           ),
         ),
+        if (_disabledReason != null && !_saving)
+          DisabledReason(reason: _disabledReason!),
       ],
     );
   }
@@ -553,6 +637,14 @@ class _MessMembersBodyState extends State<MessMembersBody> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (widget.controller.errorMessage != null && members.isEmpty) ...[
+              ErrorState(
+                title: 'সদস্য আনা যায়নি',
+                message: widget.controller.errorMessage!,
+                onRetry: () => widget.controller.loadMembers(widget.mess.id),
+              ),
+              const SizedBox(height: 20),
+            ],
             if (widget.showInvite && widget.mess.code != null)
               SizedBox(
                 width: double.infinity,

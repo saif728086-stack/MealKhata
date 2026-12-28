@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../core/widgets/widgets.dart';
 import '../../mess/domain/mess.dart';
 import '../../mess/presentation/mess_controller.dart';
 import '../domain/accounts.dart';
@@ -69,6 +72,27 @@ class DetailedAccountScreen extends StatefulWidget {
 
 class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
   int _tab = 0;
+
+  /// Entries hidden while their undo window runs (table:id).
+  final Set<String> _hiddenIds = {};
+  final Map<String, Timer> _deleteTimers = {};
+
+  @override
+  void dispose() {
+    for (final timer in _deleteTimers.values) {
+      timer.cancel();
+    }
+    for (final key in _hiddenIds) {
+      final parts = key.split(':');
+      widget.accountsController.deleteEntryById(
+        widget.mess.id,
+        parts[0],
+        parts[1],
+      );
+    }
+    super.dispose();
+  }
+
   late Future<DetailedMonth> _future;
 
   static const _tabs = [
@@ -146,36 +170,39 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
     }
   }
 
-  Future<void> _delete(String table, String id, String label) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('হিসাব মুছবেন?'),
-        content: Text(label),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('না'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('মুছুন'),
-          ),
-        ],
+  void _delete(String table, String id, String label) {
+    final key = '$table:$id';
+    setState(() => _hiddenIds.add(key));
+    _deleteTimers[key]?.cancel();
+    _deleteTimers[key] = Timer(const Duration(seconds: 5), () async {
+      _deleteTimers.remove(key);
+      final ok = await widget.accountsController.deleteEntryById(
+        widget.mess.id,
+        table,
+        id,
+      );
+      if (!mounted) return;
+      if (ok) {
+        _reload();
+      } else {
+        setState(() => _hiddenIds.remove(key));
+        _snack(widget.accountsController.errorMessage ?? 'মোছা যায়নি');
+      }
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('হিসাব মুছে ফেলা হয়েছে'),
+        duration: const Duration(seconds: 5),
+        action: SnackBarAction(
+          label: 'ফিরিয়ে আনুন',
+          onPressed: () {
+            _deleteTimers[key]?.cancel();
+            _deleteTimers.remove(key);
+            if (mounted) setState(() => _hiddenIds.remove(key));
+          },
+        ),
       ),
     );
-    if (confirmed != true) return;
-    final ok = await widget.accountsController.deleteEntryById(
-      widget.mess.id,
-      table,
-      id,
-    );
-    if (!mounted) return;
-    if (ok) {
-      _reload();
-    } else {
-      _snack(widget.accountsController.errorMessage ?? 'মোছা যায়নি');
-    }
   }
 
   void _snack(String text) {
@@ -212,6 +239,16 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
               ),
             ),
             _tabBar(),
+            ListenableBuilder(
+              listenable: widget.accountsController,
+              builder: (context, _) =>
+                  widget.accountsController.detailedFromCache
+                  ? const Padding(
+                      padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
+                      child: OfflineBanner(),
+                    )
+                  : const SizedBox.shrink(),
+            ),
             Expanded(
               child: FutureBuilder<DetailedMonth>(
                 future: _future,
@@ -220,13 +257,35 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
                     return const Center(child: CircularProgressIndicator());
                   }
                   if (snapshot.hasError) {
-                    return _empty(
-                      Icons.cloud_off_outlined,
-                      'হিসাব আনা যায়নি। আবার চেষ্টা করুন।',
-                      null,
+                    return Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: ErrorState(
+                          title: 'হিসাব আনা যায়নি',
+                          message: 'ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।',
+                          onRetry: _reload,
+                        ),
+                      ),
                     );
                   }
-                  final data = snapshot.data ?? const DetailedMonth();
+                  final raw = snapshot.data ?? const DetailedMonth();
+                  bool visible(String table, String id) =>
+                      !_hiddenIds.contains('$table:$id');
+                  final data = DetailedMonth(
+                    meals: raw.meals,
+                    deposits: [
+                      for (final e in raw.deposits)
+                        if (visible('deposits', e.id)) e,
+                    ],
+                    bazars: [
+                      for (final e in raw.bazars)
+                        if (visible('bazar_entries', e.id)) e,
+                    ],
+                    expenses: [
+                      for (final e in raw.expenses)
+                        if (visible('expenses', e.id)) e,
+                    ],
+                  );
                   return switch (_tab) {
                     0 => _mealTable(data),
                     1 => _depositList(data),
@@ -695,6 +754,7 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
       );
     }
     return ListView(
+      key: const PageStorageKey('detailed-deposits'),
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       children: [
         for (final entry in data.deposits)
@@ -724,6 +784,7 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
       );
     }
     return ListView(
+      key: const PageStorageKey('detailed-bazar'),
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       children: [
         for (final entry in data.bazars)
@@ -757,6 +818,7 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
     }
     final memberCount = widget.messController.members.length;
     return ListView(
+      key: const PageStorageKey('detailed-expense'),
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       children: [
         for (final entry in rows)

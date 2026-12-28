@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mealkhata/app/app.dart';
 import 'package:mealkhata/core/utils/validators.dart';
+import 'package:mealkhata/features/accounts/data/supabase_accounts_repository.dart';
 import 'package:mealkhata/features/auth/data/mock_auth_repository.dart';
 import 'package:mealkhata/features/mess/data/mock_mess_repository.dart';
 import 'package:mealkhata/features/mess/domain/mess.dart';
@@ -12,6 +13,7 @@ Future<void> pumpApp(WidgetTester tester, MessRepository repository) async {
     MilAddaApp(
       authRepository: MockAuthRepository(),
       messRepository: repository,
+      accountsRepository: MockAccountsRepository(),
     ),
   );
   await tester.pumpAndSettle();

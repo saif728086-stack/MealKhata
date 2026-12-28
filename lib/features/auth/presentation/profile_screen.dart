@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../core/avatar_validation.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../mess/domain/mess.dart';
 import 'auth_controller.dart';
@@ -46,12 +47,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
       imageQuality: 85,
     );
     if (picked == null || !mounted) return;
-    setState(() => _uploading = true);
-    final bytes = await picked.readAsBytes();
     final name = picked.name;
     final extension = name.contains('.')
         ? name.split('.').last.toLowerCase()
         : 'jpg';
+    final originalSize = await picked.length();
+    final problem = AvatarValidation.validate(
+      byteCount: originalSize,
+      extension: extension,
+    );
+    if (problem != null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(problem)));
+      }
+      return;
+    }
+    setState(() => _uploading = true);
+    final bytes = await picked.readAsBytes();
     final ok = await authController.uploadAvatar(bytes, extension);
     if (!mounted) return;
     setState(() => _uploading = false);

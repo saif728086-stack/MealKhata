@@ -92,9 +92,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ? null
                 : controller.myMesses.first;
             return ListView(
+              key: const PageStorageKey('dashboard'),
               padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
               children: [
                 _header(name, mess),
+                if (controller.isOfflineCached ||
+                    widget.accountsController.isShowingCached) ...[
+                  const SizedBox(height: 14),
+                  const OfflineBanner(),
+                ],
                 const SizedBox(height: 18),
                 if (controller.isLoadingMesses)
                   const Padding(

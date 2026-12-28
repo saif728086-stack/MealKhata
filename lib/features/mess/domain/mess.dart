@@ -54,6 +54,32 @@ class Mess {
 
   /// May add meal/bazar/deposit/expense entries.
   bool get canAddEntries => isManager || myCanAdd;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'address': address,
+    'description': description,
+    'code': code,
+    'my_role': myRole?.name,
+    'my_status': myStatus,
+    'my_can_add': myCanAdd,
+  };
+
+  factory Mess.fromJson(Map<String, dynamic> json) => Mess(
+    id: json['id'] as String? ?? '',
+    name: json['name'] as String? ?? '',
+    address: json['address'] as String?,
+    description: json['description'] as String?,
+    code: json['code'] as String?,
+    myRole: switch (json['my_role']) {
+      'manager' => MessRole.manager,
+      'member' => MessRole.member,
+      _ => null,
+    },
+    myStatus: json['my_status'] as String? ?? 'active',
+    myCanAdd: json['my_can_add'] as bool? ?? false,
+  );
 }
 
 /// One member of a mess, as the UI needs to know them.
@@ -84,6 +110,26 @@ class MessMember {
 
   /// Optional contact email (offline members may have one).
   final String? email;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'role': role.name,
+    'can_add': canAdd,
+    'avatar_url': avatarUrl,
+    'is_offline': isOffline,
+    'email': email,
+  };
+
+  factory MessMember.fromJson(Map<String, dynamic> json) => MessMember(
+    id: json['id'] as String? ?? '',
+    name: json['name'] as String? ?? '',
+    role: json['role'] == 'manager' ? MessRole.manager : MessRole.member,
+    canAdd: json['can_add'] as bool? ?? false,
+    avatarUrl: json['avatar_url'] as String?,
+    isOffline: json['is_offline'] as bool? ?? false,
+    email: json['email'] as String?,
+  );
 }
 
 /// One meal request: a member asks for meal on/off on a date,

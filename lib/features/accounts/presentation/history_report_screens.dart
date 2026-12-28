@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -5,6 +7,7 @@ import 'package:printing/printing.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../core/widgets/widgets.dart';
 import '../../mess/domain/mess.dart';
 import '../domain/accounts.dart';
 import 'accounts_controller.dart';
@@ -35,49 +38,70 @@ class HistoryScreen extends StatefulWidget {
 class _HistoryScreenState extends State<HistoryScreen> {
   late Future<List<AccountEntry>> _future;
 
+  /// Entries hidden while their undo window runs; the real delete
+  /// happens after 5 seconds unless undone.
+  final Set<String> _hiddenIds = {};
+  final Map<String, Timer> _deleteTimers = {};
+
   @override
   void initState() {
     super.initState();
     _future = widget.accountsController.history(widget.mess.id);
   }
 
-  Future<void> _delete(AccountEntry entry) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('হিসাব মুছবেন?'),
-        content: Text('${entry.title} — ${fmtBn(entry.amount)}'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('না'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('মুছুন'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-    final ok = await widget.accountsController.deleteEntry(
-      widget.mess.id,
-      entry,
-    );
-    if (!mounted) return;
-    if (ok) {
-      setState(() {
-        _future = widget.accountsController.history(widget.mess.id);
-      });
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            widget.accountsController.errorMessage ?? 'মোছা যায়নি',
-          ),
-        ),
+  @override
+  void dispose() {
+    // Leaving the screen commits pending deletes immediately.
+    for (final timer in _deleteTimers.values) {
+      timer.cancel();
+    }
+    for (final key in _hiddenIds) {
+      final parts = key.split(':');
+      widget.accountsController.deleteEntryById(
+        widget.mess.id,
+        parts[0],
+        parts[1],
       );
     }
+    super.dispose();
+  }
+
+  void _delete(AccountEntry entry) {
+    final key = '${entry.table}:${entry.id}';
+    setState(() => _hiddenIds.add(key));
+    _deleteTimers[key]?.cancel();
+    _deleteTimers[key] = Timer(const Duration(seconds: 5), () async {
+      _deleteTimers.remove(key);
+      final ok = await widget.accountsController.deleteEntry(
+        widget.mess.id,
+        entry,
+      );
+      if (!mounted) return;
+      if (!ok) {
+        setState(() => _hiddenIds.remove(key));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              widget.accountsController.errorMessage ?? 'মোছা যায়নি',
+            ),
+          ),
+        );
+      }
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('হিসাব মুছে ফেলা হয়েছে'),
+        duration: const Duration(seconds: 5),
+        action: SnackBarAction(
+          label: 'ফিরিয়ে আনুন',
+          onPressed: () {
+            _deleteTimers[key]?.cancel();
+            _deleteTimers.remove(key);
+            if (mounted) setState(() => _hiddenIds.remove(key));
+          },
+        ),
+      ),
+    );
   }
 
   @override
@@ -92,15 +116,27 @@ class _HistoryScreenState extends State<HistoryScreen> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return const Center(
-              child: Text('হিসাব আনা যায়নি। আবার চেষ্টা করুন।'),
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: ErrorState(
+                  title: 'হিসাব আনা যায়নি',
+                  message: 'ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।',
+                  onRetry: () => setState(() {
+                    _future = widget.accountsController.history(widget.mess.id);
+                  }),
+                ),
+              ),
             );
           }
-          final entries = snapshot.data ?? const [];
+          final entries = (snapshot.data ?? const [])
+              .where((e) => !_hiddenIds.contains('${e.table}:${e.id}'))
+              .toList();
           if (entries.isEmpty) {
             return const Center(child: Text('এখনো কোনো হিসাব যোগ হয়নি'));
           }
           return ListView.separated(
+            key: const PageStorageKey('history'),
             padding: const EdgeInsets.all(18),
             itemCount: entries.length,
             separatorBuilder: (_, _) => const SizedBox(height: 10),
@@ -149,7 +185,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 }
 
 /// Monthly per-member report with copy-as-text (CSV-style) export.
-class ReportScreen extends StatelessWidget {
+class ReportScreen extends StatefulWidget {
   const ReportScreen({
     super.key,
     required this.mess,
@@ -160,18 +196,42 @@ class ReportScreen extends StatelessWidget {
   final AccountsController accountsController;
 
   @override
+  State<ReportScreen> createState() => _ReportScreenState();
+}
+
+class _ReportScreenState extends State<ReportScreen> {
+  late Future<List<MemberBalance>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = widget.accountsController.memberBalances(widget.mess.id);
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('মাসিক রিপোর্ট')),
       body: FutureBuilder<List<MemberBalance>>(
-        future: accountsController.memberBalances(mess.id),
+        future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return const Center(
-              child: Text('রিপোর্ট আনা যায়নি। আবার চেষ্টা করুন।'),
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: ErrorState(
+                  title: 'রিপোর্ট আনা যায়নি',
+                  message: 'ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।',
+                  onRetry: () => setState(() {
+                    _future = widget.accountsController.memberBalances(
+                      widget.mess.id,
+                    );
+                  }),
+                ),
+              ),
             );
           }
           final rows = snapshot.data ?? const [];
@@ -179,6 +239,7 @@ class ReportScreen extends StatelessWidget {
             return const Center(child: Text('এই মাসে কোনো হিসাব নেই'));
           }
           return ListView(
+            key: const PageStorageKey('report'),
             padding: const EdgeInsets.all(18),
             children: [
               for (final row in rows)
@@ -229,7 +290,7 @@ class ReportScreen extends StatelessWidget {
               FilledButton.icon(
                 icon: const Icon(Icons.picture_as_pdf),
                 label: const Text('PDF রিপোর্ট'),
-                onPressed: () => shareMonthlyPdf(mess, rows),
+                onPressed: () => shareMonthlyPdf(widget.mess, rows),
               ),
               const SizedBox(height: 10),
               OutlinedButton.icon(
@@ -237,7 +298,7 @@ class ReportScreen extends StatelessWidget {
                 label: const Text('রিপোর্ট কপি করুন'),
                 onPressed: () async {
                   final text = [
-                    '${mess.name} — মাসিক রিপোর্ট',
+                    '${widget.mess.name} — মাসিক রিপোর্ট',
                     for (final row in rows)
                       '${row.name}, মিল ${row.meals}, জমা ${row.deposits}, '
                           'খরচ ${row.cost}, ব্যালান্স ${row.balance}',

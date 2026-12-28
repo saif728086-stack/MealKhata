@@ -96,6 +96,7 @@ class _JoinMessScreenState extends State<JoinMessScreen> {
                     MediaQuery.viewInsetsOf(context).bottom,
               ),
               child: Form(
+                autovalidateMode: AutovalidateMode.onUserInteraction,
                 key: _formKey,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,

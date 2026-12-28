@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/offline_cache.dart';
+import '../../../core/retry.dart';
 import '../domain/create_mess_use_case.dart';
 import '../domain/join_mess_use_case.dart';
 import '../domain/mess.dart';
@@ -35,6 +37,11 @@ class MessController extends ChangeNotifier {
   bool _isLoadingMembers = false;
 
   List<Mess> get myMesses => _myMesses;
+
+  /// True when mess/member data on screen came from the offline
+  /// cache because the network load failed.
+  bool _isOfflineCached = false;
+  bool get isOfflineCached => _isOfflineCached;
   bool get isLoadingMesses => _isLoadingMesses;
   List<MessMember> get members => _members;
   bool get isLoadingMembers => _isLoadingMembers;
@@ -44,11 +51,24 @@ class MessController extends ChangeNotifier {
     _errorMessage = null;
     notifyListeners();
     try {
-      _members = await _repository.members(messId);
-    } on MessFailure catch (failure) {
-      _errorMessage = failure.message;
-    } catch (_) {
-      _errorMessage = 'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।';
+      _members = await withRetry(() => _repository.members(messId));
+      OfflineCache.save('members_$messId', [
+        for (final member in _members) member.toJson(),
+      ]);
+    } catch (error) {
+      final cached = await OfflineCache.read('members_$messId');
+      if (cached is List) {
+        _members = [
+          for (final v in cached)
+            if (v is Map) MessMember.fromJson(Map<String, dynamic>.from(v)),
+        ];
+        _isOfflineCached = true;
+        _errorMessage = null;
+      } else {
+        _errorMessage = error is MessFailure
+            ? error.message
+            : 'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।';
+      }
     } finally {
       _isLoadingMembers = false;
       notifyListeners();
@@ -61,8 +81,12 @@ class MessController extends ChangeNotifier {
     notifyListeners();
     try {
       await _repository.claimOfflineMemberships();
-      _myMesses = await _repository.myMesses();
-      _pendingRequest = await _repository.pendingRequest();
+      _myMesses = await withRetry(() => _repository.myMesses());
+      _isOfflineCached = false;
+      OfflineCache.save('my_messes', [
+        for (final mess in _myMesses) mess.toJson(),
+      ]);
+      _pendingRequest = await withRetry(() => _repository.pendingRequest());
       if (_myMesses.isNotEmpty && _myMesses.first.myRole == MessRole.manager) {
         try {
           _pendingMembers = await _repository.pendingMembers(
@@ -82,10 +106,20 @@ class MessController extends ChangeNotifier {
         _pendingMembers = const [];
         _pendingMealRequests = const [];
       }
-    } on MessFailure catch (failure) {
-      _errorMessage = failure.message;
-    } catch (_) {
-      _errorMessage = 'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।';
+    } catch (error) {
+      final cached = await OfflineCache.read('my_messes');
+      if (cached is List && cached.isNotEmpty) {
+        _myMesses = [
+          for (final v in cached)
+            if (v is Map) Mess.fromJson(Map<String, dynamic>.from(v)),
+        ];
+        _isOfflineCached = true;
+        _errorMessage = null;
+      } else {
+        _errorMessage = error is MessFailure
+            ? error.message
+            : 'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।';
+      }
     } finally {
       _isLoadingMesses = false;
       notifyListeners();

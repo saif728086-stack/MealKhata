@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../core/retry.dart';
+import '../../../core/widgets/widgets.dart';
 import '../../accounts/domain/accounts.dart';
 import '../../accounts/presentation/accounts_controller.dart';
 import '../../mess/domain/mess.dart';
@@ -53,12 +55,14 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Future<void> _load() async {
     try {
-      final rows = await _db
-          .from('mess_messages')
-          .select()
-          .eq('mess_id', widget.mess.id)
-          .order('created_at', ascending: false)
-          .limit(100);
+      final rows = await withRetry(
+        () => _db
+            .from('mess_messages')
+            .select()
+            .eq('mess_id', widget.mess.id)
+            .order('created_at', ascending: false)
+            .limit(100),
+      );
       final names = await _names(rows, 'user_id');
       if (mounted) {
         setState(() {
@@ -218,6 +222,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     ),
                   )
                 : ListView.builder(
+                    key: const PageStorageKey('chat'),
                     reverse: true,
                     padding: const EdgeInsets.all(16),
                     itemCount: _rows.length,
@@ -299,6 +304,7 @@ class _DutyScreenState extends State<DutyScreen> {
   List<dynamic> _rows = [];
   Map<String, String> _nameMap = {};
   bool _loading = true;
+  bool _error = false;
 
   @override
   void initState() {
@@ -307,14 +313,22 @@ class _DutyScreenState extends State<DutyScreen> {
   }
 
   Future<void> _load() async {
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _error = false;
+      });
+    }
     try {
-      final rows = await _db
-          .from('bazar_duties')
-          .select()
-          .eq('mess_id', widget.mess.id)
-          .gte('duty_date', DateTime.now().toIso8601String().substring(0, 10))
-          .order('duty_date')
-          .limit(60);
+      final rows = await withRetry(
+        () => _db
+            .from('bazar_duties')
+            .select()
+            .eq('mess_id', widget.mess.id)
+            .gte('duty_date', DateTime.now().toIso8601String().substring(0, 10))
+            .order('duty_date')
+            .limit(60),
+      );
       final names = await _names(rows, 'user_id');
       if (mounted) {
         setState(() {
@@ -324,7 +338,12 @@ class _DutyScreenState extends State<DutyScreen> {
         });
       }
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = true;
+        });
+      }
     }
   }
 
@@ -395,9 +414,21 @@ class _DutyScreenState extends State<DutyScreen> {
           : null,
       body: _loading
           ? const Center(child: CircularProgressIndicator())
+          : _error
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: ErrorState(
+                  title: 'ডিউটি আনা যায়নি',
+                  message: 'ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।',
+                  onRetry: _load,
+                ),
+              ),
+            )
           : _rows.isEmpty
           ? const Center(child: Text('সামনে কোনো বাজার ডিউটি নেই'))
           : ListView.builder(
+              key: const PageStorageKey('duty'),
               padding: const EdgeInsets.all(18),
               itemCount: _rows.length,
               itemBuilder: (context, i) {
@@ -458,6 +489,7 @@ class NoticeScreen extends StatefulWidget {
 class _NoticeScreenState extends State<NoticeScreen> {
   List<dynamic> _rows = [];
   bool _loading = true;
+  bool _error = false;
 
   @override
   void initState() {
@@ -466,13 +498,21 @@ class _NoticeScreenState extends State<NoticeScreen> {
   }
 
   Future<void> _load() async {
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _error = false;
+      });
+    }
     try {
-      final rows = await _db
-          .from('mess_notices')
-          .select()
-          .eq('mess_id', widget.mess.id)
-          .order('created_at', ascending: false)
-          .limit(50);
+      final rows = await withRetry(
+        () => _db
+            .from('mess_notices')
+            .select()
+            .eq('mess_id', widget.mess.id)
+            .order('created_at', ascending: false)
+            .limit(50),
+      );
       if (mounted) {
         setState(() {
           _rows = rows;
@@ -480,7 +520,12 @@ class _NoticeScreenState extends State<NoticeScreen> {
         });
       }
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = true;
+        });
+      }
     }
   }
 
@@ -548,9 +593,21 @@ class _NoticeScreenState extends State<NoticeScreen> {
           : null,
       body: _loading
           ? const Center(child: CircularProgressIndicator())
+          : _error
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: ErrorState(
+                  title: 'নোটিশ আনা যায়নি',
+                  message: 'ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।',
+                  onRetry: _load,
+                ),
+              ),
+            )
           : _rows.isEmpty
           ? const Center(child: Text('কোনো নোটিশ নেই'))
           : ListView.builder(
+              key: const PageStorageKey('notice'),
               padding: const EdgeInsets.all(18),
               itemCount: _rows.length,
               itemBuilder: (context, i) {
@@ -657,8 +714,19 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return const Center(
-              child: Text('Notification আনা যায়নি। আবার চেষ্টা করুন।'),
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: ErrorState(
+                  title: 'Notification আনা যায়নি',
+                  message: 'ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।',
+                  onRetry: () => setState(() {
+                    _future = widget.accountsController.notifications(
+                      widget.mess.id,
+                    );
+                  }),
+                ),
+              ),
             );
           }
           final rows = snapshot.data ?? const [];
@@ -675,6 +743,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             );
           }
           return ListView.builder(
+            key: const PageStorageKey('notifications'),
             padding: const EdgeInsets.all(16),
             itemCount: rows.length,
             itemBuilder: (context, i) {

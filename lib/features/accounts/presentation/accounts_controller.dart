@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/offline_cache.dart';
+import '../../../core/retry.dart';
 import '../domain/accounts.dart';
 
 class AccountsController extends ChangeNotifier {
@@ -13,6 +15,22 @@ class AccountsController extends ChangeNotifier {
   String? _errorMessage;
 
   DashboardSummary get summary => _summary;
+
+  /// True when the summary on screen came from the offline cache
+  /// because the network load failed.
+  bool _summaryFromCache = false;
+  bool get summaryFromCache => _summaryFromCache;
+
+  /// True when the last detailed-month load fell back to cache.
+  bool _detailedFromCache = false;
+  bool get detailedFromCache => _detailedFromCache;
+
+  /// True when member balances fell back to cache.
+  bool _balancesFromCache = false;
+  bool get balancesFromCache => _balancesFromCache;
+
+  bool get isShowingCached =>
+      _summaryFromCache || _detailedFromCache || _balancesFromCache;
   bool get isLoading => _isLoading;
   bool get isSaving => _isSaving;
   String? get errorMessage => _errorMessage;
@@ -21,12 +39,24 @@ class AccountsController extends ChangeNotifier {
     _isLoading = true;
     notifyListeners();
     try {
-      _summary = await _repository.summary(messId, DateTime.now());
+      _summary = await withRetry(
+        () => _repository.summary(messId, DateTime.now()),
+      );
+      _summaryFromCache = false;
       _errorMessage = null;
-    } on AccountsFailure catch (failure) {
-      _errorMessage = failure.message;
-    } catch (_) {
-      _errorMessage = 'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।';
+      OfflineCache.save('summary_$messId', _summary.toJson());
+    } catch (error) {
+      final cached = await OfflineCache.read('summary_$messId');
+      if (cached is Map) {
+        _summary = DashboardSummary.fromJson(Map<String, dynamic>.from(cached));
+        _summaryFromCache = true;
+        _errorMessage = null;
+      } else {
+        _summaryFromCache = false;
+        _errorMessage = error is AccountsFailure
+            ? error.message
+            : 'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।';
+      }
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -130,13 +160,29 @@ class AccountsController extends ChangeNotifier {
   );
 
   Future<List<MessNotification>> notifications(String messId) =>
-      _repository.notifications(messId);
+      withRetry(() => _repository.notifications(messId));
 
   Future<List<AccountEntry>> history(String messId) =>
-      _repository.history(messId);
+      withRetry(() => _repository.history(messId));
 
-  Future<DetailedMonth> detailedMonth(String messId) =>
-      _repository.detailedMonth(messId, DateTime.now());
+  Future<DetailedMonth> detailedMonth(String messId) async {
+    try {
+      final value = await withRetry(
+        () => _repository.detailedMonth(messId, DateTime.now()),
+      );
+      _detailedFromCache = false;
+      OfflineCache.save('detailed_$messId', value.toJson());
+      return value;
+    } catch (_) {
+      final cached = await OfflineCache.read('detailed_$messId');
+      if (cached is Map) {
+        _detailedFromCache = true;
+        notifyListeners();
+        return DetailedMonth.fromJson(Map<String, dynamic>.from(cached));
+      }
+      rethrow;
+    }
+  }
 
   Future<bool> deleteEntryById(String messId, String table, String id) =>
       _save(() => _repository.deleteEntry(table, id), messId);
@@ -151,8 +197,29 @@ class AccountsController extends ChangeNotifier {
   Future<bool> deleteEntry(String messId, AccountEntry entry) =>
       _save(() => _repository.deleteEntry(entry.table, entry.id), messId);
 
-  Future<List<MemberBalance>> memberBalances(String messId) =>
-      _repository.memberBalances(messId, DateTime.now());
+  Future<List<MemberBalance>> memberBalances(String messId) async {
+    try {
+      final rows = await withRetry(
+        () => _repository.memberBalances(messId, DateTime.now()),
+      );
+      _balancesFromCache = false;
+      OfflineCache.save('balances_$messId', [
+        for (final row in rows) row.toJson(),
+      ]);
+      return rows;
+    } catch (_) {
+      final cached = await OfflineCache.read('balances_$messId');
+      if (cached is List) {
+        _balancesFromCache = true;
+        notifyListeners();
+        return [
+          for (final v in cached)
+            if (v is Map) MemberBalance.fromJson(Map<String, dynamic>.from(v)),
+        ];
+      }
+      rethrow;
+    }
+  }
 
   Future<bool> monthClosed(String messId) =>
       _repository.monthClosed(messId, DateTime.now());

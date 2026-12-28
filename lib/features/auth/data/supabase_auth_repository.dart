@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart' hide AuthUser;
 
+import '../../../core/avatar_validation.dart';
 import '../../../core/config/supabase_config.dart';
 import '../domain/auth_repository.dart';
 
@@ -159,6 +160,11 @@ class SupabaseAuthRepository implements AuthRepository {
       if (user == null) {
         throw const AuthFailure('আগে লগইন করুন।');
       }
+      final problem = AvatarValidation.validate(
+        byteCount: bytes.length,
+        extension: extension,
+      );
+      if (problem != null) throw AuthFailure(problem);
       final ext = extension.toLowerCase().replaceAll('.', '');
       final path = '${user.id}/avatar.$ext';
       await _client.storage

@@ -40,6 +40,7 @@ class _MyMessScreenState extends State<MyMessScreen> {
           builder: (context, _) {
             final controller = widget.controller;
             return ListView(
+              key: const PageStorageKey('my-mess'),
               padding: const EdgeInsets.all(AppSpacing.screenPadding),
               children: [
                 if (controller.isLoadingMesses)
