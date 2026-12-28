@@ -66,23 +66,15 @@ abstract final class AppRoutes {
         // or register (and confirm email), the join continues
         // automatically after login instead of losing the code.
         PendingInvite.save(code);
-        // Cold start from a deep link: Supabase.initialize is
-        // awaited in main(), so a restored session is available
-        // here. A signed-in user goes straight to join, never
-        // back to login.
-        final hasSession =
-            SupabaseConfig.initialized &&
-            Supabase.instance.client.auth.currentSession != null;
-        if (!hasSession && authController.currentUser == null) {
-          return MaterialPageRoute<void>(
-            settings: settings,
-            builder: (_) => const WelcomeScreen(),
-          );
-        }
+        // Session restore is async on cold start: wait for it
+        // before deciding, or a signed-in user lands on welcome.
         return MaterialPageRoute<void>(
           settings: settings,
-          builder: (_) =>
-              JoinMessScreen(controller: messController, initialCode: code),
+          builder: (_) => _InviteGate(
+            code: code,
+            authController: authController,
+            messController: messController,
+          ),
         );
       }
       switch (settings.name) {
@@ -232,5 +224,63 @@ abstract final class AppRoutes {
           );
       }
     };
+  }
+}
+
+/// Waits for the restored session, then join or welcome.
+class _InviteGate extends StatefulWidget {
+  const _InviteGate({
+    required this.code,
+    required this.authController,
+    required this.messController,
+  });
+
+  final String code;
+  final AuthController authController;
+  final MessController messController;
+
+  @override
+  State<_InviteGate> createState() => _InviteGateState();
+}
+
+class _InviteGateState extends State<_InviteGate> {
+  bool? _signedIn;
+
+  @override
+  void initState() {
+    super.initState();
+    _check();
+  }
+
+  Future<void> _check() async {
+    var signedIn = widget.authController.currentUser != null;
+    if (!signedIn && SupabaseConfig.initialized) {
+      final auth = Supabase.instance.client.auth;
+      signedIn = auth.currentSession != null;
+      if (!signedIn) {
+        try {
+          final state = await auth.onAuthStateChange.first.timeout(
+            const Duration(seconds: 3),
+          );
+          signedIn = state.session != null;
+        } catch (_) {
+          signedIn = auth.currentSession != null;
+        }
+      }
+    }
+    if (mounted) setState(() => _signedIn = signedIn);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final signedIn = _signedIn;
+    if (signedIn == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (!signedIn) return const WelcomeScreen();
+    return JoinMessScreen(
+      controller: widget.messController,
+      initialCode: widget.code,
+    );
   }
 }
