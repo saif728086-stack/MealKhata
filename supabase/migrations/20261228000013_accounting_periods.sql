@@ -11,6 +11,64 @@
 --   / month_closed / bazar_first / meal_requests_pending_unique
 --
 -- NOTE: needs Rayhan's approval before running (standing rule).
+--
+-- Live-DB revision 2026-12-28 (first run failed, nothing applied):
+-- the live DB still carries foreign objects from the wrong-schema
+-- era -- dashboard_summary/member_balances returning TABLE over
+-- old meals/members/months tables, no expense_share_for, and
+-- locked_guard triggers whose prevent_locked_month_write() reads
+-- old.year/old.month (columns that do not exist on the entry
+-- tables; that is what raised 'entry_date does not exist' class
+-- errors during writes/backfill). Section 0 removes those first,
+-- before any backfill, so no stale guard can fire mid-migration.
+
+-- 0. Remove stale foreign objects (idempotent).
+-- 0a. Every trigger on the entry tables that runs the old
+-- prevent_locked_month_write(), whatever its name, plus the
+-- known names explicitly, plus this migration's own period
+-- guards (re-created in section 5) so the section-3 backfill
+-- UPDATE can never trip a guard on a re-run.
+do $$
+declare r record;
+begin
+  for r in
+    select t.tgname, c.relname as tbl
+    from pg_trigger t
+    join pg_class c on c.oid = t.tgrelid
+    join pg_namespace n on n.oid = c.relnamespace
+    join pg_proc p on p.oid = t.tgfoid
+    where n.nspname = 'public'
+      and c.relname in ('meal_entries','bazar_entries',
+                        'deposits','expenses')
+      and p.proname = 'prevent_locked_month_write'
+      and not t.tgisinternal
+  loop
+    execute format('drop trigger if exists %I on public.%I',
+      r.tgname, r.tbl);
+  end loop;
+end $$;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['meal_entries','bazar_entries','deposits','expenses']
+  loop
+    execute format('drop trigger if exists locked_guard on public.%I', t);
+    execute format('drop trigger if exists %I on public.%I',
+      t || '_locked_guard', t);
+    execute format('drop trigger if exists %I on public.%I',
+      t || '_period_guard', t);
+  end loop;
+end $$;
+
+drop function if exists public.prevent_locked_month_write() cascade;
+
+-- 0b. Foreign TABLE-returning summary functions. CREATE OR
+-- REPLACE cannot change a return type, so drop before the
+-- jsonb versions are created in section 10. Dropping them
+-- first also frees expense_share_for from any dependency.
+drop function if exists public.dashboard_summary(uuid, int, int);
+drop function if exists public.member_balances(uuid, int, int);
 
 -- 1. Periods. One open period per mess at most.
 create table if not exists public.accounting_periods (
@@ -275,6 +333,83 @@ alter table public.meal_requests
 create unique index if not exists meal_requests_pending_unique
   on public.meal_requests (mess_id, user_id, request_date, meal_type)
   where status = 'pending';
+
+-- 10a. expense_share_for (from 00007): missing on the live DB,
+-- but the calendar-range branches below call it. Drop first so
+-- a foreign version with a different return type cannot block
+-- creation; the dependent summary functions were dropped in 0b.
+-- expense_shares must exist for the SQL bodies below to
+-- validate at creation; no-op where 00007 already applied.
+create table if not exists public.expense_shares (
+  id uuid primary key default gen_random_uuid(),
+  expense_id uuid not null references public.expenses(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (expense_id, user_id)
+);
+alter table public.expense_shares enable row level security;
+drop policy if exists "expense_shares: read by members"
+  on public.expense_shares;
+create policy "expense_shares: read by members" on public.expense_shares
+  for select using (
+    exists (
+      select 1 from public.expenses e
+      where e.id = expense_id and public.is_mess_member(e.mess_id)
+    )
+  );
+drop policy if exists "expense_shares: write by manager"
+  on public.expense_shares;
+create policy "expense_shares: write by manager" on public.expense_shares
+  for all
+  using (
+    exists (
+      select 1 from public.expenses e
+      where e.id = expense_id
+        and public.mess_role_of(e.mess_id) = 'manager'
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.expenses e
+      where e.id = expense_id
+        and public.mess_role_of(e.mess_id) = 'manager'
+    )
+  );
+grant select, insert, update, delete on public.expense_shares
+  to authenticated;
+
+drop function if exists public.expense_share_for(uuid, date, date, uuid);
+create function public.expense_share_for(
+  p_mess_id uuid, p_start date, p_end date, p_user_id uuid
+)
+returns numeric
+language sql stable security definer set search_path = public
+as $$
+  select coalesce(sum(
+    case
+      when share_count = 0 then
+        amount / nullif((
+          select count(*) from public.mess_members
+          where mess_id = p_mess_id and status = 'active'
+        ), 0)
+      when has_share then amount / share_count
+      else 0
+    end
+  ), 0)
+  from (
+    select
+      e.amount,
+      (select count(*) from public.expense_shares s
+       where s.expense_id = e.id) as share_count,
+      exists (
+        select 1 from public.expense_shares s
+        where s.expense_id = e.id and s.user_id = p_user_id
+      ) as has_share
+    from public.expenses e
+    where e.mess_id = p_mess_id
+      and e.entry_date >= p_start and e.entry_date < p_end
+  ) x;
+$$;
 
 -- 10. Summary/balances period-aware: when the requested month is
 -- the current calendar month and an open period exists, figures
