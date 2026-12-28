@@ -54,6 +54,10 @@ jobs:
       - name: Run tests
         run: flutter test
 
+      - name: Generate launcher icons
+        run: |
+          python3 -c "import PIL" 2>/dev/null || python3 -m pip install --quiet pillow
+          python3 tool/icon/generate_icons.py
       - name: Build debug APK
         run: flutter build apk --debug
 
