@@ -1,25 +1,28 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/theme/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../accounts/presentation/accounts_controller.dart';
 import '../domain/mess.dart';
+import 'mess_members_screen.dart';
 import 'mess_controller.dart';
 import 'mess_error_banner.dart';
 
-/// Mess details: name, role, invite code and the member list.
-///
-/// Accounts (meal, bazar, deposit) arrive in later steps; nothing
-/// is invented here.
+/// Mess details hub: one "Add Member" card (join code, invite
+/// link copy, account-less member add) + member cards below.
 class MessDetailsScreen extends StatefulWidget {
   const MessDetailsScreen({
     super.key,
     required this.controller,
     required this.mess,
+    this.accountsController,
   });
 
   final MessController controller;
   final Mess mess;
+  final AccountsController? accountsController;
 
   @override
   State<MessDetailsScreen> createState() => _MessDetailsScreenState();
@@ -27,17 +30,9 @@ class MessDetailsScreen extends StatefulWidget {
 
 class _MessDetailsScreenState extends State<MessDetailsScreen> {
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      widget.controller.loadMembers(widget.mess.id);
-    });
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
     final mess = widget.mess;
+    final isManager = mess.myRole == MessRole.manager;
     return Scaffold(
       appBar: AppBar(title: Text(mess.name)),
       body: SafeArea(
@@ -48,58 +43,222 @@ class _MessDetailsScreenState extends State<MessDetailsScreen> {
             return ListView(
               padding: const EdgeInsets.all(AppSpacing.screenPadding),
               children: [
-                AppCard(
+                // One single Add Member card: everything inside.
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(26),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x14292524),
+                        blurRadius: 16,
+                        offset: Offset(0, 6),
+                      ),
+                    ],
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(mess.name, style: textTheme.headlineSmall),
-                      const SizedBox(height: AppSpacing.sm),
-                      Text(
-                        'আপনার ভূমিকা: ${mess.myRole?.labelBn ?? 'সদস্য'}',
-                        style: textTheme.bodyMedium,
+                      Row(
+                        children: [
+                          Container(
+                            width: 50,
+                            height: 50,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFFFFEDD5),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.person_add_alt_outlined,
+                              size: 25,
+                              color: AppColors.primaryDark,
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Add Member',
+                                  style: TextStyle(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF1C1917),
+                                  ),
+                                ),
+                                Text(
+                                  '${mess.name} • আপনার ভূমিকা: '
+                                  '${mess.myRole?.labelBn ?? 'সদস্য'}',
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                       if (mess.code != null) ...[
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          'মেস কোড: ${mess.code}',
-                          style: textTheme.bodyMedium,
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          'এই কোড দিয়ে অন্যরা মেসে যোগ দিতে পারবে।',
-                          style: textTheme.bodyMedium,
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        AppSecondaryButton(
-                          label: 'যোগ দেওয়ার link কপি করুন',
-                          icon: Icons.link,
-                          onPressed: () async {
-                            await Clipboard.setData(
-                              ClipboardData(
-                                text:
-                                    'https://miladda.rayhanabedin.tech/join/${mess.code}',
+                        const SizedBox(height: 18),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 14,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.primarySoft,
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.key_outlined,
+                                size: 20,
+                                color: AppColors.primaryDark,
                               ),
-                            );
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Link কপি হয়েছে'),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  'মেস কোড: ${mess.code}',
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 1.2,
+                                    color: Color(0xFF1C1917),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            onPressed: () async {
+                              await Clipboard.setData(
+                                ClipboardData(
+                                  text:
+                                      'https://miladda.rayhanabedin.tech/join/${mess.code}',
                                 ),
                               );
-                            }
-                          },
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Link কপি হয়েছে'),
+                                  ),
+                                );
+                              }
+                            },
+                            icon: const Icon(Icons.link),
+                            label: const Text('যোগ দেওয়ার link কপি করুন'),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              foregroundColor: Colors.white,
+                              elevation: 8,
+                              shadowColor: AppColors.primary.withValues(
+                                alpha: 0.45,
+                              ),
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(18),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (isManager) ...[
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 16),
+                          child: Divider(height: 1, color: Color(0xFFF0E2D4)),
+                        ),
+                        Row(
+                          children: [
+                            Container(
+                              width: 42,
+                              height: 42,
+                              decoration: const BoxDecoration(
+                                color: Color(0xFFD1FAE5),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.phone_disabled_outlined,
+                                size: 21,
+                                color: Color(0xFF1C1917),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'ফোন ছাড়া সদস্য যোগ',
+                                    style: TextStyle(
+                                      fontSize: 15.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF1C1917),
+                                    ),
+                                  ),
+                                  Text(
+                                    'account না থাকলেও শুধু নাম দিয়ে যোগ করুন',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => MessMembersScreen(
+                                  mess: mess,
+                                  controller: controller,
+                                  accountsController: widget.accountsController,
+                                  initialTab: 1,
+                                ),
+                              ),
+                            ),
+                            icon: const Icon(Icons.person_add_outlined),
+                            label: const Text('নতুন মেম্বার যুক্ত করুন'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.primaryDark,
+                              side: const BorderSide(color: AppColors.primary),
+                              padding: const EdgeInsets.symmetric(vertical: 15),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(18),
+                              ),
+                            ),
+                          ),
                         ),
                       ],
                       if (mess.address != null) ...[
-                        const SizedBox(height: AppSpacing.xs),
+                        const SizedBox(height: 12),
                         Text(
                           'ঠিকানা: ${mess.address}',
-                          style: textTheme.bodyMedium,
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                          ),
                         ),
                       ],
                       if (mess.description != null) ...[
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(mess.description!, style: textTheme.bodyMedium),
+                        const SizedBox(height: 4),
+                        Text(
+                          mess.description!,
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
                       ],
                     ],
                   ),
@@ -107,51 +266,13 @@ class _MessDetailsScreenState extends State<MessDetailsScreen> {
                 const SizedBox(height: AppSpacing.xxxl),
                 const SectionHeading(title: 'সদস্যরা'),
                 const SizedBox(height: AppSpacing.lg),
-                if (controller.isLoadingMembers)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: AppSpacing.xxxl),
-                    child: AppLoadingIndicator(),
-                  )
-                else if (controller.members.isEmpty)
-                  const AppCard(
-                    child: EmptyState(
-                      icon: Icons.group_outlined,
-                      title: 'কোনো সদস্য পাওয়া যায়নি',
-                      message: 'সদস্য যোগ দিলে এখানে দেখা যাবে।',
-                    ),
-                  )
-                else
-                  for (final member in controller.members) ...[
-                    AppCard(
-                      child: Row(
-                        children: [
-                          UserAvatar(
-                            name: member.name,
-                            avatarUrl: member.avatarUrl,
-                            radius: 20,
-                          ),
-                          const SizedBox(width: AppSpacing.md),
-                          Expanded(
-                            child: Text(
-                              member.name.isEmpty ? 'সদস্য' : member.name,
-                              style: textTheme.titleMedium,
-                            ),
-                          ),
-                          Text(
-                            [
-                              member.role.labelBn,
-                              if (member.isOffline) 'ফোন নেই',
-                              if (member.canAdd &&
-                                  member.role != MessRole.manager)
-                                'বিশেষ অনুমতি',
-                            ].join(' • '),
-                            style: textTheme.bodyMedium,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                  ],
+                MessMembersBody(
+                  mess: mess,
+                  controller: controller,
+                  accountsController: widget.accountsController,
+                  showInvite: false,
+                  showTabs: false,
+                ),
                 if (controller.errorMessage != null) ...[
                   const SizedBox(height: AppSpacing.lg),
                   MessErrorBanner(message: controller.errorMessage!),

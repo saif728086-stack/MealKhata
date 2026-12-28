@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes/app_routes.dart';
@@ -38,9 +37,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await messController.loadPendingMembers(mess.id);
       await messController.loadPendingMealRequests(mess.id);
-      await messController.loadMembers(mess.id);
     });
   }
 
@@ -48,49 +45,6 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
       () =>
           Navigator.of(context)
               .pushNamed(AppRoutes.addEntry, arguments: (kind, mess));
-
-  Future<void> _memberAction(
-    BuildContext context, {
-    required bool remove,
-  }) async {
-    await messController.loadMembers(mess.id);
-    if (!context.mounted) return;
-    final members = messController.members;
-    final picked = await showModalBottomSheet<MessMember>(
-      context: context,
-      builder: (context) => ListView(
-        shrinkWrap: true,
-        children: [
-          for (final member in members)
-            ListTile(
-              title: Text(member.name.isEmpty ? 'সদস্য' : member.name),
-              subtitle: Text(
-                member.isOffline
-                    ? '${member.role.labelBn} • ফোন নেই'
-                    : member.role.labelBn,
-              ),
-              onTap: () => Navigator.pop(context, member),
-            ),
-        ],
-      ),
-    );
-    if (picked == null || !context.mounted) return;
-    final ok = remove
-        ? await accountsController.removeMember(mess.id, picked.id)
-        : await accountsController.setMemberRole(
-            mess.id,
-            picked.id,
-            picked.role == MessRole.manager ? 'member' : 'manager',
-          );
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          ok ? 'হয়ে গেছে' : (accountsController.errorMessage ?? 'কাজটি হয়নি'),
-        ),
-      ),
-    );
-  }
 
   Future<void> _toggleMonth(BuildContext context) async {
     final closed = await accountsController.monthClosed(mess.id);
@@ -166,112 +120,6 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
             ),
           ),
           const SizedBox(height: 24),
-          if (isManager)
-            ListenableBuilder(
-              listenable: messController,
-              builder: (context, _) {
-                final pending = messController.pendingMembers;
-                if (pending.isEmpty) return const SizedBox.shrink();
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(left: 4, bottom: 12),
-                      child: Text(
-                        'যোগ দেওয়ার অনুরোধ (${pending.length})',
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.6,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ),
-                    for (final member in pending)
-                      Container(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(22),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x0D292524),
-                              blurRadius: 12,
-                              offset: Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          children: [
-                            UserAvatar(
-                              name: member.name,
-                              avatarUrl: member.avatarUrl,
-                              radius: 20,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                member.name.isEmpty ? 'সদস্য' : member.name,
-                                style: const TextStyle(
-                                  fontSize: 15.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            IconButton(
-                              icon: const Icon(
-                                Icons.close_rounded,
-                                color: AppColors.error,
-                              ),
-                              tooltip: 'বাতিল করুন',
-                              onPressed: () async {
-                                final ok = await messController.rejectMember(
-                                  mess.id,
-                                  member.id,
-                                );
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        ok
-                                            ? 'অনুরোধ বাতিল হয়েছে'
-                                            : 'কাজটি হয়নি',
-                                      ),
-                                    ),
-                                  );
-                                }
-                              },
-                            ),
-                            FilledButton(
-                              onPressed: () async {
-                                final ok = await messController.approveMember(
-                                  mess.id,
-                                  member.id,
-                                );
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        ok ? 'অনুমোদন হয়েছে' : 'কাজটি হয়নি',
-                                      ),
-                                    ),
-                                  );
-                                }
-                              },
-                              child: const Text('অনুমোদন'),
-                            ),
-                          ],
-                        ),
-                      ),
-                    const SizedBox(height: 16),
-                  ],
-                );
-              },
-            ),
           if (isManager) _mealRequestsSection(context),
           if (mess.canAddEntries)
             _section(context, 'প্রতিদিনের কাজ', [
@@ -300,59 +148,6 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                 _add(context, EntryKind.expense),
               ),
             ]),
-          _section(context, 'সদস্য ব্যবস্থাপনা', [
-            (
-              Icons.people_outline,
-              'সব সদস্য',
-              'তালিকা ও ব্যালান্স',
-              () =>
-                  Navigator.of(context)
-                      .pushNamed(AppRoutes.messDetails, arguments: mess),
-            ),
-            if (mess.code != null)
-              (
-                Icons.link,
-                'যোগ দেওয়ার link কপি করুন',
-                'কোড: ${mess.code}',
-                () async {
-                  await Clipboard.setData(
-                    ClipboardData(
-                      text:
-                          'https://miladda.rayhanabedin.tech/join/${mess.code}',
-                    ),
-                  );
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Link কপি হয়েছে')),
-                    );
-                  }
-                },
-              ),
-            if (isManager)
-              (
-                Icons.person_add_alt_outlined,
-                'ফোন ছাড়া সদস্য যোগ',
-                'শুধু নাম দিয়ে যোগ করুন',
-                () =>
-                    Navigator.of(context)
-                        .pushNamed(AppRoutes.messMembers, arguments: mess),
-              ),
-            if (isManager)
-              (
-                Icons.person_remove_outlined,
-                'সদস্য সরান',
-                'মেস থেকে বাদ দিন',
-                () => _memberAction(context, remove: true),
-              ),
-            if (isManager)
-              (
-                Icons.workspace_premium_outlined,
-                'ম্যানেজার বদলান',
-                'দায়িত্ব হস্তান্তর',
-                () => _memberAction(context, remove: false),
-              ),
-          ]),
-          if (isManager) _permissionSection(context),
           _section(context, 'মাস ও সেটিংস', [
             (
               Icons.history,
@@ -523,114 +318,6 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                         }
                       },
                       child: const Text('অনুমোদন'),
-                    ),
-                  ],
-                ),
-              ),
-            const SizedBox(height: 16),
-          ],
-        );
-      },
-    );
-  }
-
-  /// Special permission switches: a member with this on can add
-  /// entries like the manager (free premium feature).
-  Widget _permissionSection(BuildContext context) {
-    return ListenableBuilder(
-      listenable: messController,
-      builder: (context, _) {
-        final members = messController.members
-            .where((m) => m.role != MessRole.manager)
-            .toList();
-        if (members.isEmpty) return const SizedBox.shrink();
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Padding(
-              padding: EdgeInsets.only(left: 4, bottom: 12),
-              child: Text(
-                'বিশেষ অনুমতি (হিসাব যোগ)',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.6,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ),
-            for (final member in members)
-              Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(22),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x0D292524),
-                      blurRadius: 12,
-                      offset: Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    UserAvatar(
-                      name: member.name,
-                      avatarUrl: member.avatarUrl,
-                      radius: 20,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            member.name.isEmpty ? 'সদস্য' : member.name,
-                            style: const TextStyle(
-                              fontSize: 15.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          Text(
-                            member.canAdd
-                                ? 'ম্যানেজারের মতো হিসাব যোগ করতে পারে'
-                                : 'শুধু হিসাব দেখতে পারে',
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Switch(
-                      value: member.canAdd,
-                      activeTrackColor: AppColors.primary,
-                      onChanged: (value) async {
-                        final ok = await messController.setMemberCanAdd(
-                          mess.id,
-                          member.id,
-                          value,
-                        );
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                ok
-                                    ? (value
-                                          ? 'বিশেষ অনুমতি দেওয়া হয়েছে'
-                                          : 'বিশেষ অনুমতি বাতিল হয়েছে')
-                                    : 'কাজটি হয়নি',
-                              ),
-                            ),
-                          );
-                        }
-                      },
                     ),
                   ],
                 ),

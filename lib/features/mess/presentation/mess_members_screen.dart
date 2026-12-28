@@ -1,9 +1,12 @@
 import 'dart:math';
 
+import 'package:flutter/services.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../accounts/presentation/accounts_controller.dart';
 import '../domain/mess.dart';
 import 'mess_controller.dart';
 
@@ -12,22 +15,103 @@ import 'mess_controller.dart';
 /// Matches Rayhan's reference (2026-12-28): back box, pill tabs
 /// "সকল মেম্বার লিস্ট" | "নতুন মেম্বার যুক্ত", name + optional email,
 /// role chips, big orange button. Cream/orange theme.
-class MessMembersScreen extends StatefulWidget {
+class MessMembersScreen extends StatelessWidget {
   const MessMembersScreen({
     super.key,
     required this.mess,
     required this.controller,
+    this.accountsController,
+    this.initialTab = 0,
   });
 
   final Mess mess;
   final MessController controller;
+  final AccountsController? accountsController;
+  final int initialTab;
 
   @override
-  State<MessMembersScreen> createState() => _MessMembersScreenState();
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x14292524),
+                        blurRadius: 12,
+                        offset: Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: IconButton(
+                    icon: const Icon(
+                      Icons.arrow_back,
+                      color: Color(0xFF1C1917),
+                    ),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                const Text(
+                  'মেস মেম্বার',
+                  style: TextStyle(
+                    fontSize: 21,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF1C1917),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 22),
+            MessMembersBody(
+              mess: mess,
+              controller: controller,
+              accountsController: accountsController,
+              initialTab: initialTab,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
-class _MessMembersScreenState extends State<MessMembersScreen> {
-  int _tab = 1; // 0 = list, 1 = add (panel opens on add)
+/// Tabs + member cards + add form. Embedded in mess details hub
+/// (showInvite false there, header card already has the link).
+class MessMembersBody extends StatefulWidget {
+  const MessMembersBody({
+    super.key,
+    required this.mess,
+    required this.controller,
+    this.accountsController,
+    this.showInvite = true,
+    this.showTabs = true,
+    this.initialTab = 0,
+  });
+
+  final Mess mess;
+  final MessController controller;
+  final AccountsController? accountsController;
+  final bool showInvite;
+  final bool showTabs;
+  final int initialTab;
+
+  @override
+  State<MessMembersBody> createState() => _MessMembersBodyState();
+}
+
+class _MessMembersBodyState extends State<MessMembersBody> {
+  late int _tab = widget.initialTab;
   MessRole _role = MessRole.member;
   bool _saving = false;
   final _nameController = TextEditingController();
@@ -35,7 +119,6 @@ class _MessMembersScreenState extends State<MessMembersScreen> {
   bool _emailEdited = false;
   final String _fallbackSlug = 'member${1000 + Random().nextInt(9000)}';
 
-  /// Default email from the name: latin slug, else member+digits.
   String _defaultEmail(String name) {
     final slug = name
         .toLowerCase()
@@ -52,7 +135,12 @@ class _MessMembersScreenState extends State<MessMembersScreen> {
   @override
   void initState() {
     super.initState();
-    widget.controller.loadMembers(widget.mess.id);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      widget.controller.loadMembers(widget.mess.id);
+      if (widget.mess.myRole == MessRole.manager) {
+        widget.controller.loadPendingMembers(widget.mess.id);
+      }
+    });
   }
 
   @override
@@ -100,60 +188,21 @@ class _MessMembersScreenState extends State<MessMembersScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x14292524),
-                        blurRadius: 12,
-                        offset: Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: IconButton(
-                    icon: const Icon(
-                      Icons.arrow_back,
-                      color: Color(0xFF1C1917),
-                    ),
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ),
-                const SizedBox(width: 14),
-                const Text(
-                  'মেস মেম্বার',
-                  style: TextStyle(
-                    fontSize: 21,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF1C1917),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 22),
-            Row(
-              children: [
-                Expanded(child: _pillTab(0, 'সকল মেম্বার লিস্ট')),
-                const SizedBox(width: 12),
-                Expanded(child: _pillTab(1, 'নতুন মেম্বার যুক্ত')),
-              ],
-            ),
-            const SizedBox(height: 24),
-            if (_tab == 0) _memberList() else _addForm(),
-          ],
-        ),
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (widget.showTabs) ...[
+          Row(
+            children: [
+              Expanded(child: _pillTab(0, 'সকল মেম্বার লিস্ট')),
+              const SizedBox(width: 12),
+              Expanded(child: _pillTab(1, 'নতুন মেম্বার যুক্ত')),
+            ],
+          ),
+          const SizedBox(height: 24),
+        ],
+        if (_tab == 0) _memberList() else _addForm(),
+      ],
     );
   }
 
@@ -271,7 +320,7 @@ class _MessMembersScreenState extends State<MessMembersScreen> {
         ),
         const SizedBox(height: 14),
         const Text(
-          'মেম্বারকে স্পেশাল পারমিশন দিতে হলে ম্যানেজার প্যানেল থেকে '
+          'মেম্বারকে স্পেশাল পারমিশন দিতে হলে সকল মেম্বার লিস্ট থেকে '
           'পারমিশন সেট করুন',
           style: TextStyle(fontSize: 13.5, color: AppColors.textSecondary),
         ),
@@ -331,99 +380,337 @@ class _MessMembersScreenState extends State<MessMembersScreen> {
     );
   }
 
+  bool get _isManager => widget.mess.myRole == MessRole.manager;
+
+  void _snack(String text) {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    }
+  }
+
+  Future<void> _copyInvite() async {
+    await Clipboard.setData(
+      ClipboardData(
+        text: 'https://miladda.rayhanabedin.tech/join/${widget.mess.code}',
+      ),
+    );
+    _snack('Link কপি হয়েছে');
+  }
+
+  Future<void> _removeMember(MessMember member) async {
+    final accounts = widget.accountsController;
+    if (accounts == null) return;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('সদস্য সরাবেন?'),
+        content: Text('${member.name} মেস থেকে বাদ যাবে।'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('না'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('সরান'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true) return;
+    final ok = await accounts.removeMember(widget.mess.id, member.id);
+    if (ok) await widget.controller.loadMembers(widget.mess.id);
+    _snack(
+      ok ? 'সদস্য সরানো হয়েছে' : (accounts.errorMessage ?? 'কাজটি হয়নি'),
+    );
+  }
+
+  Future<void> _toggleRole(MessMember member) async {
+    final accounts = widget.accountsController;
+    if (accounts == null) return;
+    final toManager = member.role != MessRole.manager;
+    final ok = await accounts.setMemberRole(
+      widget.mess.id,
+      member.id,
+      toManager ? 'manager' : 'member',
+    );
+    if (ok) await widget.controller.loadMembers(widget.mess.id);
+    _snack(
+      ok
+          ? (toManager ? 'ম্যানেজার করা হয়েছে' : 'সদস্য করা হয়েছে')
+          : (accounts.errorMessage ?? 'কাজটি হয়নি'),
+    );
+  }
+
+  Widget _card({required Widget child}) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0D292524),
+            blurRadius: 12,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+
   Widget _memberList() {
     return ListenableBuilder(
       listenable: widget.controller,
       builder: (context, _) {
         final members = widget.controller.members;
-        if (members.isEmpty) {
-          return const Padding(
-            padding: EdgeInsets.only(top: 40),
-            child: Center(
-              child: Text(
-                'এখনো কোনো মেম্বার নেই',
-                style: TextStyle(color: AppColors.textSecondary),
-              ),
-            ),
-          );
-        }
+        final pending = _isManager
+            ? widget.controller.pendingMembers
+            : const <MessMember>[];
         return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (final member in members)
-              Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x0D292524),
-                      blurRadius: 12,
-                      offset: Offset(0, 4),
+            if (widget.showInvite && widget.mess.code != null)
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _copyInvite,
+                  icon: const Icon(Icons.link),
+                  label: Text(
+                    'যোগ দেওয়ার link কপি করুন (কোড: ${widget.mess.code})',
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.primaryDark,
+                    side: const BorderSide(color: AppColors.primary),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
                     ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    UserAvatar(
-                      name: member.name,
-                      avatarUrl: member.avatarUrl,
-                      radius: 21,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            member.name.isEmpty ? 'সদস্য' : member.name,
-                            style: const TextStyle(
-                              fontSize: 15.5,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF1C1917),
-                            ),
-                          ),
-                          Text(
-                            member.email == null || member.email!.isEmpty
-                                ? member.role.labelBn
-                                : '${member.role.labelBn} • ${member.email}',
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (member.isOffline)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.primarySoft,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: const Text(
-                          'ফোন নেই',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.primaryDark,
-                          ),
-                        ),
-                      ),
-                  ],
+                  ),
                 ),
               ),
+            if (pending.isNotEmpty) ...[
+              const SizedBox(height: 20),
+              _label('যোগ দেওয়ার অনুরোধ (${pending.length})'),
+              for (final member in pending)
+                _card(
+                  child: Row(
+                    children: [
+                      UserAvatar(
+                        name: member.name,
+                        avatarUrl: member.avatarUrl,
+                        radius: 20,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          member.name.isEmpty ? 'সদস্য' : member.name,
+                          style: const TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF1C1917),
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(
+                          Icons.close_rounded,
+                          color: AppColors.error,
+                        ),
+                        tooltip: 'বাতিল করুন',
+                        onPressed: () async {
+                          final ok = await widget.controller.rejectMember(
+                            widget.mess.id,
+                            member.id,
+                          );
+                          _snack(ok ? 'অনুরোধ বাতিল হয়েছে' : 'কাজটি হয়নি');
+                        },
+                      ),
+                      FilledButton(
+                        onPressed: () async {
+                          final ok = await widget.controller.approveMember(
+                            widget.mess.id,
+                            member.id,
+                          );
+                          _snack(ok ? 'অনুমোদন হয়েছে' : 'কাজটি হয়নি');
+                        },
+                        child: const Text('অনুমোদন'),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+            const SizedBox(height: 20),
+            if (members.isEmpty)
+              const Padding(
+                padding: EdgeInsets.only(top: 20),
+                child: Center(
+                  child: Text(
+                    'এখনো কোনো মেম্বার নেই',
+                    style: TextStyle(color: AppColors.textSecondary),
+                  ),
+                ),
+              ),
+            for (final member in members) _memberCard(member),
           ],
         );
       },
+    );
+  }
+
+  Widget _actionChip({
+    required IconData icon,
+    required String label,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: color,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 17, color: const Color(0xFF1C1917)),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF1C1917),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _memberCard(MessMember member) {
+    return _card(
+      child: Column(
+        children: [
+          Row(
+            children: [
+              UserAvatar(
+                name: member.name,
+                avatarUrl: member.avatarUrl,
+                radius: 21,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      member.name.isEmpty ? 'সদস্য' : member.name,
+                      style: const TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF1C1917),
+                      ),
+                    ),
+                    Text(
+                      member.email == null || member.email!.isEmpty
+                          ? member.role.labelBn
+                          : '${member.role.labelBn} • ${member.email}',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (member.isOffline)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.primarySoft,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: const Text(
+                    'ফোন নেই',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primaryDark,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          if (_isManager && member.role != MessRole.manager) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    member.canAdd
+                        ? 'বিশেষ অনুমতি: ম্যানেজারের মতো হিসাব যোগ করতে পারে'
+                        : 'বিশেষ অনুমতি: শুধু হিসাব দেখতে পারে',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+                Switch(
+                  value: member.canAdd,
+                  activeTrackColor: AppColors.primary,
+                  onChanged: (value) async {
+                    final ok = await widget.controller.setMemberCanAdd(
+                      widget.mess.id,
+                      member.id,
+                      value,
+                    );
+                    _snack(
+                      ok
+                          ? (value
+                                ? 'বিশেষ অনুমতি দেওয়া হয়েছে'
+                                : 'বিশেষ অনুমতি বাতিল হয়েছে')
+                          : 'কাজটি হয়নি',
+                    );
+                  },
+                ),
+              ],
+            ),
+          ],
+          if (_isManager) ...[
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                _actionChip(
+                  icon: Icons.workspace_premium_outlined,
+                  label: member.role == MessRole.manager
+                      ? 'সদস্য করুন'
+                      : 'ম্যানেজার করুন',
+                  color: const Color(0xFFEDE9FF),
+                  onTap: () => _toggleRole(member),
+                ),
+                const SizedBox(width: 10),
+                _actionChip(
+                  icon: Icons.person_remove_outlined,
+                  label: 'সরান',
+                  color: const Color(0xFFFFE4E6),
+                  onTap: () => _removeMember(member),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

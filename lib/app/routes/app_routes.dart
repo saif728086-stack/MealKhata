@@ -134,6 +134,7 @@ abstract final class AppRoutes {
             builder: (_) => MessDetailsScreen(
               controller: messController,
               mess: settings.arguments! as Mess,
+              accountsController: accountsController,
             ),
           );
         case managerPanel:
@@ -220,6 +221,7 @@ abstract final class AppRoutes {
             builder: (_) => MessMembersScreen(
               mess: settings.arguments! as Mess,
               controller: messController,
+              accountsController: accountsController,
             ),
           );
         case help:

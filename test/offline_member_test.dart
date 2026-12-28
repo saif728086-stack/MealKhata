@@ -49,6 +49,9 @@ void main() {
     expect(find.text('মেস মেম্বার'), findsOneWidget);
     expect(find.text('সকল মেম্বার লিস্ট'), findsOneWidget);
     expect(find.text('নতুন মেম্বার যুক্ত'), findsOneWidget);
+    // List tab is default (সদস্য ব্যবস্থাপনা); switch to add.
+    await tester.tap(find.text('নতুন মেম্বার যুক্ত'));
+    await tester.pumpAndSettle();
     expect(find.text('Md Karim'), findsOneWidget);
     expect(find.text('apu@gmail.com'), findsOneWidget);
     expect(find.text('মেম্বার যুক্ত করুন'), findsOneWidget);
