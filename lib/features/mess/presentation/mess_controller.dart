@@ -167,7 +167,10 @@ class MessController extends ChangeNotifier {
   Future<bool> approveMember(String messId, String userId) async {
     try {
       await _repository.approveMember(messId, userId);
+      // Refresh pending (dashboard banner count) and the
+      // member list, so an approved member shows at once.
       await loadPendingMembers(messId);
+      await loadMembers(messId);
       return true;
     } on MessFailure catch (failure) {
       _errorMessage = failure.message;
@@ -181,7 +184,10 @@ class MessController extends ChangeNotifier {
   Future<bool> rejectMember(String messId, String userId) async {
     try {
       await _repository.rejectMember(messId, userId);
+      // Refresh pending (dashboard banner count) and the
+      // member list, so an approved member shows at once.
       await loadPendingMembers(messId);
+      await loadMembers(messId);
       return true;
     } on MessFailure catch (failure) {
       _errorMessage = failure.message;

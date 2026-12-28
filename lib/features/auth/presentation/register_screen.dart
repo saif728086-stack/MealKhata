@@ -219,8 +219,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             TextButton(
                               onPressed: controller.isLoading
                                   ? null
-                                  : () => Navigator.of(context)
-                                        .pushReplacementNamed(AppRoutes.login),
+                                  : () {
+                                      final navigator = Navigator.of(context);
+                                      if (navigator.canPop()) {
+                                        navigator.pop();
+                                      } else {
+                                        navigator.pushReplacementNamed(
+                                          AppRoutes.login,
+                                        );
+                                      }
+                                    },
                               child: const Text('লগইন করুন'),
                             ),
                           ],

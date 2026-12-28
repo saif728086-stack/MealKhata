@@ -279,7 +279,9 @@ class GoogleSignInButton extends StatelessWidget {
   }
 }
 
-/// Google "G" drawn with arcs in the four brand colours.
+/// Google "G" in the four brand colours, drawn from the official
+/// G shape paths (48x48 grid) so it looks like the real logo even
+/// at button size.
 class _GoogleG extends StatelessWidget {
   const _GoogleG({required this.size});
 
@@ -297,36 +299,126 @@ class _GoogleG extends StatelessWidget {
 class _GoogleGPainter extends CustomPainter {
   const _GoogleGPainter();
 
+  // Official Google "G" paths on a 48x48 grid.
+  static const _yellow =
+      'M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8'
+      '-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 '
+      '7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 '
+      '12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65'
+      '-.389-3.917z';
+  static const _red =
+      'M6.306 14.691l6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 '
+      '5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 '
+      '16.318 4 9.656 8.337 6.306 14.691z';
+  static const _green =
+      'M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238C29.211 '
+      '35.091 26.715 36 24 36c-5.202 0-9.619-3.317-11.283-7.946'
+      'l-6.522 5.025C9.505 39.556 16.227 44 24 44z';
+  static const _blue =
+      'M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8'
+      '-2.712 0-5.244-.806-7.336-2.198l-6.522 5.025C9.505 39.556 '
+      '16.227 44 24 44c11.045 0 20-8.955 20-20 0-1.341-.138-2.65'
+      '-.389-3.917z';
+
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final stroke = size.width * 0.22;
-    Paint arc(Color color) => Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke;
+    canvas.save();
+    canvas.scale(size.width / 48, size.height / 48);
+    void draw(String data, Color color) {
+      canvas.drawPath(
+        _parseSvgPath(data),
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.fill,
+      );
+    }
 
-    final inset = rect.deflate(stroke / 2);
-    // Red top, yellow left, green bottom, blue right.
-    canvas.drawArc(inset, -2.35, 1.85, false, arc(const Color(0xFFEA4335)));
-    canvas.drawArc(inset, 2.25, 1.55, false, arc(const Color(0xFFFBBC05)));
-    canvas.drawArc(inset, 0.75, 1.55, false, arc(const Color(0xFF34A853)));
-    canvas.drawArc(inset, -0.55, 1.35, false, arc(const Color(0xFF4285F4)));
-    // Blue crossbar.
-    final bar = Paint()..color = const Color(0xFF4285F4);
-    canvas.drawRect(
-      Rect.fromLTWH(
-        size.width * 0.48,
-        size.height * 0.44,
-        size.width * 0.52,
-        stroke * 0.92,
-      ),
-      bar,
-    );
+    draw(_yellow, const Color(0xFFFBBC05));
+    draw(_red, const Color(0xFFEA4335));
+    draw(_green, const Color(0xFF34A853));
+    draw(_blue, const Color(0xFF4285F4));
+    canvas.restore();
   }
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Minimal SVG path parser for the logo paths above
+/// (M/m, L/l, H/h, V/v, C/c, S/s, Z/z).
+Path _parseSvgPath(String data) {
+  final path = Path();
+  final tokens = RegExp(
+    r'[MLHVC Smlhvcs zZ]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?'.replaceAll(
+      ' ',
+      '',
+    ),
+  ).allMatches(data).map((m) => m.group(0)!).toList();
+  var i = 0;
+  var command = '';
+  var current = Offset.zero;
+  var start = Offset.zero;
+  Offset? lastControl;
+
+  double next() => double.parse(tokens[i++]);
+  bool hasNumber() =>
+      i < tokens.length && !RegExp(r'^[A-Za-z]$').hasMatch(tokens[i]);
+
+  while (i < tokens.length) {
+    if (RegExp(r'^[A-Za-z]$').hasMatch(tokens[i])) {
+      command = tokens[i++];
+      if (command == 'Z' || command == 'z') {
+        path.close();
+        current = start;
+        lastControl = null;
+        continue;
+      }
+    }
+    final relative = command == command.toLowerCase();
+    Offset point(double x, double y) =>
+        relative ? current + Offset(x, y) : Offset(x, y);
+    switch (command.toUpperCase()) {
+      case 'M':
+        current = point(next(), next());
+        start = current;
+        path.moveTo(current.dx, current.dy);
+        lastControl = null;
+        // Further coordinate pairs are implicit line-to.
+        command = relative ? 'l' : 'L';
+      case 'L':
+        current = point(next(), next());
+        path.lineTo(current.dx, current.dy);
+        lastControl = null;
+      case 'H':
+        final x = next();
+        current = Offset(relative ? current.dx + x : x, current.dy);
+        path.lineTo(current.dx, current.dy);
+        lastControl = null;
+      case 'V':
+        final y = next();
+        current = Offset(current.dx, relative ? current.dy + y : y);
+        path.lineTo(current.dx, current.dy);
+        lastControl = null;
+      case 'C':
+        final c1 = point(next(), next());
+        final c2 = point(next(), next());
+        final end = point(next(), next());
+        path.cubicTo(c1.dx, c1.dy, c2.dx, c2.dy, end.dx, end.dy);
+        lastControl = c2;
+        current = end;
+      case 'S':
+        final c1 = lastControl == null ? current : current * 2 - lastControl;
+        final c2 = point(next(), next());
+        final end = point(next(), next());
+        path.cubicTo(c1.dx, c1.dy, c2.dx, c2.dy, end.dx, end.dy);
+        lastControl = c2;
+        current = end;
+      default:
+        i++;
+    }
+    if (!hasNumber()) command = '';
+  }
+  return path;
 }
 
 /// "অথবা" divider between Google and email login.

@@ -1,8 +1,13 @@
+import 'dart:async';
+
+import 'package:app_links/app_links.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/config/supabase_config.dart';
 import '../core/constants/app_constants.dart';
+import '../core/invite_link.dart';
+import '../core/pending_invite.dart';
 import '../features/accounts/data/supabase_accounts_repository.dart';
 import '../features/accounts/domain/accounts.dart';
 import '../features/accounts/presentation/accounts_controller.dart';
@@ -32,12 +37,19 @@ class MilAddaApp extends StatefulWidget {
     this.authRepository,
     this.messRepository,
     this.accountsRepository,
+    this.inviteLinkStream,
+    this.initialInviteLink,
   });
 
   /// Optional repository overrides, used by tests and previews.
   final AuthRepository? authRepository;
   final MessRepository? messRepository;
   final AccountsRepository? accountsRepository;
+
+  /// Invite link sources, overridable in tests. When null the real
+  /// platform links (app_links) are used.
+  final Stream<Uri>? inviteLinkStream;
+  final Future<Uri?> Function()? initialInviteLink;
 
   @override
   State<MilAddaApp> createState() => _MilAddaAppState();
@@ -54,8 +66,98 @@ class _MilAddaAppState extends State<MilAddaApp> {
     widget.accountsRepository ?? const SupabaseAccountsRepository(),
   );
 
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+  late final _CurrentRouteObserver _routeObserver = _CurrentRouteObserver();
+  StreamSubscription<Uri>? _linkSubscription;
+
+  /// Code already opened as the initial route (cold start), so the
+  /// same link arriving again via app_links does not push twice.
+  String? _initialJoinCode;
+  String? _lastHandledCode;
+  DateTime? _lastHandledAt;
+
+  @override
+  void initState() {
+    super.initState();
+    final initialRoute = _initialRoute();
+    if (initialRoute.startsWith('/join/')) {
+      _initialJoinCode = initialRoute.substring('/join/'.length);
+    }
+    _listenForInviteLinks();
+  }
+
+  /// Invite links are handled here, not by Flutter's built-in deep
+  /// linking (disabled in AndroidManifest): on warm start Flutter
+  /// turned miladdajoin://join/CODE into route "/CODE", which fell
+  /// through to the login screen even for a signed-in user.
+  Future<void> _listenForInviteLinks() async {
+    try {
+      final stream = widget.inviteLinkStream ?? AppLinks().uriLinkStream;
+      _linkSubscription = stream.listen(
+        (uri) => _handleInviteLink(uri),
+        onError: (_) {},
+      );
+    } catch (_) {
+      // No platform link support (tests/preview); links simply
+      // will not arrive.
+    }
+    try {
+      final initial =
+          await (widget.initialInviteLink?.call() ??
+              AppLinks().getInitialLink());
+      if (initial != null) {
+        _handleInviteLink(initial, initial: true);
+      }
+    } catch (_) {
+      // Same as above.
+    }
+  }
+
+  void _handleInviteLink(Uri uri, {bool initial = false}) {
+    // Supabase auth-callback and any non-invite link: ignore.
+    final code = inviteCodeFromUri(uri);
+    if (code == null || !mounted) return;
+
+    // Cold start: the initial route already is this join screen.
+    if (initial && code == _initialJoinCode) return;
+    // Same link delivered twice (initial + stream) within seconds.
+    final now = DateTime.now();
+    if (code == _lastHandledCode &&
+        _lastHandledAt != null &&
+        now.difference(_lastHandledAt!) < const Duration(seconds: 5)) {
+      return;
+    }
+    // Already looking at this join screen.
+    if (_routeObserver.currentRouteName == '/join/$code') return;
+
+    _lastHandledCode = code;
+    _lastHandledAt = now;
+    // Remember first: if login/register is still needed, the join
+    // continues automatically after login (PendingInvite).
+    PendingInvite.save(code);
+
+    void navigate() {
+      final navigator = _navigatorKey.currentState;
+      if (navigator == null) return;
+      if (initial) {
+        // Replace splash/login so its timer cannot replace the
+        // join screen afterwards.
+        navigator.pushNamedAndRemoveUntil('/join/$code', (_) => false);
+      } else {
+        navigator.pushNamed('/join/$code');
+      }
+    }
+
+    if (_navigatorKey.currentState == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => navigate());
+    } else {
+      navigate();
+    }
+  }
+
   @override
   void dispose() {
+    _linkSubscription?.cancel();
     _authController.dispose();
     _messController.dispose();
     _accountsController.dispose();
@@ -78,6 +180,8 @@ class _MilAddaAppState extends State<MilAddaApp> {
       title: AppConstants.appNameBn,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
+      navigatorKey: _navigatorKey,
+      navigatorObservers: [_routeObserver],
       // An invite link (miladda://join/CODE) wins over everything;
       // otherwise a signed-in user goes straight to the dashboard.
       initialRoute: _initialRoute(),
@@ -86,7 +190,7 @@ class _MilAddaAppState extends State<MilAddaApp> {
             SupabaseConfig.initialized &&
             Supabase.instance.client.auth.currentSession != null;
         final next = initialRoute == AppRoutes.splash
-            ? (signedIn ? AppRoutes.dashboard : AppRoutes.welcome)
+            ? (signedIn ? AppRoutes.dashboard : AppRoutes.login)
             : initialRoute;
         return [
           AppRoutes.onGenerateRoute(
@@ -102,5 +206,33 @@ class _MilAddaAppState extends State<MilAddaApp> {
         _accountsController,
       ),
     );
+  }
+}
+
+/// Tracks the visible route name so an invite link for the join
+/// screen already on display does not push a duplicate.
+class _CurrentRouteObserver extends NavigatorObserver {
+  String? currentRouteName;
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    currentRouteName = route.settings.name;
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    currentRouteName = previousRoute?.settings.name;
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    currentRouteName = newRoute?.settings.name;
+  }
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (currentRouteName == route.settings.name) {
+      currentRouteName = previousRoute?.settings.name;
+    }
   }
 }

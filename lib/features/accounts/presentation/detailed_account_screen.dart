@@ -170,7 +170,9 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
     }
   }
 
-  void _delete(String table, String id, String label) {
+  Future<void> _delete(String table, String id, String label) async {
+    final yes = await confirmDeleteEntry(context, label);
+    if (!yes || !mounted) return;
     final key = '$table:$id';
     setState(() => _hiddenIds.add(key));
     _deleteTimers[key]?.cancel();
@@ -768,8 +770,11 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
                 _line(entry.note!),
             ],
             onEdit: () => _editAmount('deposits', entry.id, entry.amount),
-            onDelete: () =>
-                _delete('deposits', entry.id, 'জমা — ${fmtBn(entry.amount)}'),
+            onDelete: () => _delete(
+              'deposits',
+              entry.id,
+              '${entry.name}-এর জমা — ${fmtBn(entry.amount)} টাকা\nতারিখ: ${_dateBn(entry.date)}',
+            ),
           ),
       ],
     );
@@ -800,7 +805,7 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
             onDelete: () => _delete(
               'bazar_entries',
               entry.id,
-              'বাজার — ${fmtBn(entry.amount)}',
+              'বাজার — ${fmtBn(entry.amount)} টাকা (${entry.buyerName})\nতারিখ: ${_dateBn(entry.date)}',
             ),
           ),
       ],
@@ -836,8 +841,11 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
               ),
             ],
             onEdit: () => _editAmount('expenses', entry.id, entry.amount),
-            onDelete: () =>
-                _delete('expenses', entry.id, 'খরচ — ${fmtBn(entry.amount)}'),
+            onDelete: () => _delete(
+              'expenses',
+              entry.id,
+              '${entry.category} — ${fmtBn(entry.amount)} টাকা\nতারিখ: ${_dateBn(entry.date)}',
+            ),
             onEye: single
                 ? null
                 : () => showDialog<void>(

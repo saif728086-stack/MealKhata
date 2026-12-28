@@ -165,9 +165,9 @@ class _LoginScreenState extends State<LoginScreen> {
                             TextButton(
                               onPressed: controller.isLoading
                                   ? null
-                                  : () => Navigator.of(
-                                      context,
-                                    ).pushReplacementNamed(AppRoutes.register),
+                                  : () =>
+                                        Navigator.of(context)
+                                            .pushNamed(AppRoutes.register),
                               child: const Text('নতুন অ্যাকাউন্ট তৈরি করুন'),
                             ),
                           ],

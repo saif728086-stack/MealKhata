@@ -172,8 +172,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       borderRadius: BorderRadius.circular(20),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(20),
+                        // Accept/reject lives in the mess details
+                        // member hub, not the manager panel.
                         onTap: () => Navigator.of(context)
-                            .pushNamed(AppRoutes.managerPanel, arguments: mess),
+                            .pushNamed(AppRoutes.messDetails, arguments: mess),
                         child: Padding(
                           padding: const EdgeInsets.all(16),
                           child: Row(

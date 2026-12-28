@@ -147,6 +147,7 @@ class _MessMembersBodyState extends State<MessMembersBody> {
   bool _emailEdited = false;
   bool _nameTouched = false;
   final Set<String> _permissionBusy = {};
+  final Set<String> _pendingBusy = {};
   final String _fallbackSlug = 'member${1000 + Random().nextInt(9000)}';
 
   String _defaultEmail(String name) {
@@ -626,6 +627,135 @@ class _MessMembersBodyState extends State<MessMembersBody> {
     );
   }
 
+  /// Pending join request: avatar + name on one line, then the
+  /// approve/reject buttons in their own row. (The old single-row
+  /// layout squeezed the name into a vertical strip because the
+  /// theme button minimum width is infinite.)
+  Widget _pendingCard(MessMember member) {
+    final busy = _pendingBusy.contains(member.id);
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              UserAvatar(
+                name: member.name,
+                avatarUrl: member.avatarUrl,
+                radius: 22,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      member.name.isEmpty ? 'সদস্য' : member.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF1C1917),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    const Text(
+                      'মেসে যোগ দিতে চায়',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: busy
+                      ? null
+                      : () => _decidePending(member, approve: true),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.success,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(0, 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  icon: busy
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.check_rounded, size: 19),
+                  label: const Text('অনুমোদন করুন'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: busy
+                      ? null
+                      : () => _decidePending(member, approve: false),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.error,
+                    backgroundColor: AppColors.errorSoft,
+                    side: const BorderSide(color: AppColors.error),
+                    minimumSize: const Size(0, 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  icon: const Icon(Icons.close_rounded, size: 19),
+                  label: const Text('বাতিল করুন'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _decidePending(
+    MessMember member, {
+    required bool approve,
+  }) async {
+    setState(() => _pendingBusy.add(member.id));
+    final ok = approve
+        ? await widget.controller.approveMember(widget.mess.id, member.id)
+        : await widget.controller.rejectMember(widget.mess.id, member.id);
+    if (!mounted) return;
+    setState(() => _pendingBusy.remove(member.id));
+    _snack(
+      ok
+          ? (approve ? 'অনুমোদন হয়েছে' : 'অনুরোধ বাতিল হয়েছে')
+          : (widget.controller.errorMessage ?? 'কাজটি হয়নি'),
+    );
+  }
+
   Widget _memberList() {
     return ListenableBuilder(
       listenable: widget.controller,
@@ -667,53 +797,7 @@ class _MessMembersBodyState extends State<MessMembersBody> {
             if (pending.isNotEmpty) ...[
               const SizedBox(height: 20),
               _label('যোগ দেওয়ার অনুরোধ (${pending.length})'),
-              for (final member in pending)
-                _card(
-                  child: Row(
-                    children: [
-                      UserAvatar(
-                        name: member.name,
-                        avatarUrl: member.avatarUrl,
-                        radius: 20,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          member.name.isEmpty ? 'সদস্য' : member.name,
-                          style: const TextStyle(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF1C1917),
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(
-                          Icons.close_rounded,
-                          color: AppColors.error,
-                        ),
-                        tooltip: 'বাতিল করুন',
-                        onPressed: () async {
-                          final ok = await widget.controller.rejectMember(
-                            widget.mess.id,
-                            member.id,
-                          );
-                          _snack(ok ? 'অনুরোধ বাতিল হয়েছে' : 'কাজটি হয়নি');
-                        },
-                      ),
-                      FilledButton(
-                        onPressed: () async {
-                          final ok = await widget.controller.approveMember(
-                            widget.mess.id,
-                            member.id,
-                          );
-                          _snack(ok ? 'অনুমোদন হয়েছে' : 'কাজটি হয়নি');
-                        },
-                        child: const Text('অনুমোদন'),
-                      ),
-                    ],
-                  ),
-                ),
+              for (final member in pending) _pendingCard(member),
             ],
             const SizedBox(height: 20),
             if (members.isEmpty)
@@ -1010,6 +1094,8 @@ class _MessMembersBodyState extends State<MessMembersBody> {
                   children: [
                     Text(
                       member.name.isEmpty ? 'সদস্য' : member.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 15.5,
                         fontWeight: FontWeight.w700,
@@ -1020,6 +1106,8 @@ class _MessMembersBodyState extends State<MessMembersBody> {
                       member.email == null || member.email!.isEmpty
                           ? member.role.labelBn
                           : '${member.role.labelBn} • ${member.email}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 12.5,
                         color: AppColors.textSecondary,
@@ -1055,7 +1143,9 @@ class _MessMembersBodyState extends State<MessMembersBody> {
           ],
           if (_isManager) ...[
             const SizedBox(height: 4),
-            Row(
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
               children: [
                 _actionChip(
                   icon: Icons.workspace_premium_outlined,
@@ -1065,7 +1155,6 @@ class _MessMembersBodyState extends State<MessMembersBody> {
                   color: const Color(0xFFEDE9FF),
                   onTap: () => _toggleRole(member),
                 ),
-                const SizedBox(width: 10),
                 _actionChip(
                   icon: Icons.person_remove_outlined,
                   label: 'সরান',

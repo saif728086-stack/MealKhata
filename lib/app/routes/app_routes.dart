@@ -7,7 +7,6 @@ import '../../features/auth/presentation/auth_controller.dart';
 import '../../features/auth/presentation/forgot_password_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/register_screen.dart';
-import '../../features/auth/presentation/welcome_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
 import '../../features/mess/presentation/create_mess_screen.dart';
 import '../../features/mess/presentation/join_mess_screen.dart';
@@ -35,7 +34,9 @@ import '../../features/splash/presentation/splash_screen.dart';
 /// their screens.
 abstract final class AppRoutes {
   static const String splash = '/splash';
-  static const String welcome = '/';
+
+  /// Root route: no welcome page, straight to login.
+  static const String home = '/';
   static const String login = '/login';
   static const String register = '/register';
   static const String forgotPassword = '/forgot-password';
@@ -73,7 +74,7 @@ abstract final class AppRoutes {
         // automatically after login instead of losing the code.
         PendingInvite.save(code);
         // Session restore is async on cold start: wait for it
-        // before deciding, or a signed-in user lands on welcome.
+        // before deciding, or a signed-in user lands on login.
         return MaterialPageRoute<void>(
           settings: settings,
           builder: (_) => _InviteGate(
@@ -85,7 +86,7 @@ abstract final class AppRoutes {
       }
       switch (settings.name) {
         case splash:
-          final next = settings.arguments as String? ?? welcome;
+          final next = settings.arguments as String? ?? login;
           return PageRouteBuilder<void>(
             settings: settings,
             transitionDuration: Duration.zero,
@@ -97,7 +98,7 @@ abstract final class AppRoutes {
                       messController: messController,
                       accountsController: accountsController,
                     )
-                  : const WelcomeScreen(),
+                  : LoginScreen(controller: authController),
             ),
           );
         case login:
@@ -249,18 +250,18 @@ abstract final class AppRoutes {
               accountsController: accountsController,
             ),
           );
-        case welcome:
+        case home:
         default:
           return MaterialPageRoute<void>(
             settings: settings,
-            builder: (_) => const WelcomeScreen(),
+            builder: (_) => LoginScreen(controller: authController),
           );
       }
     };
   }
 }
 
-/// Waits for the restored session, then join or welcome.
+/// Waits for the restored session, then join or login.
 class _InviteGate extends StatefulWidget {
   const _InviteGate({
     required this.code,
@@ -310,7 +311,7 @@ class _InviteGateState extends State<_InviteGate> {
     if (signedIn == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
-    if (!signedIn) return const WelcomeScreen();
+    if (!signedIn) return LoginScreen(controller: widget.authController);
     return JoinMessScreen(
       controller: widget.messController,
       initialCode: widget.code,

@@ -20,6 +20,47 @@ String fmtBn(double value) {
   }).join();
 }
 
+/// Warning popup before deleting an entry. Returns true only when
+/// the user taps the red confirm button.
+Future<bool> confirmDeleteEntry(BuildContext context, String detail) async {
+  final yes = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      icon: Container(
+        width: 56,
+        height: 56,
+        decoration: const BoxDecoration(
+          color: AppColors.errorSoft,
+          shape: BoxShape.circle,
+        ),
+        child: const Icon(
+          Icons.delete_outline,
+          color: AppColors.error,
+          size: 28,
+        ),
+      ),
+      title: const Text('মুছে ফেলবেন?', textAlign: TextAlign.center),
+      content: Text(
+        '$detail\n\nমুছে ফেললে এই হিসাব আর থাকবে না।',
+        textAlign: TextAlign.center,
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('বাতিল'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('মুছে ফেলুন'),
+        ),
+      ],
+    ),
+  );
+  return yes ?? false;
+}
+
 /// All recent entries; manager can delete (locked month rejects).
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({
@@ -66,7 +107,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
     super.dispose();
   }
 
-  void _delete(AccountEntry entry) {
+  Future<void> _delete(AccountEntry entry) async {
+    final yes = await confirmDeleteEntry(
+      context,
+      '${entry.title} — ${fmtBn(entry.amount)}\nতারিখ: ${entry.date}',
+    );
+    if (!yes || !mounted) return;
     final key = '${entry.table}:${entry.id}';
     setState(() => _hiddenIds.add(key));
     _deleteTimers[key]?.cancel();

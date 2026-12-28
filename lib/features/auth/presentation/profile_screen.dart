@@ -83,7 +83,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     await authController.signOut();
     if (context.mounted) {
       Navigator.of(context)
-          .pushNamedAndRemoveUntil(AppRoutes.welcome, (route) => false);
+          .pushNamedAndRemoveUntil(AppRoutes.login, (route) => false);
     }
   }
 

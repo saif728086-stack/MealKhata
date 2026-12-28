@@ -12,7 +12,15 @@ Future<void> pumpApp(WidgetTester tester, AuthRepository repository) async {
 }
 
 Future<void> openLogin(WidgetTester tester) async {
-  await tester.tap(find.text('লগইন করুন'));
+  // No welcome page anymore: splash lands straight on login.
+  expect(find.text('আবার স্বাগতম'), findsOneWidget);
+}
+
+Future<void> openRegister(WidgetTester tester) async {
+  final link = find.text('নতুন অ্যাকাউন্ট তৈরি করুন');
+  await tester.ensureVisible(link);
+  await tester.pumpAndSettle();
+  await tester.tap(link);
   await tester.pumpAndSettle();
 }
 
@@ -50,18 +58,17 @@ void main() {
     });
   });
 
-  testWidgets('welcome screen navigates to login and register', (tester) async {
+  testWidgets('login screen navigates to register and back', (tester) async {
     await pumpApp(tester, MockAuthRepository());
 
     await openLogin(tester);
-    expect(find.text('আবার স্বাগতম'), findsOneWidget);
+
+    await openRegister(tester);
+    expect(find.text('অ্যাকাউন্ট খুলুন'), findsOneWidget);
 
     await tester.pageBack();
     await tester.pumpAndSettle();
-
-    await tester.tap(find.text('নতুন অ্যাকাউন্ট খুলুন'));
-    await tester.pumpAndSettle();
-    expect(find.text('অ্যাকাউন্ট খুলুন'), findsOneWidget);
+    expect(find.text('আবার স্বাগতম'), findsOneWidget);
   });
 
   testWidgets('login shows empty-input validation', (tester) async {
@@ -130,8 +137,7 @@ void main() {
   testWidgets('register shows password mismatch error', (tester) async {
     await pumpApp(tester, MockAuthRepository());
 
-    await tester.tap(find.text('নতুন অ্যাকাউন্ট খুলুন'));
-    await tester.pumpAndSettle();
+    await openRegister(tester);
 
     await tester.enterText(find.byType(TextFormField).at(0), 'রায়হান');
     await tester.enterText(
@@ -223,8 +229,7 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('নতুন অ্যাকাউন্ট খুলুন'));
-    await tester.pumpAndSettle();
+    await openRegister(tester);
 
     await tester.enterText(find.byType(TextFormField).at(0), 'Test User');
     await tester.enterText(

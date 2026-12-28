@@ -240,7 +240,9 @@ void main() {
     expect(rows.single, contains('boom'));
   });
 
-  testWidgets('history delete waits for undo window', (tester) async {
+  testWidgets('history delete warns first, then waits for undo window', (
+    tester,
+  ) async {
     final repository = _HistoryRepository();
     final controller = AccountsController(repository);
     await tester.pumpWidget(
@@ -258,7 +260,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('বাজার'), findsOneWidget);
 
+    // Warning popup first: cancel keeps the entry.
     await tester.tap(find.byIcon(Icons.delete_outline));
+    await tester.pumpAndSettle();
+    expect(find.text('মুছে ফেলবেন?'), findsOneWidget);
+    await tester.tap(find.text('বাতিল'));
+    await tester.pumpAndSettle();
+    expect(find.text('বাজার'), findsOneWidget);
+    expect(repository.addCalls, 0);
+
+    // Confirm: hidden with undo snackbar.
+    await tester.tap(find.byIcon(Icons.delete_outline));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'মুছে ফেলুন'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 400));
