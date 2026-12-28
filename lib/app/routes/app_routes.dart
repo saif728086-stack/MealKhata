@@ -20,6 +20,7 @@ import '../../features/community/presentation/community_screens.dart';
 import '../../features/auth/presentation/profile_screen.dart';
 import '../../features/mess/presentation/manager_panel_screen.dart';
 import '../../features/mess/presentation/meal_request_screen.dart';
+import '../../features/mess/presentation/mess_members_screen.dart';
 import '../../features/mess/presentation/mess_details_screen.dart';
 import '../../features/mess/presentation/my_mess_screen.dart';
 import '../../core/pending_invite.dart';
@@ -53,6 +54,7 @@ abstract final class AppRoutes {
   static const String help = '/help';
   static const String notifications = '/notifications';
   static const String mealRequest = '/meal-request';
+  static const String messMembers = '/mess-members';
 
   static Route<dynamic> Function(RouteSettings) onGenerateRoute(
     AuthController authController,
@@ -208,6 +210,14 @@ abstract final class AppRoutes {
           return MaterialPageRoute<void>(
             settings: settings,
             builder: (_) => MealRequestScreen(
+              mess: settings.arguments! as Mess,
+              controller: messController,
+            ),
+          );
+        case messMembers:
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => MessMembersScreen(
               mess: settings.arguments! as Mess,
               controller: messController,
             ),

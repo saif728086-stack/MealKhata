@@ -17,6 +17,12 @@ class MockMessRepository implements MessRepository {
 
   /// Number of calls received, for duplicate-submission tests.
   final List<Mess> _myMesses = [];
+
+  /// Email of the simulated signed-in user, for claim tests.
+  String? currentUserEmail;
+
+  /// True when the simulated user already belongs to a mess.
+  bool alreadyInMess = false;
   int createCalls = 0;
   int joinCalls = 0;
 
@@ -185,7 +191,12 @@ class MockMessRepository implements MessRepository {
   }
 
   @override
-  Future<MessMember> addOfflineMember(String messId, String name) async {
+  Future<MessMember> addOfflineMember(
+    String messId,
+    String name, {
+    String? email,
+    MessRole role = MessRole.member,
+  }) async {
     if (delay > Duration.zero) {
       await Future<void>.delayed(delay);
     }
@@ -196,13 +207,40 @@ class MockMessRepository implements MessRepository {
     if (name.trim().isEmpty) {
       throw const MessFailure('সদস্যের নাম দিন।');
     }
+    final cleanEmail = email?.trim().toLowerCase();
+    if (cleanEmail != null &&
+        cleanEmail.isNotEmpty &&
+        memberList.any((m) => m.email?.toLowerCase() == cleanEmail)) {
+      throw const MessFailure(
+        'এই ইমেইল ইতিমধ্যে একটি মেসে আছে। একজন একটি মেসেই থাকতে পারবেন।',
+      );
+    }
     final member = MessMember(
       id: 'offline-${memberList.length}',
       name: name.trim(),
-      role: MessRole.member,
+      role: role,
       isOffline: true,
+      email: (email == null || email.trim().isEmpty) ? null : email.trim(),
     );
     memberList.add(member);
     return member;
+  }
+
+  @override
+  Future<void> claimOfflineMemberships() async {
+    if (alreadyInMess) return;
+    final email = currentUserEmail?.trim().toLowerCase();
+    if (email == null || email.isEmpty) return;
+    final index = memberList.indexWhere(
+      (m) => m.isOffline && m.email?.toLowerCase() == email,
+    );
+    if (index < 0) return;
+    final old = memberList[index];
+    memberList[index] = MessMember(
+      id: 'claimed-user',
+      name: old.name,
+      role: old.role,
+      email: old.email,
+    );
   }
 }

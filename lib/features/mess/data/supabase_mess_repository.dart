@@ -201,10 +201,11 @@ class SupabaseMessRepository implements MessRepository {
       final names = <String, String>{};
       final avatars = <String, String?>{};
       final offline = <String, bool>{};
+      final emails = <String, String?>{};
       if (ids.isNotEmpty) {
         final profiles = await _client
             .from('profiles')
-            .select('id, full_name, avatar_url, is_offline')
+            .select('id, full_name, avatar_url, is_offline, email')
             .inFilter('id', ids);
         for (final profile in profiles) {
           names[profile['id'] as String] =
@@ -212,6 +213,7 @@ class SupabaseMessRepository implements MessRepository {
           avatars[profile['id'] as String] = profile['avatar_url'] as String?;
           offline[profile['id'] as String] =
               profile['is_offline'] as bool? ?? false;
+          emails[profile['id'] as String] = profile['email'] as String?;
         }
       }
       return [
@@ -226,6 +228,7 @@ class SupabaseMessRepository implements MessRepository {
             canAdd: row['can_add'] as bool? ?? false,
             avatarUrl: avatars[row['user_id'] as String],
             isOffline: offline[row['user_id'] as String] ?? false,
+            email: emails[row['user_id'] as String],
           ),
       ];
     } on MessFailure {
@@ -458,18 +461,32 @@ class SupabaseMessRepository implements MessRepository {
   );
 
   @override
-  Future<MessMember> addOfflineMember(String messId, String name) async {
+  Future<MessMember> addOfflineMember(
+    String messId,
+    String name, {
+    String? email,
+    MessRole role = MessRole.member,
+  }) async {
     try {
+      final cleanEmail = (email == null || email.trim().isEmpty)
+          ? null
+          : email.trim();
       final result = await _client.rpc<dynamic>(
         'add_offline_member',
-        params: {'p_mess_id': messId, 'p_name': name.trim()},
+        params: {
+          'p_mess_id': messId,
+          'p_name': name.trim(),
+          'p_email': cleanEmail,
+          'p_role': role == MessRole.manager ? 'manager' : 'member',
+        },
       );
       final map = Map<String, dynamic>.from(result as Map);
       return MessMember(
         id: map['id'] as String? ?? '',
         name: map['name'] as String? ?? name.trim(),
-        role: MessRole.member,
-        isOffline: true,
+        role: map['role'] == 'manager' ? MessRole.manager : MessRole.member,
+        isOffline: map['is_offline'] as bool? ?? true,
+        email: map['email'] as String? ?? cleanEmail,
       );
     } on MessFailure {
       rethrow;
@@ -479,6 +496,15 @@ class SupabaseMessRepository implements MessRepository {
       throw const MessFailure(
         'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না। আবার চেষ্টা করুন।',
       );
+    }
+  }
+
+  @override
+  Future<void> claimOfflineMemberships() async {
+    try {
+      await _client.rpc<dynamic>('claim_offline_memberships');
+    } catch (_) {
+      // Silent: claiming must never block the dashboard.
     }
   }
 }

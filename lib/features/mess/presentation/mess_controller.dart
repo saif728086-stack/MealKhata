@@ -60,6 +60,7 @@ class MessController extends ChangeNotifier {
     _errorMessage = null;
     notifyListeners();
     try {
+      await _repository.claimOfflineMemberships();
       _myMesses = await _repository.myMesses();
       _pendingRequest = await _repository.pendingRequest();
       if (_myMesses.isNotEmpty && _myMesses.first.myRole == MessRole.manager) {
@@ -240,9 +241,19 @@ class MessController extends ChangeNotifier {
   }
 
   /// Manager adds a member without a phone, by name only.
-  Future<bool> addOfflineMember(String messId, String name) async {
+  Future<bool> addOfflineMember(
+    String messId,
+    String name, {
+    String? email,
+    MessRole role = MessRole.member,
+  }) async {
     try {
-      await _repository.addOfflineMember(messId, name);
+      await _repository.addOfflineMember(
+        messId,
+        name,
+        email: email,
+        role: role,
+      );
       await loadMembers(messId);
       return true;
     } on MessFailure catch (failure) {

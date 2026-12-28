@@ -92,47 +92,6 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     );
   }
 
-  Future<void> _addOfflineMember(BuildContext context) async {
-    final nameController = TextEditingController();
-    final name = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('ফোন ছাড়া সদস্য যোগ'),
-        content: TextField(
-          controller: nameController,
-          autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'সদস্যের নাম',
-            hintText: 'যেমন: করিম',
-          ),
-          onSubmitted: (value) => Navigator.pop(context, value),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('বাতিল'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, nameController.text),
-            child: const Text('যোগ করুন'),
-          ),
-        ],
-      ),
-    );
-    if (name == null || name.trim().isEmpty || !context.mounted) return;
-    final ok = await messController.addOfflineMember(mess.id, name);
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          ok
-              ? 'সদস্য যোগ হয়েছে'
-              : (messController.errorMessage ?? 'কাজটি হয়নি'),
-        ),
-      ),
-    );
-  }
-
   Future<void> _toggleMonth(BuildContext context) async {
     final closed = await accountsController.monthClosed(mess.id);
     if (!context.mounted) return;
@@ -374,7 +333,9 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                 Icons.person_add_alt_outlined,
                 'ফোন ছাড়া সদস্য যোগ',
                 'শুধু নাম দিয়ে যোগ করুন',
-                () => _addOfflineMember(context),
+                () =>
+                    Navigator.of(context)
+                        .pushNamed(AppRoutes.messMembers, arguments: mess),
               ),
             if (isManager)
               (

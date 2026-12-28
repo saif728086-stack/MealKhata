@@ -8,6 +8,8 @@
 
 alter table public.profiles
   add column if not exists is_offline boolean not null default false;
+alter table public.profiles
+  add column if not exists email text;
 
 -- Offline uuids have no auth.users row, so the foreign keys to
 -- auth.users on the member columns must go. Constraint names are
@@ -50,9 +52,15 @@ begin
 end;
 $$;
 
--- Manager adds an offline member by name only.
+-- Manager adds a member by name. If the email belongs to a
+-- real account, that account is added directly (it sees the
+-- mess on login). One email = one mess: a real user already
+-- active/pending anywhere, or an offline profile with the
+-- same email in another mess, raises already_in_mess.
+drop function if exists public.add_offline_member(uuid, text);
 create or replace function public.add_offline_member(
-  p_mess_id uuid, p_name text
+  p_mess_id uuid, p_name text,
+  p_email text default null, p_role text default 'member'
 )
 returns jsonb
 language plpgsql security definer set search_path = public
@@ -60,6 +68,10 @@ as $$
 declare
   v_id uuid := gen_random_uuid();
   v_name text := trim(coalesce(p_name, ''));
+  v_email text := nullif(lower(trim(coalesce(p_email, ''))), '');
+  v_role text := case when p_role = 'manager' then 'manager'
+                      else 'member' end;
+  v_real_id uuid;
 begin
   if auth.uid() is null then
     raise exception 'not_signed_in';
@@ -70,17 +82,101 @@ begin
   if v_name = '' then
     raise exception 'member_name_required';
   end if;
-  insert into public.profiles (id, full_name, is_offline)
-  values (v_id, v_name, true);
+  if v_email is not null then
+    select id into v_real_id from auth.users
+    where lower(email) = v_email limit 1;
+    if v_real_id is not null then
+      if exists (
+        select 1 from public.mess_members
+        where user_id = v_real_id and status in ('active', 'pending')
+      ) then
+        raise exception 'already_in_mess';
+      end if;
+      insert into public.mess_members (mess_id, user_id, role, status)
+      values (p_mess_id, v_real_id, v_role, 'active')
+      on conflict (mess_id, user_id)
+      do update set role = excluded.role, status = 'active';
+      return jsonb_build_object(
+        'id', v_real_id, 'name', v_name, 'is_offline', false,
+        'email', v_email, 'role', v_role
+      );
+    end if;
+    if exists (
+      select 1 from public.profiles pr
+      join public.mess_members mm on mm.user_id = pr.id
+      where pr.is_offline and lower(pr.email) = v_email
+        and mm.status in ('active', 'pending')
+    ) then
+      raise exception 'already_in_mess';
+    end if;
+  end if;
+  insert into public.profiles (id, full_name, is_offline, email)
+  values (v_id, v_name, true, v_email);
   insert into public.mess_members (mess_id, user_id, role, status)
-  values (p_mess_id, v_id, 'member', 'active');
+  values (p_mess_id, v_id, v_role, 'active');
   return jsonb_build_object(
-    'id', v_id, 'name', v_name, 'is_offline', true
+    'id', v_id, 'name', v_name, 'is_offline', true,
+    'email', v_email, 'role', v_role
   );
 end;
 $$;
 
-grant execute on function public.add_offline_member(uuid, text)
+grant execute on function public.add_offline_member(uuid, text, text, text)
+  to authenticated;
+
+-- After login: if an offline profile carries my email, its
+-- membership and entries become mine. Skipped when I already
+-- belong to a mess (one email = one mess).
+create or replace function public.claim_offline_memberships()
+returns jsonb
+language plpgsql security definer set search_path = public
+as $$
+declare
+  v_me uuid := auth.uid();
+  v_email text;
+  v_off record;
+  v_claimed int := 0;
+begin
+  if v_me is null then
+    raise exception 'not_signed_in';
+  end if;
+  if exists (
+    select 1 from public.mess_members
+    where user_id = v_me and status in ('active', 'pending')
+  ) then
+    return jsonb_build_object('claimed', 0, 'skipped', true);
+  end if;
+  select lower(email) into v_email from auth.users where id = v_me;
+  if v_email is null then
+    return jsonb_build_object('claimed', 0);
+  end if;
+  for v_off in
+    select pr.id from public.profiles pr
+    where pr.is_offline and lower(pr.email) = v_email
+  loop
+    update public.mess_members set user_id = v_me
+    where user_id = v_off.id;
+    update public.meal_entries set user_id = v_me
+    where user_id = v_off.id;
+    update public.bazar_entries set buyer_id = v_me
+    where buyer_id = v_off.id;
+    update public.deposits set user_id = v_me
+    where user_id = v_off.id;
+    update public.expense_shares set user_id = v_me
+    where user_id = v_off.id;
+    update public.bazar_duties set user_id = v_me
+    where user_id = v_off.id;
+    update public.meal_requests set user_id = v_me
+    where user_id = v_off.id;
+    delete from public.profiles where id = v_off.id;
+    v_claimed := v_claimed + 1;
+    exit; -- one mess only
+  end loop;
+  return jsonb_build_object('claimed', v_claimed);
+end;
+$$;
+
+grant execute on function public.claim_offline_memberships()
   to authenticated;
 
 -- remove_member already works for offline members (it only

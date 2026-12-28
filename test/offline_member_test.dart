@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mealkhata/features/mess/presentation/mess_members_screen.dart';
 import 'package:mealkhata/features/mess/data/mock_mess_repository.dart';
 import 'package:mealkhata/features/mess/domain/mess.dart';
 import 'package:mealkhata/features/mess/domain/mess_repository.dart';
@@ -25,5 +27,96 @@ void main() {
       () => repository.addOfflineMember('mock-mess', '  '),
       throwsA(isA<MessFailure>()),
     );
+  });
+
+  testWidgets('add member screen matches reference and saves', (tester) async {
+    final repository = MockMessRepository();
+    final controller = MessController(repository);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MessMembersScreen(
+          mess: const Mess(
+            id: 'mock-mess',
+            name: 'mess mela',
+            myRole: MessRole.manager,
+          ),
+          controller: controller,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('মেস মেম্বার'), findsOneWidget);
+    expect(find.text('সকল মেম্বার লিস্ট'), findsOneWidget);
+    expect(find.text('নতুন মেম্বার যুক্ত'), findsOneWidget);
+    expect(find.text('Md Karim'), findsOneWidget);
+    expect(find.text('apu@gmail.com'), findsOneWidget);
+    expect(find.text('মেম্বার যুক্ত করুন'), findsOneWidget);
+
+    // Default email auto-generates from the name.
+    await tester.enterText(find.byType(TextField).first, 'Karim');
+    await tester.pump();
+    expect(find.text('karim.miladda@gmail.com'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'করিম');
+    await tester.pump();
+    expect(
+      find.textContaining(RegExp(r'member\d{4}\.miladda@gmail\.com')),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(find.text('মেম্বার যুক্ত করুন'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('মেম্বার যুক্ত করুন'));
+    await tester.pumpAndSettle();
+
+    // Success switches to the list tab with the ফোন নেই badge.
+    expect(find.text('করিম'), findsOneWidget);
+    expect(find.text('ফোন নেই'), findsOneWidget);
+    expect(controller.members.where((m) => m.isOffline), hasLength(1));
+  });
+
+  test('same email cannot be added twice (one email, one mess)', () async {
+    final repository = MockMessRepository();
+    await repository.addOfflineMember(
+      'mock-mess',
+      'করিম',
+      email: 'karim@gmail.com',
+    );
+    expect(
+      () => repository.addOfflineMember(
+        'other-mess',
+        'করিম',
+        email: 'Karim@gmail.com',
+      ),
+      throwsA(isA<MessFailure>()),
+    );
+  });
+
+  test('claim turns offline membership into mine', () async {
+    final repository = MockMessRepository();
+    await repository.addOfflineMember(
+      'mock-mess',
+      'করিম',
+      email: 'karim@gmail.com',
+      role: MessRole.manager,
+    );
+    repository.currentUserEmail = 'karim@gmail.com';
+    await repository.claimOfflineMemberships();
+    final claimed = repository.memberList.singleWhere((m) => m.name == 'করিম');
+    expect(claimed.isOffline, isFalse);
+    expect(claimed.role, MessRole.manager);
+  });
+
+  test('claim skipped when already in a mess', () async {
+    final repository = MockMessRepository();
+    await repository.addOfflineMember(
+      'mock-mess',
+      'করিম',
+      email: 'karim@gmail.com',
+    );
+    repository.currentUserEmail = 'karim@gmail.com';
+    repository.alreadyInMess = true;
+    await repository.claimOfflineMemberships();
+    final member = repository.memberList.singleWhere((m) => m.name == 'করিম');
+    expect(member.isOffline, isTrue);
   });
 }

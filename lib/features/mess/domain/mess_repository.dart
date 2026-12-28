@@ -74,5 +74,15 @@ abstract interface class MessRepository {
   Future<void> decideMealRequest(String requestId, bool approve);
 
   /// Manager adds a member without a phone, by name only.
-  Future<MessMember> addOfflineMember(String messId, String name);
+  /// [email] is optional contact info; [role] defaults to member.
+  Future<MessMember> addOfflineMember(
+    String messId,
+    String name, {
+    String? email,
+    MessRole role = MessRole.member,
+  });
+
+  /// Claims an offline membership carrying my email, if any.
+  /// Silent no-op when already in a mess (one email, one mess).
+  Future<void> claimOfflineMemberships();
 }

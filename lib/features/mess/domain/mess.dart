@@ -65,6 +65,7 @@ class MessMember {
     this.canAdd = false,
     this.avatarUrl,
     this.isOffline = false,
+    this.email,
   });
 
   final String id;
@@ -80,6 +81,9 @@ class MessMember {
 
   /// Member without a phone/account, added by name only.
   final bool isOffline;
+
+  /// Optional contact email (offline members may have one).
+  final String? email;
 }
 
 /// One meal request: a member asks for meal on/off on a date,
