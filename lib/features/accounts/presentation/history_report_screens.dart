@@ -339,7 +339,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Future<void> _delete(AccountEntry entry) async {
     final yes = await confirmDeleteEntry(
       context,
-      '${entry.title} — ${entry.memberName} — ${formatAmount(entry.amount)}\nতারিখ: ${formatBanglaDateText(entry.date)}',
+      '${entry.title} — ${entry.isSharedExpense ? entry.shareNames.join(', ') : entry.subjectName} — ${formatAmount(entry.amount)}\nতারিখ: ${formatBanglaDateText(entry.date)}',
     );
     if (!yes || !mounted) return;
     final key = '${entry.table}:${entry.id}';
@@ -466,7 +466,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
             (label: 'বিবরণ', value: entry.title),
             (
               label: entry.isSharedExpense ? 'যোগ করেছেন' : 'নাম',
-              value: entry.memberName,
+              value: entry.isSharedExpense
+                  ? entry.memberName
+                  : entry.subjectName,
             ),
             (
               label: kind == _EntryKind.meal ? 'মিলের পরিমাণ' : 'টাকার পরিমাণ',
@@ -518,9 +520,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      entry.isSharedExpense || entry.memberName.isEmpty
+                      entry.isSharedExpense || entry.subjectName.isEmpty
                           ? entry.title
-                          : '${entry.title} — ${entry.memberName}',
+                          : '${entry.title} — ${entry.subjectName}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(

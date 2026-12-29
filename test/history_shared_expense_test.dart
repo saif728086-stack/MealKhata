@@ -16,6 +16,19 @@ void main() {
     expect(entry.perPersonShare, 100);
   });
 
+  test('single expense subject is share member, not creator', () {
+    const entry = AccountEntry(
+      id: 'e3',
+      table: 'expenses',
+      title: 'অন্যান্য খরচ',
+      amount: 1100,
+      date: '2026-12-30',
+      memberName: 'rafi',
+      shareNames: ['saif hasan'],
+    );
+    expect(entry.subjectName, 'saif hasan');
+  });
+
   test('single expense is not shared', () {
     const entry = AccountEntry(
       id: 'e2',

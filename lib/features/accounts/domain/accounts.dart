@@ -130,6 +130,16 @@ class AccountEntry {
 
   bool get isSharedExpense => shareNames.length > 1;
 
+  /// Name history should show for this entry. For an expense
+  /// this is the person whose name it was charged to (the
+  /// single share member, same source as বিস্তারিত হিসাব
+  /// একক খরচ), NOT the creator in [memberName] — a manager
+  /// adding an expense for someone else must not make every
+  /// history card show the manager's name.
+  String get subjectName => table == 'expenses' && shareNames.length == 1
+      ? shareNames.first
+      : memberName;
+
   /// Per-person share of a shared expense.
   double get perPersonShare =>
       shareNames.isEmpty ? amount : amount / shareNames.length;

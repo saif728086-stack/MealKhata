@@ -123,6 +123,45 @@ void main() {
     );
   });
 
+  testWidgets('history single expense shows subject, not creator', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final now = DateTime.now();
+    final date =
+        '${now.year}-${now.month.toString().padLeft(2, '0')}-'
+        '${now.day.toString().padLeft(2, '0')}';
+    AccountEntry single(String id, String subject) => AccountEntry(
+      id: id,
+      table: 'expenses',
+      title: 'অন্যান্য খরচ',
+      amount: 1100,
+      date: date,
+      memberName: 'rafi',
+      shareNames: [subject],
+    );
+    final repo = MockAccountsRepository()
+      ..historyValue = [single('e1', 'rafi'), single('e2', 'saif hasan')];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: HistoryScreen(
+          mess: const Mess(
+            id: 'm1',
+            name: 'mess mela',
+            myRole: MessRole.manager,
+          ),
+          accountsController: AccountsController(repo),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('অন্যান্য খরচ — rafi'), findsOneWidget);
+    expect(find.text('অন্যান্য খরচ — saif hasan'), findsOneWidget);
+  });
+
   test('bazar-duty marker hidden from display note', () {
     final entry = BazarEntry(
       id: 'b1',
