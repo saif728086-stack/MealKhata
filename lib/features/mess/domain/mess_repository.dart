@@ -105,7 +105,18 @@ abstract interface class MessRepository {
 
   /// Manager starts a new accounting period with the same
   /// members (membership is untouched). Needs migration 00013.
-  Future<void> startNewPeriod(String messId);
+  /// [transferBalance]: carry last closed period's পাবে/দেবে
+  /// into the new period (migration 00022).
+  Future<void> startNewPeriod(String messId, {bool transferBalance = false});
+
+  /// Manager updates mess settings: name, currency symbol and
+  /// meal-request deadline ('HH:mm'). Needs migration 00021
+  /// for the currency/deadline columns.
+  Future<void> updateMessSettings(
+    String messId, {
+    required String name,
+    required String currency,
+  });
 
   /// Post a message into the mess chat as the signed-in user
   /// (month-close summary goes there, not PDF to everyone).

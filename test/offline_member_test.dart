@@ -59,11 +59,11 @@ void main() {
     // Default email auto-generates from the name.
     await tester.enterText(find.byType(TextField).first, 'Karim');
     await tester.pump();
-    expect(find.text('karim@miladda.invalid'), findsOneWidget);
+    expect(find.text('karim@miladda.rayhanabedin.tech'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, 'করিম');
     await tester.pump();
     expect(
-      find.textContaining(RegExp(r'member\d{4}@miladda\.invalid')),
+      find.textContaining(RegExp(r'member\d{4}@miladda\.rayhanabedin\.tech')),
       findsOneWidget,
     );
     await tester.ensureVisible(find.text('মেম্বার যুক্ত করুন'));
@@ -145,7 +145,7 @@ void main() {
 
     await tester.enterText(find.byType(TextField).first, 'Rafi');
     await tester.pump();
-    expect(find.text('rafi@miladda.invalid'), findsOneWidget);
+    expect(find.text('rafi@miladda.rayhanabedin.tech'), findsOneWidget);
     // Manager manually enters a real email.
     await tester.enterText(find.byType(TextField).at(1), 'rafi@gmail.com');
     await tester.pump();

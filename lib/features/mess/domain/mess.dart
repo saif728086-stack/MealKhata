@@ -27,6 +27,7 @@ class Mess {
     this.myRole,
     this.myStatus = 'active',
     this.myCanAdd = false,
+    this.currency = '৳',
   });
 
   final String id;
@@ -50,6 +51,9 @@ class Mess {
   /// entries like a manager (free premium feature, 2026-12-28).
   final bool myCanAdd;
 
+  /// Currency symbol shown for amounts (মেস সেটিংস).
+  final String currency;
+
   bool get isManager => myRole == MessRole.manager;
 
   /// May add meal/bazar/deposit/expense entries.
@@ -64,6 +68,7 @@ class Mess {
     'my_role': myRole?.name,
     'my_status': myStatus,
     'my_can_add': myCanAdd,
+    'currency': currency,
   };
 
   factory Mess.fromJson(Map<String, dynamic> json) => Mess(
@@ -79,6 +84,7 @@ class Mess {
     },
     myStatus: json['my_status'] as String? ?? 'active',
     myCanAdd: json['my_can_add'] as bool? ?? false,
+    currency: json['currency'] as String? ?? '৳',
   );
 }
 

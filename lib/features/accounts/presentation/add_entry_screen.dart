@@ -34,6 +34,9 @@ class AddEntryScreen extends StatefulWidget {
     required this.accountsController,
     required this.messController,
     this.initialDate,
+    this.initialMemberId,
+    this.editMealEntryId,
+    this.initialMealValues,
   });
 
   final EntryKind kind;
@@ -41,6 +44,16 @@ class AddEntryScreen extends StatefulWidget {
   final AccountsController accountsController;
   final MessController messController;
   final DateTime? initialDate;
+
+  /// Meal add opened from one member's empty table cell:
+  /// start scoped to that member.
+  final String? initialMemberId;
+
+  /// Editing an existing meal entry (pencil on a filled table
+  /// cell): the entry id, and its current
+  /// [সকাল, দুপুর, রাত] values to prefill — never zeros.
+  final String? editMealEntryId;
+  final List<double>? initialMealValues;
 
   @override
   State<AddEntryScreen> createState() => _AddEntryScreenState();
@@ -51,7 +64,12 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
   final _amountController = TextEditingController();
   final _noteController = TextEditingController();
   final _expenseNoteController = TextEditingController();
-  late EntryKind _kind = widget.kind;
+  // বাজার সরাসরি যোগ হয় না — ডিউটি approve হলে টাকা খরচে
+  // যোগ হয়। তাই bazar kind এলে অন্যান্য খরচ form খোলে, আর
+  // বাজার tab চাপলে বাজার ডিউটি assign screen-এ যায়।
+  late EntryKind _kind = widget.kind == EntryKind.bazar
+      ? EntryKind.expense
+      : widget.kind;
   late DateTime _date = widget.initialDate ?? DateTime.now();
   late final DateTime _initialDate = _date;
   String? _memberId;
@@ -67,7 +85,16 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
   Set<String> _alreadyMealIds = const {};
 
   /// null = সকল মেম্বারের মিল যুক্ত; otherwise only that member.
-  String? _mealScopeId;
+  late String? _mealScopeId = widget.initialMemberId;
+
+  /// Clear duplicate-meal message shown inline (not the generic
+  /// failure text) when the picked date already has meals.
+  String? _mealDuplicateMessage;
+
+  static const String mealAlreadyMessage =
+      'এই তারিখের মিল ইতোমধ্যে তোলা হয়েছে। একদিনে দুইবার '
+      'মিল যোগ হবে না — বদলাতে মাসের বিস্তারিত হিসাব থেকে '
+      'এডিট করুন।';
   static const _mealLabels = ['সকাল', 'দুপুর', 'রাত'];
 
   /// Validation stays quiet until the user actually types:
@@ -77,9 +104,26 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
   /// attempt) turns interaction validation back on.
   AutovalidateMode _autovalidateMode = AutovalidateMode.onUserInteraction;
 
+  bool get _isMealEdit => widget.editMealEntryId != null;
+
+  /// The member being edited is not locked even though their
+  /// meal for the date already exists — that is the point.
+  bool _mealLocked(String memberId) =>
+      _alreadyMealIds.contains(memberId) &&
+      !(_isMealEdit && memberId == widget.initialMemberId);
+
   @override
   void initState() {
     super.initState();
+    final values = widget.initialMealValues;
+    final memberId = widget.initialMemberId;
+    if (_isMealEdit && values != null && memberId != null) {
+      _meals[memberId] = [
+        values.isNotEmpty ? values[0] : 0,
+        values.length > 1 ? values[1] : 0,
+        values.length > 2 ? values[2] : 0,
+      ];
+    }
     for (final controller in [
       _amountController,
       _noteController,
@@ -124,7 +168,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
     if (widget.accountsController.isSaving) return 'সেভ হচ্ছে...';
     if (_kind == EntryKind.meal) {
       final anyMeal = _meals.entries.any(
-        (e) => !_alreadyMealIds.contains(e.key) && e.value.any((v) => v > 0),
+        (e) => !_mealLocked(e.key) && e.value.any((v) => v > 0),
       );
       return anyMeal ? null : 'অন্তত একজনের মিল বসান';
     }
@@ -300,10 +344,45 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
     final messId = widget.mess.id;
     final members = widget.messController.members;
     bool ok;
+    if (_kind == EntryKind.meal && _isMealEdit) {
+      final values = _meals[widget.initialMemberId] ?? const [0, 0, 0];
+      if (values.every((v) => v == 0)) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('অন্তত একবেলার মিল বসান')));
+        return;
+      }
+      ok = await controller.updateMealEntry(
+        messId,
+        entryId: widget.editMealEntryId!,
+        breakfast: values[0],
+        lunch: values[1],
+        dinner: values[2],
+      );
+      if (!mounted) return;
+      if (ok) {
+        showCompactSnackBar(context, message: 'মিল সেভ হয়েছে');
+        Navigator.of(context).pop();
+      } else if (controller.errorMessage != null) {
+        showCompactSnackBar(context, message: controller.errorMessage!);
+      }
+      return;
+    }
     if (_kind == EntryKind.meal) {
+      // Re-check who already has this date's meal right before
+      // saving: the screen may have loaded before another save,
+      // and a stale list used to hit the server unique index
+      // and surface as a generic failure.
+      await _loadAlreadyMeals();
+      if (!mounted) return;
+      final blocked = members.where(
+        (member) =>
+            _mealLocked(member.id) &&
+            (_meals[member.id] ?? const [0, 0, 0]).any((v) => v > 0),
+      );
       final inputs = [
         for (final member in members)
-          if (!_alreadyMealIds.contains(member.id))
+          if (!_mealLocked(member.id))
             MealInput(
               userId: member.id,
               breakfast: _meals[member.id]?[0] ?? 0,
@@ -312,12 +391,28 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
             ),
       ];
       if (inputs.every((m) => m.total == 0)) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('অন্তত একজনের মিল বসান')));
+        if (blocked.isNotEmpty) {
+          setState(() => _mealDuplicateMessage = mealAlreadyMessage);
+          showCompactSnackBar(context, message: mealAlreadyMessage);
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('অন্তত একজনের মিল বসান')),
+          );
+        }
         return;
       }
+      setState(() => _mealDuplicateMessage = null);
       ok = await controller.addMeals(messId, inputs, date: _date);
+      if (!ok && mounted) {
+        // Someone saved in between: refresh the locks so the
+        // already-added members show as locked, with the clear
+        // duplicate message instead of a generic failure.
+        await _loadAlreadyMeals();
+        if (mounted &&
+            (controller.errorMessage?.contains('ইতোমধ্যে') ?? false)) {
+          setState(() => _mealDuplicateMessage = mealAlreadyMessage);
+        }
+      }
     } else {
       if (!(_formKey.currentState?.validate() ?? false)) {
         setState(() {
@@ -491,7 +586,10 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
               lastDate: DateTime.now().add(const Duration(days: 365)),
             );
             if (picked != null) {
-              setState(() => _date = picked);
+              setState(() {
+                _date = picked;
+                _mealDuplicateMessage = null;
+              });
               _loadAlreadyMeals();
             }
           },
@@ -661,7 +759,11 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
         borderRadius: BorderRadius.circular(999),
         child: InkWell(
           borderRadius: BorderRadius.circular(999),
-          onTap: () => setState(() => _kind = kind),
+          onTap: kind == EntryKind.bazar
+              ? () =>
+                    Navigator.of(context)
+                        .pushNamed(AppRoutes.duty, arguments: widget.mess)
+              : () => setState(() => _kind = kind),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 15),
             child: Text(
@@ -682,7 +784,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
 
     return Row(
       children: [
-        Expanded(child: tab(EntryKind.bazar, 'মিল খরচ')),
+        Expanded(child: tab(EntryKind.bazar, 'বাজার')),
         const SizedBox(width: 14),
         Expanded(child: tab(EntryKind.expense, 'অন্যান্য খরচ')),
       ],
@@ -860,8 +962,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
         ? members
         : members.where((m) => m.id == _mealScopeId).toList();
     final allAlready =
-        members.isNotEmpty &&
-        members.every((m) => _alreadyMealIds.contains(m.id));
+        members.isNotEmpty && members.every((m) => _mealLocked(m.id));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1006,7 +1107,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
                       ),
                     ],
                   ),
-                  if (_alreadyMealIds.contains(member.id)) ...[
+                  if (_mealLocked(member.id)) ...[
                     const SizedBox(height: 8),
                     const Align(
                       alignment: Alignment.centerLeft,
@@ -1027,21 +1128,21 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
                         child: _stepper(
                           member.id,
                           0,
-                          locked: _alreadyMealIds.contains(member.id),
+                          locked: _mealLocked(member.id),
                         ),
                       ),
                       Expanded(
                         child: _stepper(
                           member.id,
                           1,
-                          locked: _alreadyMealIds.contains(member.id),
+                          locked: _mealLocked(member.id),
                         ),
                       ),
                       Expanded(
                         child: _stepper(
                           member.id,
                           2,
-                          locked: _alreadyMealIds.contains(member.id),
+                          locked: _mealLocked(member.id),
                         ),
                       ),
                     ],
@@ -1158,38 +1259,42 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
               color: Colors.white,
               borderRadius: BorderRadius.circular(20),
             ),
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 6,
-              ),
-              leading: _avatar(member, radius: 26),
-              title: Text(
-                member.name.isEmpty ? 'সদস্য' : member.name,
-                style: const TextStyle(
-                  fontSize: 16.5,
-                  fontWeight: FontWeight.w600,
+            child: Material(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 6,
                 ),
+                leading: _avatar(member, radius: 26),
+                title: Text(
+                  member.name.isEmpty ? 'সদস্য' : member.name,
+                  style: const TextStyle(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                trailing: _shareIds.contains(member.id)
+                    ? const CircleAvatar(
+                        radius: 16,
+                        backgroundColor: AppColors.primary,
+                        child: Icon(Icons.check, size: 18, color: Colors.white),
+                      )
+                    : const Icon(
+                        Icons.circle_outlined,
+                        size: 32,
+                        color: Color(0xFFA8A29E),
+                      ),
+                onTap: () => setState(() {
+                  _sharesTouched = true;
+                  if (_shareIds.contains(member.id)) {
+                    _shareIds.remove(member.id);
+                  } else {
+                    _shareIds.add(member.id);
+                  }
+                }),
               ),
-              trailing: _shareIds.contains(member.id)
-                  ? const CircleAvatar(
-                      radius: 16,
-                      backgroundColor: AppColors.primary,
-                      child: Icon(Icons.check, size: 18, color: Colors.white),
-                    )
-                  : const Icon(
-                      Icons.circle_outlined,
-                      size: 32,
-                      color: Color(0xFFA8A29E),
-                    ),
-              onTap: () => setState(() {
-                _sharesTouched = true;
-                if (_shareIds.contains(member.id)) {
-                  _shareIds.remove(member.id);
-                } else {
-                  _shareIds.add(member.id);
-                }
-              }),
             ),
           ),
     ];
@@ -1334,7 +1439,18 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
                     if (_kind == EntryKind.expense)
                       ..._expenseForm(members, amount),
                     if (_kind == EntryKind.deposit) ..._depositForm(members),
-                    if (widget.accountsController.errorMessage != null) ...[
+                    if (_mealDuplicateMessage != null) ...[
+                      const SizedBox(height: 16),
+                      Text(
+                        _mealDuplicateMessage!,
+                        style: const TextStyle(
+                          color: AppColors.error,
+                          fontWeight: FontWeight.w600,
+                          height: 1.4,
+                        ),
+                      ),
+                    ] else if (widget.accountsController.errorMessage !=
+                        null) ...[
                       const SizedBox(height: 16),
                       Text(
                         widget.accountsController.errorMessage!,
@@ -1343,7 +1459,8 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
                     ],
                     const SizedBox(height: 26),
                     _submitButton(switch (_kind) {
-                      EntryKind.meal => 'মিল যুক্ত করুন',
+                      EntryKind.meal =>
+                        _isMealEdit ? 'মিল সেভ করুন' : 'মিল যুক্ত করুন',
                       EntryKind.deposit => 'টাকা জমা করুন',
                       _ => 'খরচ যুক্ত করুন',
                     }),

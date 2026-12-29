@@ -164,7 +164,7 @@ void main() {
       MaterialApp(
         theme: AppTheme.light,
         home: AddEntryScreen(
-          kind: EntryKind.bazar,
+          kind: EntryKind.expense,
           mess: const Mess(
             id: 'm1',
             name: 'mess mela',
@@ -198,7 +198,7 @@ void main() {
     expect(find.text('সঠিক পরিমাণ দিন'), findsNothing);
 
     // Save one entry, then আরও যোগ করুন for a fresh form.
-    await tester.enterText(find.byType(TextFormField).first, '500');
+    await tester.enterText(find.byType(TextFormField).at(1), '500');
     await tester.pump();
     expect(submitButton().onPressed, isNotNull);
     await tester.ensureVisible(find.text('খরচ যুক্ত করুন'));
@@ -223,10 +223,10 @@ void main() {
     expect(find.text('পরিমাণ দিন'), findsWidgets);
 
     // Validation returns as soon as the user types again.
-    await tester.enterText(find.byType(TextFormField).first, '0');
+    await tester.enterText(find.byType(TextFormField).at(1), '0');
     await tester.pump();
     expect(find.text('সঠিক পরিমাণ দিন'), findsOneWidget);
-    await tester.enterText(find.byType(TextFormField).first, '700');
+    await tester.enterText(find.byType(TextFormField).at(1), '700');
     await tester.pump();
     expect(find.text('সঠিক পরিমাণ দিন'), findsNothing);
     expect(submitButton().onPressed, isNotNull);

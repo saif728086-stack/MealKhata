@@ -488,9 +488,39 @@ class MessController extends ChangeNotifier {
   }
 
   /// নতুন মাস শুরু: same members, fresh period.
-  Future<bool> startNewPeriod(String messId) async {
+  Future<bool> startNewPeriod(
+    String messId, {
+    bool transferBalance = false,
+  }) async {
     try {
-      await _repository.startNewPeriod(messId);
+      await _repository.startNewPeriod(
+        messId,
+        transferBalance: transferBalance,
+      );
+      return true;
+    } on MessFailure catch (failure) {
+      _errorMessage = failure.message;
+      notifyListeners();
+      return false;
+    } catch (error) {
+      _errorMessage = friendlyErrorMessage(error);
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> updateMessSettings(
+    String messId, {
+    required String name,
+    required String currency,
+  }) async {
+    try {
+      await _repository.updateMessSettings(
+        messId,
+        name: name,
+        currency: currency,
+      );
+      await loadMyMesses(claim: false);
       return true;
     } on MessFailure catch (failure) {
       _errorMessage = failure.message;

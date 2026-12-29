@@ -1345,7 +1345,9 @@ class _DashboardScreenState extends State<DashboardScreen>
           Icons.shopping_cart_outlined,
           'বাজার খরচ',
           const Color(0xFFFFE4E6),
-          () => _pushAndRefresh(AppRoutes.addEntry, (EntryKind.bazar, mess)),
+          // বাজার হয় ডিউটি দিয়ে: approve হলে টাকা খরচে যোগ হয়,
+          // তাই সরাসরি বাজার খরচ যোগের বদলে ডিউটি assign.
+          () => _pushAndRefresh(AppRoutes.duty, mess),
         ),
         (
           Icons.receipt_long_outlined,
@@ -1542,7 +1544,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               item(
                 Icons.shopping_cart_outlined,
                 'খরচ যুক্ত',
-                () => go(AppRoutes.addEntry, (EntryKind.bazar, mess)),
+                () => go(AppRoutes.addEntry, (EntryKind.expense, mess)),
               ),
             ],
             if (mess != null) ...[
@@ -1718,7 +1720,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                             ),
                           ),
                           Text(
-                            row.balance >= 0 ? '● পাবে' : '● দিবে',
+                            row.balance >= 0 ? '● পাবে' : '● দেবে',
                             style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w700,

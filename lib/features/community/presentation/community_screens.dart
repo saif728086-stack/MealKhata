@@ -486,7 +486,7 @@ class _ChatScreenState extends State<ChatScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-              'Reaction দেওয়া যায়নি। database update বাকি থাকতে পারে।',
+              'Reaction দেওয়া যায়নি। database update দেবে থাকতে পারে।',
             ),
           ),
         );
@@ -1402,7 +1402,7 @@ class _DutyScreenState extends State<DutyScreen> {
         AppColors.error,
         AppColors.errorSoft,
       ),
-      _ => ('বাকি আছে', AppColors.textSecondary, AppColors.background),
+      _ => ('দেবে আছে', AppColors.textSecondary, AppColors.background),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -1568,7 +1568,7 @@ class _DutyScreenState extends State<DutyScreen> {
                     ),
                     child: const Text(
                       'বাজার হয়েছে নিশ্চিত করার সুবিধা এখনো চালু '
-                      'হয়নি (database update বাকি)। ডিউটির '
+                      'হয়নি (database update দেবে)। ডিউটির '
                       'তালিকা আগের মতোই দেখা যাবে।',
                       style: TextStyle(
                         fontSize: 13.5,
@@ -2927,10 +2927,10 @@ class HelpScreen extends StatelessWidget {
             'কাউকে select না করলে সবার মধ্যে ভাগ হবে।',
       ),
       (
-        'পাওনা / বাকি মানে কী?',
+        'পাবে / দেবে মানে কী?',
         'জমা থেকে মিল খরচ আর অন্যান্য খরচের ভাগ বাদ দিলে ব্যালান্স বের হয়। '
-            'ধনাত্মক হলে পাওনা (সে মেস থেকে টাকা ফেরত পাবে), '
-            'ঋণাত্মক হলে বাকি (তাকে টাকা দিতে হবে)।',
+            'ধনাত্মক হলে পাবে (সে মেস থেকে টাকা ফেরত পাবে), '
+            'ঋণাত্মক হলে দেবে (তাকে টাকা দিতে হবে)।',
       ),
       (
         'মাস বন্ধ করলে কী হয়?',
@@ -2942,7 +2942,7 @@ class HelpScreen extends StatelessWidget {
       (
         'PDF রিপোর্ট কীভাবে পাবো?',
         'মেনু থেকে মাসিক রিপোর্টে যান, তারপর PDF রিপোর্ট button-এ tap করুন। '
-            'সবার মিল, জমা, খরচ আর পাওনা-বাকি এক PDF-এ share করা যাবে।',
+            'সবার মিল, জমা, খরচ আর পাবে-দেবে এক PDF-এ share করা যাবে।',
       ),
       ('যোগাযোগ', 'কোনো সমস্যা হলে mail করুন: miladda@rayhanabedin.tech'),
     ];

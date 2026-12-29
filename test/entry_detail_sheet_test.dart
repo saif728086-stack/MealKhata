@@ -92,6 +92,17 @@ void main() {
           date: '2026-12-29',
           memberName: 'soikot',
         ),
+        AccountEntry(
+          id: 'm1',
+          table: 'meal_entries',
+          title: 'মিল',
+          amount: 2.5,
+          date: '2026-12-29',
+          memberName: 'rafi',
+          breakfast: 0.5,
+          lunch: 1,
+          dinner: 1,
+        ),
       ];
     await tester.pumpWidget(
       MaterialApp(
@@ -111,5 +122,14 @@ void main() {
     expect(find.text('জমা হিসাবের বিবরণ'), findsOneWidget);
     expect(find.text('3000 ৳'), findsWidgets);
     expect(find.text('soikot'), findsWidgets);
+    await tester.tap(find.text('বন্ধ করুন'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('মিল — rafi'));
+    await tester.pumpAndSettle();
+    expect(find.text('সকাল'), findsOneWidget);
+    expect(find.text('0.5'), findsOneWidget);
+    expect(find.text('দুপুর'), findsOneWidget);
+    expect(find.text('রাত'), findsOneWidget);
+    expect(find.text('মোট মিল'), findsOneWidget);
   });
 }

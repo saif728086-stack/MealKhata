@@ -169,7 +169,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('মাস বন্ধ করুন'), 200);
+    await tester.scrollUntilVisible(
+      find.text('মাস বন্ধ করুন'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('মাস বন্ধ করুন'), findsOneWidget);
     expect(find.text('নতুন মাস শুরু করুন'), findsOneWidget);
     // Open month blocks new month, with the reason on the item.

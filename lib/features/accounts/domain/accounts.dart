@@ -98,6 +98,9 @@ class AccountEntry {
     required this.amount,
     required this.date,
     this.memberName = '',
+    this.breakfast,
+    this.lunch,
+    this.dinner,
   });
   final String id;
   final String table;
@@ -108,6 +111,12 @@ class AccountEntry {
   /// Whose entry this is: meal/deposit member, bazar buyer,
   /// expense creator. Empty when unknown.
   final String memberName;
+
+  /// Meal entries only: সকাল/দুপুর/রাত breakdown for the
+  /// detail sheet. Null for other entry kinds.
+  final double? breakfast;
+  final double? lunch;
+  final double? dinner;
 }
 
 class MemberBalance {
@@ -577,6 +586,14 @@ abstract interface class AccountsRepository {
     required String messId,
     required List<MealInput> meals,
     required DateTime date,
+  });
+
+  /// Edit one existing meal entry's সকাল/দুপুর/রাত values.
+  Future<void> updateMealEntry({
+    required String entryId,
+    required double breakfast,
+    required double lunch,
+    required double dinner,
   });
   Future<void> addBazar({
     required String messId,

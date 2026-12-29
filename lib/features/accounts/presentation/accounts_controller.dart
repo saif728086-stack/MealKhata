@@ -314,6 +314,22 @@ class AccountsController extends ChangeNotifier {
     );
   }
 
+  Future<bool> updateMealEntry(
+    String messId, {
+    required String entryId,
+    required double breakfast,
+    required double lunch,
+    required double dinner,
+  }) => _save(
+    () => _repository.updateMealEntry(
+      entryId: entryId,
+      breakfast: breakfast,
+      lunch: lunch,
+      dinner: dinner,
+    ),
+    messId,
+  );
+
   Future<bool> addBazar(
     String messId,
     double amount,

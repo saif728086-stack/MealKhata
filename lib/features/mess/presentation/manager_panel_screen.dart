@@ -35,6 +35,19 @@ class ManagerPanelScreen extends StatefulWidget {
 class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   final _deciding = <String>{};
 
+  // মেস সেটিংস form state, seeded from the mess.
+  late final _messNameController = TextEditingController(
+    text: widget.mess.name,
+  );
+  late String _currency = widget.mess.currency;
+  bool _settingsBusy = false;
+
+  @override
+  void dispose() {
+    _messNameController.dispose();
+    super.dispose();
+  }
+
   /// Whether a month is currently open; null while loading or
   /// when the check failed (server still guards the start).
   bool? _hasOpenPeriod;
@@ -129,19 +142,9 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
           : 'মাস বন্ধ হয়েছে, কিন্তু চ্যাটে সারসংক্ষেপ পাঠানো যায়নি।',
     );
     if (!context.mounted) return;
-    final start = await showConfirmDialog(
-      context,
-      icon: Icons.play_circle_outline,
-      title: 'নতুন মাস শুরু করবেন?',
-      detail: memberCount > 0
-          ? 'আগের $memberCount জন সদস্যই থাকবে'
-          : 'আগের সব সদস্যই থাকবে',
-      warning: 'নতুন মাসের হিসাব আজ থেকে শুরু হবে। সদস্য বদলাবে না।',
-      confirmLabel: 'নতুন মাস শুরু করুন',
-      confirmColor: AppColors.success,
-    );
-    if (!start || !context.mounted) return;
-    await _startMonth(context);
+    final transfer = await _showNewMonthSheet(context, memberCount);
+    if (transfer == null || !context.mounted) return;
+    await _startMonth(context, transferBalance: transfer);
   }
 
   String _monthCloseSummary(List<MemberBalance> rows) {
@@ -151,9 +154,9 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     final totalDeposits = total((r) => r.deposits);
     final totalCost = total((r) => r.cost);
     String balanceLine(MemberBalance row) => row.balance > 0
-        ? '✅ পাওনা: ${formatAmount(row.balance)} টাকা'
+        ? '✅ পাবে: ${formatAmount(row.balance)} টাকা'
         : row.balance < 0
-        ? '🔴 বাকি: ${formatAmount(-row.balance)} টাকা'
+        ? '🔴 দেবে: ${formatAmount(-row.balance)} টাকা'
         : '✅ হিসাব মিলেছে';
     final lines = <String>[
       '📋 মাস বন্ধ হয়েছে',
@@ -192,9 +195,9 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
             'জমা ${formatAmount(row.deposits)}, '
             'খরচ ${formatAmount(row.cost)}, '
             '${row.balance > 0
-                ? 'পাওনা ${formatAmount(row.balance)}'
+                ? 'পাবে ${formatAmount(row.balance)}'
                 : row.balance < 0
-                ? 'বাকি ${formatAmount(-row.balance)}'
+                ? 'দেবে ${formatAmount(-row.balance)}'
                 : 'হিসাব মিলেছে'}',
       '',
       '📄 বিস্তারিত PDF: মাসিক রিপোর্ট থেকে নামানো যাবে।',
@@ -202,7 +205,243 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     return compact.length <= 1000 ? compact : '${compact.substring(0, 997)}...';
   }
 
-  Future<void> _startMonth(BuildContext context) async {
+  /// নতুন মাস শুরু screen (Mess Manager layout, cream/orange):
+  /// balance transfer option cards, info banner, orange button.
+  /// Returns true = transfer, false = fresh start, null = cancel.
+  Future<bool?> _showNewMonthSheet(
+    BuildContext context,
+    int memberCount,
+  ) async {
+    var transfer = true;
+    return showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.background,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) {
+          Widget option({
+            required bool value,
+            required IconData icon,
+            required String title,
+            required String subtitle,
+          }) {
+            final selected = transfer == value;
+            return Material(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: () => setSheetState(() => transfer = value),
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: selected ? AppColors.primary : AppColors.border,
+                      width: selected ? 2 : 1,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: const BoxDecoration(
+                          color: AppColors.primarySoft,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(icon, color: AppColors.primaryDark),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.textBlack,
+                              ),
+                            ),
+                            Text(
+                              subtitle,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                height: 1.35,
+                                color: AppColors.textBlack,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        selected
+                            ? Icons.radio_button_checked
+                            : Icons.radio_button_unchecked,
+                        color: selected
+                            ? AppColors.primary
+                            : AppColors.textSecondary,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }
+
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 44,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: AppColors.border,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  const Text(
+                    'নতুন মাস শুরু করুন',
+                    style: TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textBlack,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    memberCount > 0
+                        ? '${mess.name} • আগের $memberCount জন সদস্যই থাকবে'
+                        : '${mess.name} • আগের সব সদস্যই থাকবে',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: AppColors.textBlack,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  const Text(
+                    'ব্যালান্স ট্রান্সফার',
+                    style: TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textBlack,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  option(
+                    value: true,
+                    icon: Icons.swap_horiz_outlined,
+                    title: 'ব্যালান্স ট্রান্সফার করুন',
+                    subtitle:
+                        'আগের মাসে যার পাবে/দেবে আছে, তা নতুন '
+                        'মাসের হিসাবেও থাকবে।',
+                  ),
+                  const SizedBox(height: 12),
+                  option(
+                    value: false,
+                    icon: Icons.restart_alt_outlined,
+                    title: 'ব্যালান্স ছাড়া শুরু করুন',
+                    subtitle:
+                        'সবার ব্যালান্স 0 থেকে নতুন মাস শুরু হবে। '
+                        'আগের মাসের হিসাব আগের মতোই থাকবে।',
+                  ),
+                  const SizedBox(height: 18),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.primarySoft,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(
+                          Icons.info_outline,
+                          color: AppColors.primaryDark,
+                          size: 20,
+                        ),
+                        SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'নতুন মাসের হিসাব আজ থেকে শুরু হবে। '
+                            'সদস্য বদলাবে না, সবাই notification পাবে।',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              height: 1.4,
+                              color: AppColors.textBlack,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(sheetContext),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.textBlack,
+                            side: const BorderSide(color: AppColors.border),
+                            minimumSize: const Size(0, 54),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                          ),
+                          child: const Text('বাতিল'),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        flex: 2,
+                        child: FilledButton(
+                          onPressed: () =>
+                              Navigator.pop(sheetContext, transfer),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size(0, 54),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            textStyle: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          child: const Text('নতুন মাস শুরু করুন'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _startMonth(
+    BuildContext context, {
+    bool transferBalance = false,
+  }) async {
     if (_periodBusy) return;
     if (_hasOpenPeriod == true) {
       showCompactSnackBar(
@@ -214,14 +453,19 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
       return;
     }
     setState(() => _periodBusy = true);
-    final ok = await messController.startNewPeriod(mess.id);
+    final ok = await messController.startNewPeriod(
+      mess.id,
+      transferBalance: transferBalance,
+    );
     if (mounted) setState(() => _periodBusy = false);
     await _loadPeriodState();
     if (!context.mounted) return;
     showCompactSnackBar(
       context,
       message: ok
-          ? 'নতুন মাস শুরু হয়েছে। আগের সদস্যরাই আছে।'
+          ? (transferBalance
+                ? 'নতুন মাস শুরু হয়েছে, আগের ব্যালান্স ট্রান্সফার হয়েছে।'
+                : 'নতুন মাস শুরু হয়েছে। আগের সদস্যরাই আছে।')
           : (messController.errorMessage ?? 'নতুন মাস শুরু করা যায়নি'),
     );
     if (ok) {
@@ -286,6 +530,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
             ),
           ),
           const SizedBox(height: 24),
+          _messSettingsSection(context, isManager),
           if (isManager) _mealRequestsSection(context),
           if (mess.canAddEntries)
             _section(context, 'প্রতিদিনের কাজ', [
@@ -298,8 +543,10 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
               (
                 Icons.shopping_cart_outlined,
                 'বাজার খরচ যোগ করুন',
-                'বাজারের টাকার হিসাব',
-                _add(context, EntryKind.bazar),
+                'ডিউটি দিয়ে বাজার করান',
+                () =>
+                    Navigator.of(context)
+                        .pushNamed(AppRoutes.duty, arguments: mess),
               ),
               (
                 Icons.payments_outlined,
@@ -386,25 +633,218 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                             'বন্ধ করুন, তারপর নতুন মাস শুরু করা যাবে।',
                       )
                     : () async {
-                        final yes = await showConfirmDialog(
+                        final transfer = await _showNewMonthSheet(
                           context,
-                          icon: Icons.play_circle_outline,
-                          title: 'নতুন মাস শুরু করবেন?',
-                          detail: mess.name,
-                          warning:
-                              'আগের সব সদস্যই থাকবে। নতুন মাসের হিসাব '
-                              'আজ থেকে শুরু হবে।',
-                          confirmLabel: 'নতুন মাস শুরু করুন',
-                          confirmColor: AppColors.success,
+                          messController.members.length,
                         );
-                        if (yes && context.mounted) {
-                          await _startMonth(context);
+                        if (transfer != null && context.mounted) {
+                          await _startMonth(context, transferBalance: transfer);
                         }
                       },
               ),
           ]),
         ],
       ),
+    );
+  }
+
+  /// মেস সেটিংস (Mess Manager layout, cream/orange): মেসের
+  /// নাম, মুদ্রা, info banner, orange
+  /// পরিবর্তন করুন button. Manager edits; members see values.
+  Widget _messSettingsSection(BuildContext context, bool isManager) {
+    Widget label(String text) => Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 15.5,
+          fontWeight: FontWeight.w600,
+          color: AppColors.textBlack,
+        ),
+      ),
+    );
+    InputDecoration decoration({Widget? suffixIcon}) => InputDecoration(
+      filled: true,
+      fillColor: AppColors.background,
+      suffixIcon: suffixIcon,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(18),
+        borderSide: BorderSide.none,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(18),
+        borderSide: BorderSide.none,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(18),
+        borderSide: const BorderSide(color: AppColors.primary, width: 1.6),
+      ),
+    );
+    const currencies = [('৳', '৳ টাকা'), ('\$', '\$ ডলার'), ('₹', '₹ রুপি')];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.only(left: 4, bottom: 12),
+          child: Text(
+            'মেস সেটিংস',
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textBlack,
+            ),
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x0D292524),
+                blurRadius: 12,
+                offset: Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              label('মেসের নাম'),
+              TextField(
+                controller: _messNameController,
+                enabled: isManager && !_settingsBusy,
+                decoration: decoration(),
+                style: const TextStyle(
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textBlack,
+                ),
+              ),
+              const SizedBox(height: 18),
+              label('মুদ্রা'),
+              DropdownButtonFormField<String>(
+                initialValue: currencies.any((c) => c.$1 == _currency)
+                    ? _currency
+                    : '৳',
+                decoration: decoration(),
+                icon: const Icon(
+                  Icons.arrow_drop_down,
+                  color: AppColors.primaryDark,
+                ),
+                items: [
+                  for (final currency in currencies)
+                    DropdownMenuItem(
+                      value: currency.$1,
+                      child: Text(currency.$2),
+                    ),
+                ],
+                onChanged: isManager && !_settingsBusy
+                    ? (value) {
+                        if (value != null) {
+                          setState(() => _currency = value);
+                        }
+                      }
+                    : null,
+              ),
+              const SizedBox(height: 18),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.primarySoft,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(
+                      Icons.info_outline,
+                      color: AppColors.primaryDark,
+                      size: 20,
+                    ),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'মেসের নাম আর মুদ্রা বদলালে সবার app-এ '
+                        'দেখাবে। শুধু ম্যানেজার সেটিংস বদলাতে '
+                        'পারবেন।',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          height: 1.4,
+                          color: AppColors.textBlack,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (isManager) ...[
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: double.infinity,
+                  height: 54,
+                  child: FilledButton(
+                    onPressed: _settingsBusy
+                        ? null
+                        : () async {
+                            final name = _messNameController.text.trim();
+                            if (name.isEmpty) {
+                              showCompactSnackBar(
+                                context,
+                                message: 'মেসের নাম দিন',
+                              );
+                              return;
+                            }
+                            setState(() => _settingsBusy = true);
+                            final ok = await messController.updateMessSettings(
+                              mess.id,
+                              name: name,
+                              currency: _currency,
+                            );
+                            if (!mounted) return;
+                            setState(() => _settingsBusy = false);
+                            if (!context.mounted) return;
+                            showCompactSnackBar(
+                              context,
+                              message: ok
+                                  ? 'মেস সেটিংস পরিবর্তন হয়েছে'
+                                  : (messController.errorMessage ??
+                                        'সেটিংস পরিবর্তন করা যায়নি'),
+                            );
+                          },
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      textStyle: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    child: _settingsBusy
+                        ? const SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text('পরিবর্তন করুন'),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+      ],
     );
   }
 

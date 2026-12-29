@@ -221,7 +221,7 @@ void main() {
     expect(find.text('জমা — nabil'), findsOneWidget);
   });
 
-  testWidgets('monthly report shows summary header and পাওনা/বাকি cards', (
+  testWidgets('monthly report shows summary header and পাবে/দেবে cards', (
     tester,
   ) async {
     // Tall surface so all three member cards are on screen.
@@ -278,15 +278,15 @@ void main() {
     expect(find.text('3000 ৳'), findsOneWidget);
     expect(find.text('মোট খরচ'), findsOneWidget);
     expect(find.text('2800 ৳'), findsOneWidget);
-    expect(find.text('মোট পাওনা 500 ৳'), findsOneWidget);
-    expect(find.text('মোট বাকি 300 ৳'), findsOneWidget);
+    expect(find.text('মোট পাবে 500 ৳'), findsOneWidget);
+    expect(find.text('মোট দেবে 300 ৳'), findsOneWidget);
 
-    // Avatar initials, role, and clear পাওনা/বাকি/settled pills.
+    // Avatar initials, role, and clear পাবে/দেবে/settled pills.
     expect(find.text('R'), findsOneWidget);
     expect(find.text('N'), findsOneWidget);
     expect(find.text('ম্যানেজার'), findsOneWidget);
-    expect(find.text('পাওনা 500 ৳'), findsOneWidget);
-    expect(find.text('বাকি 300 ৳'), findsOneWidget);
+    expect(find.text('পাবে 500 ৳'), findsOneWidget);
+    expect(find.text('দেবে 300 ৳'), findsOneWidget);
     expect(find.text('হিসাব মিলেছে'), findsOneWidget);
   });
 
@@ -342,7 +342,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('সারসংক্ষেপ'), findsOneWidget);
-    expect(find.text('পাওনা 699.25 ৳'), findsOneWidget);
+    expect(find.text('পাবে 699.25 ৳'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

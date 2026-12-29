@@ -289,6 +289,18 @@ class MockMessRepository implements MessRepository {
     );
   }
 
+  Map<String, String>? lastMessSettings;
+
+  @override
+  Future<void> updateMessSettings(
+    String messId, {
+    required String name,
+    required String currency,
+  }) async {
+    if (failure != null) throw failure!;
+    lastMessSettings = {'name': name, 'currency': currency};
+  }
+
   final List<String> chatMessages = [];
 
   @override
@@ -306,9 +318,15 @@ class MockMessRepository implements MessRepository {
     closePeriodCalls++;
   }
 
+  bool? lastTransferBalance;
+
   @override
-  Future<void> startNewPeriod(String messId) async {
+  Future<void> startNewPeriod(
+    String messId, {
+    bool transferBalance = false,
+  }) async {
     if (failure != null) throw failure!;
     startPeriodCalls++;
+    lastTransferBalance = transferBalance;
   }
 }

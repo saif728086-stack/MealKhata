@@ -181,7 +181,7 @@ class _MessMembersBodyState extends State<MessMembersBody> {
         .toLowerCase()
         .replaceAll(RegExp(r'[^a-z0-9]+'), '')
         .trim();
-    return '${slug.isEmpty ? _fallbackSlug : slug}@miladda.invalid';
+    return '${slug.isEmpty ? _fallbackSlug : slug}@miladda.rayhanabedin.tech';
   }
 
   void _onNameChanged(String value) {
@@ -244,8 +244,11 @@ class _MessMembersBodyState extends State<MessMembersBody> {
       return;
     }
     final email = _emailController.text.trim();
+    final lowerEmail = email.toLowerCase();
     final isRealEmail =
-        email.isNotEmpty && !email.toLowerCase().endsWith('.invalid');
+        email.isNotEmpty &&
+        !lowerEmail.endsWith('.invalid') &&
+        !lowerEmail.endsWith('@miladda.rayhanabedin.tech');
     if (_emailEdited && isRealEmail) {
       final confirmed = await _confirmRealEmail(email);
       if (!confirmed || !mounted) return;

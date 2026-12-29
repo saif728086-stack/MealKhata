@@ -471,6 +471,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   ? '${formatAmount(entry.amount)} মিল'
                   : '${formatAmount(entry.amount)} ৳',
             ),
+            if (kind == _EntryKind.meal) ...[
+              (label: 'সকাল', value: formatAmount(entry.breakfast ?? 0)),
+              (label: 'দুপুর', value: formatAmount(entry.lunch ?? 0)),
+              (label: 'রাত', value: formatAmount(entry.dinner ?? 0)),
+              (label: 'মোট মিল', value: formatAmount(entry.amount)),
+            ],
             (label: 'তারিখ', value: formatBanglaDateText(entry.date)),
           ],
         ),
@@ -873,7 +879,7 @@ class _ReportScreenState extends State<ReportScreen> {
 
 /// Orange summary header for the monthly report, totalled
 /// from the same per-member rows shown below it: মোট মিল,
-/// মোট জমা, মোট খরচ, plus how much is পাওনা vs বাকি overall.
+/// মোট জমা, মোট খরচ, plus how much is পাবে vs দেবে overall.
 class _ReportSummaryHeader extends StatelessWidget {
   const _ReportSummaryHeader({required this.rows});
 
@@ -957,13 +963,13 @@ class _ReportSummaryHeader extends StatelessWidget {
             children: [
               _balancePill(
                 icon: Icons.arrow_circle_up_outlined,
-                label: 'মোট পাওনা ${formatAmount(totalDue)} ৳',
+                label: 'মোট পাবে ${formatAmount(totalDue)} ৳',
                 foreground: AppColors.success,
                 background: const Color(0xFFE7F6EC),
               ),
               _balancePill(
                 icon: Icons.arrow_circle_down_outlined,
-                label: 'মোট বাকি ${formatAmount(totalOwed)} ৳',
+                label: 'মোট দেবে ${formatAmount(totalOwed)} ৳',
                 foreground: AppColors.error,
                 background: AppColors.errorSoft,
               ),
@@ -1013,7 +1019,7 @@ class _ReportSummaryHeader extends StatelessWidget {
   }
 }
 
-/// পাওনা/বাকি pill: green when the mess owes the member,
+/// পাবে/দেবে pill: green when the mess owes the member,
 /// red when the member still owes, neutral when settled.
 Widget _balancePill({
   required IconData icon,
@@ -1050,7 +1056,7 @@ Widget _balancePill({
 }
 
 /// One member in the monthly report: avatar (photo or initial),
-/// name + role, a clear পাওনা/বাকি pill, and মিল | জমা | খরচ
+/// name + role, a clear পাবে/দেবে pill, and মিল | জমা | খরচ
 /// columns on a cream inset.
 class _ReportMemberCard extends StatelessWidget {
   const _ReportMemberCard({required this.row});
@@ -1091,8 +1097,8 @@ class _ReportMemberCard extends StatelessWidget {
                 label: settled
                     ? 'ব্যালান্স'
                     : due
-                    ? 'পাওনা'
-                    : 'বাকি',
+                    ? 'পাবে'
+                    : 'দেবে',
                 value: settled
                     ? 'হিসাব মিলেছে'
                     : '${formatAmount(due ? row.balance : -row.balance)} ৳',
@@ -1147,8 +1153,8 @@ class _ReportMemberCard extends StatelessWidget {
                       label: settled
                           ? 'হিসাব মিলেছে'
                           : due
-                          ? 'পাওনা ${formatAmount(row.balance)} ৳'
-                          : 'বাকি ${formatAmount(-row.balance)} ৳',
+                          ? 'পাবে ${formatAmount(row.balance)} ৳'
+                          : 'দেবে ${formatAmount(-row.balance)} ৳',
                       foreground: settled
                           ? AppColors.primaryDark
                           : due
@@ -1417,8 +1423,8 @@ Future<Uint8List> renderMonthlyReportPng(
       formatAmount(row.deposits),
       formatAmount(row.cost),
       row.balance >= 0
-          ? 'পাওনা ${formatAmount(row.balance)}'
-          : 'বাকি ${formatAmount(-row.balance)}',
+          ? 'পাবে ${formatAmount(row.balance)}'
+          : 'দেবে ${formatAmount(-row.balance)}',
     ];
     for (var c = 0; c < cells.length; c++) {
       drawText(

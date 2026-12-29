@@ -542,13 +542,63 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
       ),
     );
 
-    Widget mealCell(MealDayEntry? meal, DateTime date) {
+    Future<void> openMealAdd(
+      DateTime date,
+      String? memberId, {
+      MealDayEntry? editMeal,
+    }) async {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => AddEntryScreen(
+            kind: EntryKind.meal,
+            mess: widget.mess,
+            accountsController: widget.accountsController,
+            messController: widget.messController,
+            initialDate: date,
+            initialMemberId: memberId,
+            // Filled cell pencil = edit: prefill the existing
+            // সকাল/দুপুর/রাত values, never zeros. The সর্বমোট
+            // cell (id '') is not a real entry, so no edit.
+            editMealEntryId: (editMeal != null && editMeal.id.isNotEmpty)
+                ? editMeal.id
+                : null,
+            initialMealValues: (editMeal != null && editMeal.id.isNotEmpty)
+                ? [editMeal.breakfast, editMeal.lunch, editMeal.dinner]
+                : null,
+          ),
+        ),
+      );
+      if (mounted) _reload();
+    }
+
+    Widget mealCell(MealDayEntry? meal, DateTime date, {String? memberId}) {
       if (meal == null) {
-        return const Text(
-          '—',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: AppColors.textBlack),
+        // Empty cell (e.g. saif hasan has no meal that date):
+        // same edit pencil as filled cells, tap opens meal add
+        // for that date with that member selected, so the meal
+        // can be added right from here.
+        final empty = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              '—',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.textBlack),
+            ),
+            if (_canEdit)
+              const SizedBox(
+                width: 48,
+                height: 48,
+                child: Icon(
+                  Icons.edit_outlined,
+                  size: 20,
+                  color: AppColors.primaryDark,
+                ),
+              ),
+          ],
         );
+        if (!_canEdit) return empty;
+        return InkWell(onTap: () => openMealAdd(date, memberId), child: empty);
       }
       return InkWell(
         onTap: () => showEntryDetailSheet(
@@ -576,20 +626,7 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
             ),
             if (_canEdit)
               InkWell(
-                onTap: () async {
-                  await Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => AddEntryScreen(
-                        kind: EntryKind.meal,
-                        mess: widget.mess,
-                        accountsController: widget.accountsController,
-                        messController: widget.messController,
-                        initialDate: date,
-                      ),
-                    ),
-                  );
-                  if (mounted) _reload();
-                },
+                onTap: () => openMealAdd(date, memberId, editMeal: meal),
                 child: const SizedBox(
                   width: 48,
                   height: 48,
@@ -658,7 +695,7 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
                     ),
                   ),
                   for (final id in memberIds)
-                    cell(mealCell(entryFor(date, id), date)),
+                    cell(mealCell(entryFor(date, id), date, memberId: id)),
                 ],
               ),
           ],

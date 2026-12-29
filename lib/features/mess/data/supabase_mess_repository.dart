@@ -167,7 +167,12 @@ class SupabaseMessRepository implements MessRepository {
     if (message.contains('mess_name_required')) {
       return const MessFailure('মেসের নাম দিন');
     }
-    return const MessFailure('কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।');
+    // Unknown server error: show the real message instead of a
+    // generic line, so the failure is diagnosable from the phone.
+    return MessFailure(
+      'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন। '
+      '(${error.code ?? ''} ${error.message})',
+    );
   }
 
   @override
@@ -228,11 +233,28 @@ class SupabaseMessRepository implements MessRepository {
       if (userId == null) {
         throw const MessFailure('আগে লগইন করুন।');
       }
-      final rows = await _client
-          .from('mess_members')
-          .select('role, can_add, messes(id, name, address, description)')
-          .eq('user_id', userId)
-          .eq('status', 'active');
+      // Settings columns arrive with migration 00021; fall back
+      // to the old select so the dashboard never breaks before it.
+      List<dynamic> rows;
+      try {
+        rows = await _client
+            .from('mess_members')
+            .select(
+              'role, can_add, messes(id, name, address, description, '
+              'currency)',
+            )
+            .eq('user_id', userId)
+            .eq('status', 'active');
+      } on PostgrestException catch (error) {
+        if (!error.message.contains('currency')) {
+          rethrow;
+        }
+        rows = await _client
+            .from('mess_members')
+            .select('role, can_add, messes(id, name, address, description)')
+            .eq('user_id', userId)
+            .eq('status', 'active');
+      }
       final messes = <Mess>[];
       for (final row in rows) {
         final messRow = row['messes'] as Map<String, dynamic>?;
@@ -262,6 +284,7 @@ class SupabaseMessRepository implements MessRepository {
             code: code,
             myRole: role,
             myCanAdd: row['can_add'] as bool? ?? false,
+            currency: messRow['currency'] as String? ?? '৳',
           ),
         );
       }
@@ -611,9 +634,14 @@ class SupabaseMessRepository implements MessRepository {
           'p_role': role == MessRole.manager ? 'manager' : 'member',
         },
       );
-      final map = Map<String, dynamic>.from(result as Map);
+      final map = switch (result) {
+        Map() => Map<String, dynamic>.from(result),
+        List() when result.isNotEmpty && result.first is Map =>
+          Map<String, dynamic>.from(result.first as Map),
+        _ => <String, dynamic>{},
+      };
       return MessMember(
-        id: map['id'] as String? ?? '',
+        id: '${map['id'] ?? map['user_id'] ?? ''}',
         name: map['name'] as String? ?? name.trim(),
         role: map['role'] == 'manager' ? MessRole.manager : MessRole.member,
         isOffline: map['is_offline'] as bool? ?? true,
@@ -624,7 +652,12 @@ class SupabaseMessRepository implements MessRepository {
     } on PostgrestException catch (error) {
       throw _mapError(error);
     } catch (error) {
-      throw MessFailure(friendlyErrorMessage(error));
+      ErrorLog.record('add_offline_member: $error', null);
+      throw MessFailure(
+        isNetworkError(error)
+            ? networkErrorMessage
+            : 'সদস্য যোগ হয়নি। ($error)',
+      );
     }
   }
 
@@ -672,8 +705,67 @@ class SupabaseMessRepository implements MessRepository {
       _rpcVoid('close_current_period', {'p_mess_id': messId});
 
   @override
-  Future<void> startNewPeriod(String messId) =>
-      _rpcVoid('start_new_period', {'p_mess_id': messId});
+  Future<void> startNewPeriod(
+    String messId, {
+    bool transferBalance = false,
+  }) async {
+    try {
+      await _client.rpc<void>(
+        'start_new_period',
+        params: {'p_mess_id': messId, 'p_transfer_balance': transferBalance},
+      );
+    } on PostgrestException catch (error) {
+      final missing =
+          error.message.contains('p_transfer_balance') ||
+          error.message.contains('start_new_period');
+      if (missing && !transferBalance) {
+        // Pre-00022 database: old one-arg function still works
+        // when no transfer was asked for.
+        await _rpcVoid('start_new_period', {'p_mess_id': messId});
+        return;
+      }
+      if (missing) {
+        throw const MessFailure(
+          'ব্যালান্স ট্রান্সফারের database update বাকি আছে। '
+          'কিছুক্ষণ পরে আবার চেষ্টা করুন।',
+        );
+      }
+      throw _mapError(error);
+    } catch (error) {
+      throw MessFailure(friendlyErrorMessage(error));
+    }
+  }
+
+  @override
+  Future<void> updateMessSettings(
+    String messId, {
+    required String name,
+    required String currency,
+  }) async {
+    try {
+      final rows = await _client
+          .from('messes')
+          .update({'name': name, 'currency': currency})
+          .eq('id', messId)
+          .select('id');
+      if ((rows as List).isEmpty) {
+        // RLS filtered the update out: not a manager.
+        throw const MessFailure('শুধু ম্যানেজার সেটিংস বদলাতে পারবেন।');
+      }
+    } on MessFailure {
+      rethrow;
+    } on PostgrestException catch (error) {
+      if (error.message.contains('currency')) {
+        throw const MessFailure(
+          'মেস সেটিংসের database update বাকি আছে। '
+          'কিছুক্ষণ পরে আবার চেষ্টা করুন।',
+        );
+      }
+      throw _mapError(error);
+    } catch (error) {
+      throw MessFailure(friendlyErrorMessage(error));
+    }
+  }
 
   @override
   Future<void> postChatMessage(String messId, String body) async {

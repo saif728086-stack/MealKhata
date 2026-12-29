@@ -34,10 +34,24 @@ class SupabaseAccountsRepository implements AccountsRepository {
     if (text.contains('month_closed')) {
       return const AccountsFailure('এই মাসের হিসাব বন্ধ করা হয়েছে।');
     }
-    if (text.contains('meal_entries_once_per_day') || text.contains('23505')) {
+    // Duplicate meal (once per member per date). Check the
+    // PostgrestException fields too: its toString does not
+    // always carry the code/constraint name, and this used to
+    // surface as the generic failure text.
+    final pgCode = error is PostgrestException ? error.code : null;
+    final pgText = error is PostgrestException
+        ? '${error.message} ${error.details} ${error.hint}'
+        : text;
+    if (pgText.contains('meal_entries_once_per_day') ||
+        text.contains('meal_entries_once_per_day') ||
+        ((pgCode == '23505' ||
+                pgText.contains('duplicate key') ||
+                pgText.contains('unique constraint')) &&
+            pgText.contains('meal'))) {
       return const AccountsFailure(
-        'এই তারিখের মিল ইতোমধ্যে তোলা হয়েছে, '
-        'বিস্তারিত হিসাব থেকে এডিট করুন।',
+        'এই তারিখের মিল ইতোমধ্যে তোলা হয়েছে। একদিনে দুইবার '
+        'মিল যোগ হবে না — বদলাতে মাসের বিস্তারিত হিসাব থেকে '
+        'এডিট করুন।',
       );
     }
     if (text.contains('manager_only')) {
@@ -175,6 +189,28 @@ class SupabaseAccountsRepository implements AccountsRepository {
     if (rows.isEmpty) return;
     try {
       await _client.from('meal_entries').insert(rows);
+    } catch (error) {
+      throw _map(error);
+    }
+  }
+
+  @override
+  Future<void> updateMealEntry({
+    required String entryId,
+    required double breakfast,
+    required double lunch,
+    required double dinner,
+  }) async {
+    try {
+      await _client
+          .from('meal_entries')
+          .update({
+            'breakfast': breakfast,
+            'lunch': lunch,
+            'dinner': dinner,
+            'quantity': breakfast + lunch + dinner,
+          })
+          .eq('id', entryId);
     } catch (error) {
       throw _map(error);
     }
@@ -872,7 +908,12 @@ class SupabaseAccountsRepository implements AccountsRepository {
       ) async {
         var query = _client
             .from(table)
-            .select('id, entry_date, $amountKey, $ownerKey')
+            .select(
+              table == 'meal_entries'
+                  ? 'id, entry_date, $amountKey, $ownerKey, '
+                        'breakfast, lunch, dinner'
+                  : 'id, entry_date, $amountKey, $ownerKey',
+            )
             .eq('mess_id', messId);
         query = filterPeriodId != null
             ? query.eq('period_id', filterPeriodId)
@@ -930,6 +971,9 @@ class SupabaseAccountsRepository implements AccountsRepository {
             amount: (map[amountKey] as num).toDouble(),
             date: map['entry_date'] as String,
             memberName: names[ownerOf(table, map)] ?? 'সদস্য',
+            breakfast: (map['breakfast'] as num?)?.toDouble(),
+            lunch: (map['lunch'] as num?)?.toDouble(),
+            dinner: (map['dinner'] as num?)?.toDouble(),
           ),
       ];
       entries.sort((a, b) => b.date.compareTo(a.date));
@@ -1192,6 +1236,21 @@ class MockAccountsRepository implements AccountsRepository {
     required List<MealInput> meals,
     required DateTime date,
   }) async => addCalls += meals.where((m) => m.total > 0).length;
+
+  String? lastUpdatedMealEntryId;
+  List<double>? lastUpdatedMealValues;
+
+  @override
+  Future<void> updateMealEntry({
+    required String entryId,
+    required double breakfast,
+    required double lunch,
+    required double dinner,
+  }) async {
+    addCalls++;
+    lastUpdatedMealEntryId = entryId;
+    lastUpdatedMealValues = [breakfast, lunch, dinner];
+  }
 
   Set<String> mealUserIdsValue = const {};
 

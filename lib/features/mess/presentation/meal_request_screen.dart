@@ -228,7 +228,7 @@ class _MealRequestScreenState extends State<MealRequestScreen> {
           ],
           const SizedBox(height: 22),
           const Text(
-            'নোট (ঐচ্ছিক)',
+            'নোট লিখুন (ঐচ্ছিক)',
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 10),
@@ -366,6 +366,14 @@ class _MealRequestScreenState extends State<MealRequestScreen> {
                     color: AppColors.textBlack,
                   ),
                 ),
+                if (request.note != null && request.note!.isNotEmpty)
+                  Text(
+                    'নোট: ${request.note}',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.textBlack,
+                    ),
+                  ),
               ],
             ),
           ),
