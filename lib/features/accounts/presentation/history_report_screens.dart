@@ -464,7 +464,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
           rows: [
             (label: 'ধরন', value: style.label),
             (label: 'বিবরণ', value: entry.title),
-            (label: 'নাম', value: entry.memberName),
+            (
+              label: entry.isSharedExpense ? 'যোগ করেছেন' : 'নাম',
+              value: entry.memberName,
+            ),
             (
               label: kind == _EntryKind.meal ? 'মিলের পরিমাণ' : 'টাকার পরিমাণ',
               value: kind == _EntryKind.meal
@@ -515,7 +518,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      entry.memberName.isEmpty
+                      entry.isSharedExpense || entry.memberName.isEmpty
                           ? entry.title
                           : '${entry.title} — ${entry.memberName}',
                       maxLines: 1,

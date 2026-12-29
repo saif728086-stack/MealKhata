@@ -1046,6 +1046,30 @@ class SupabaseAccountsRepository implements AccountsRepository {
         }
       }
 
+      // An expense with NO share rows is split between ALL
+      // active members (server rule) — history must name
+      // everyone, not only the creator.
+      if (expenseIds.any((id) => (shareUserIds[id] ?? const []).isEmpty)) {
+        try {
+          final memberRows = await _client
+              .from('mess_members')
+              .select('user_id')
+              .eq('mess_id', messId)
+              .eq('status', 'active');
+          final allMemberIds = [
+            for (final row in memberRows as List)
+              (row as Map)['user_id'] as String,
+          ];
+          for (final id in expenseIds) {
+            if ((shareUserIds[id] ?? const []).isEmpty) {
+              shareUserIds[id] = allMemberIds;
+            }
+          }
+        } catch (_) {
+          // History still loads with creator name only.
+        }
+      }
+
       final ids = <String>{
         for (final (table, _, _, map) in raw)
           if (ownerOf(table, map) != null) ownerOf(table, map)!,

@@ -92,6 +92,9 @@ function displayText(row: any): { kind: string; title: string; body: string } {
       body = `আপনার নামে ${amount} টাকা অন্যান্য খরচ যুক্ত করা হয়েছে।`;
     }
   }
+  // FCM payloads are small; a huge notice body must not
+  // kill the push. Full text stays in the app notice board.
+  if (body.length > 240) body = body.slice(0, 237) + "…";
   return { kind, title, body };
 }
 

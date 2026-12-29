@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -383,7 +385,8 @@ class _ChatScreenState extends State<ChatScreen> {
   /// Empty until migration 00017 runs (load fails soft).
   Map<String, List<dynamic>> _reactions = {};
   dynamic _replyTo;
-  bool _reacting = false;
+  RealtimeChannel? _channel;
+  Timer? _pollTimer;
   bool _loading = true;
   String? _errorMessage;
   bool _chatMuted = false;
@@ -393,6 +396,10 @@ class _ChatScreenState extends State<ChatScreen> {
   void initState() {
     super.initState();
     _load();
+    _subscribeRealtime();
+    // Safety net until the realtime publication migration runs:
+    // silently merge anything new every few seconds.
+    _pollTimer = Timer.periodic(const Duration(seconds: 4), (_) => _pollNew());
     PushNotifications.chatMuted().then((muted) {
       if (mounted) setState(() => _chatMuted = muted);
     });
@@ -438,6 +445,134 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  void _subscribeRealtime() {
+    try {
+      _channel = _db
+          .channel('mess-chat-${widget.mess.id}')
+          .onPostgresChanges(
+            event: PostgresChangeEvent.all,
+            schema: 'public',
+            table: 'mess_messages',
+            filter: PostgresChangeFilter(
+              type: PostgresChangeFilterType.eq,
+              column: 'mess_id',
+              value: widget.mess.id,
+            ),
+            callback: (payload) {
+              if (!mounted) return;
+              if (payload.eventType == PostgresChangeEvent.delete) {
+                final id = payload.oldRecord['id'];
+                setState(
+                  () => _rows = _rows.where((r) => r['id'] != id).toList(),
+                );
+              } else if (payload.newRecord.isNotEmpty) {
+                _upsertMessage(payload.newRecord);
+              }
+            },
+          )
+          .onPostgresChanges(
+            event: PostgresChangeEvent.all,
+            schema: 'public',
+            table: 'mess_message_reactions',
+            filter: PostgresChangeFilter(
+              type: PostgresChangeFilterType.eq,
+              column: 'mess_id',
+              value: widget.mess.id,
+            ),
+            callback: (payload) {
+              if (!mounted) return;
+              final record = payload.eventType == PostgresChangeEvent.delete
+                  ? payload.oldRecord
+                  : payload.newRecord;
+              final messageId = record['message_id'] as String?;
+              final userId = record['user_id'] as String?;
+              if (messageId == null || userId == null) return;
+              setState(() {
+                final list = List<dynamic>.from(
+                  _reactions[messageId] ?? const [],
+                )..removeWhere((r) => r['user_id'] == userId);
+                if (payload.eventType != PostgresChangeEvent.delete) {
+                  list.add(record);
+                }
+                _reactions = {..._reactions, messageId: list};
+              });
+            },
+          )
+          .subscribe();
+    } catch (_) {
+      // Polling fallback below still keeps chat fresh.
+    }
+  }
+
+  /// Merge one message row without reloading the whole chat.
+  /// Replaces its optimistic temp copy when the server row lands.
+  void _upsertMessage(Map<String, dynamic> row) {
+    if (!mounted) return;
+    final myId = _db.auth.currentUser?.id;
+    setState(() {
+      final rows = List<dynamic>.from(_rows);
+      final existing = rows.indexWhere((r) => r['id'] == row['id']);
+      if (existing >= 0) {
+        rows[existing] = row;
+      } else {
+        final temp = rows.indexWhere(
+          (r) =>
+              r['_pending'] == true &&
+              r['user_id'] == myId &&
+              row['user_id'] == myId &&
+              r['body'] == row['body'],
+        );
+        if (temp >= 0) {
+          rows[temp] = row;
+        } else {
+          rows.insert(0, row);
+          rows.sort(
+            (a, b) => '${b['created_at']}'.compareTo('${a['created_at']}'),
+          );
+        }
+      }
+      _rows = rows.take(100).toList();
+    });
+    _ensureProfile(row['user_id'] as String?);
+  }
+
+  Future<void> _ensureProfile(String? userId) async {
+    if (userId == null || _nameMap.containsKey(userId)) return;
+    try {
+      final profile = await _db
+          .from('profiles')
+          .select('full_name, avatar_url')
+          .eq('id', userId)
+          .maybeSingle();
+      if (!mounted || profile == null) return;
+      setState(() {
+        _nameMap = {
+          ..._nameMap,
+          userId: profile['full_name'] as String? ?? 'সদস্য',
+        };
+        _avatarMap = {..._avatarMap, userId: profile['avatar_url'] as String?};
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _pollNew() async {
+    if (!mounted || _loading) return;
+    try {
+      final rows = await _db
+          .from('mess_messages')
+          .select()
+          .eq('mess_id', widget.mess.id)
+          .order('created_at', ascending: false)
+          .limit(20);
+      final known = _rows.map((r) => r['id']).toSet();
+      for (final row in rows.reversed) {
+        if (!known.contains(row['id'])) {
+          _upsertMessage(Map<String, dynamic>.from(row));
+        }
+      }
+    } catch (_) {}
+  }
+
   Future<void> _load() async {
     try {
       final rows = await withRetry(
@@ -464,7 +599,8 @@ class _ChatScreenState extends State<ChatScreen> {
       }
       if (mounted) {
         setState(() {
-          _rows = rows;
+          final pending = _rows.where((r) => r['_pending'] == true);
+          _rows = [...pending, ...rows];
           _nameMap = names;
           _avatarMap = avatars;
           _reactions = reactions;
@@ -482,35 +618,70 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
-  bool _sending = false;
-
   Future<void> _send() async {
     final body = _input.text.trim();
-    if (body.isEmpty || _sending) return;
-    setState(() => _sending = true);
-    try {
-      await _db.from('mess_messages').insert({
-        'mess_id': widget.mess.id,
-        'user_id': _db.auth.currentUser!.id,
-        'body': body,
-        if (_replyTo != null) 'reply_to_id': _replyTo['id'],
-      });
-      _input.clear();
+    final myId = _db.auth.currentUser?.id;
+    if (body.isEmpty || myId == null) return;
+    final replyTo = _replyTo;
+    // Instant: bubble appears now, input clears now, the
+    // server round-trip happens behind it.
+    final temp = <String, dynamic>{
+      'id': 'temp-${DateTime.now().microsecondsSinceEpoch}',
+      'mess_id': widget.mess.id,
+      'user_id': myId,
+      'body': body,
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+      if (replyTo != null) 'reply_to_id': replyTo['id'],
+      '_pending': true,
+    };
+    setState(() {
+      _rows = [temp, ..._rows];
       _replyTo = null;
-      await _load();
+    });
+    _input.clear();
+    await _deliver(temp);
+  }
+
+  Future<void> _deliver(Map<String, dynamic> temp) async {
+    try {
+      final row = await _db
+          .from('mess_messages')
+          .insert({
+            'mess_id': widget.mess.id,
+            'user_id': temp['user_id'],
+            'body': temp['body'],
+            if (temp['reply_to_id'] != null) 'reply_to_id': temp['reply_to_id'],
+          })
+          .select()
+          .single();
+      _upsertMessage(Map<String, dynamic>.from(row));
     } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              friendlyErrorMessage(error, fallback: 'বার্তা পাঠানো যায়নি'),
-            ),
+      if (!mounted) return;
+      setState(() {
+        _rows = _rows
+            .map(
+              (r) => r['id'] == temp['id']
+                  ? {...Map<String, dynamic>.from(r), '_failed': true}
+                  : r,
+            )
+            .toList();
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            friendlyErrorMessage(error, fallback: 'বার্তা পাঠানো যায়নি'),
           ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _sending = false);
+        ),
+      );
     }
+  }
+
+  Future<void> _retrySend(dynamic row) async {
+    final temp = Map<String, dynamic>.from(row)..remove('_failed');
+    setState(() {
+      _rows = _rows.map((r) => r['id'] == temp['id'] ? temp : r).toList();
+    });
+    await _deliver(temp);
   }
 
   dynamic _quoted(dynamic row) {
@@ -523,118 +694,124 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _toggleReaction(dynamic row, String emoji) async {
-    if (_reacting) return;
     final myId = _db.auth.currentUser?.id;
-    if (myId == null) return;
-    final mine = (_reactions[row['id']] ?? const [])
-        .where((r) => r['user_id'] == myId)
-        .toList();
-    setState(() => _reacting = true);
+    if (myId == null || row['_pending'] == true) return;
+    final messageId = row['id'] as String;
+    final before = List<dynamic>.from(_reactions[messageId] ?? const []);
+    final mine = before.where((r) => r['user_id'] == myId).toList();
+    final removing = mine.isNotEmpty && mine.first['emoji'] == emoji;
+    // Optimistic: chip changes this frame, server behind it.
+    setState(() {
+      final list = before.where((r) => r['user_id'] != myId).toList();
+      if (!removing) {
+        list.add({'message_id': messageId, 'user_id': myId, 'emoji': emoji});
+      }
+      _reactions = {..._reactions, messageId: list};
+    });
+    HapticFeedback.selectionClick();
     try {
-      if (mine.isNotEmpty && mine.first['emoji'] == emoji) {
+      if (removing) {
         await _db
             .from('mess_message_reactions')
             .delete()
-            .eq('message_id', row['id'])
+            .eq('message_id', messageId)
             .eq('user_id', myId);
       } else {
         await _db.from('mess_message_reactions').upsert({
-          'message_id': row['id'],
+          'message_id': messageId,
           'mess_id': widget.mess.id,
           'user_id': myId,
           'emoji': emoji,
         });
       }
-      await _load();
     } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Reaction দেওয়া যায়নি। database update দেবে থাকতে পারে।',
-            ),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _reacting = false);
+      if (!mounted) return;
+      setState(() => _reactions = {..._reactions, messageId: before});
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Reaction দেওয়া যায়নি।')));
     }
   }
 
   void _showMessageActions(dynamic row, String name) {
-    showModalBottomSheet<void>(
+    HapticFeedback.mediumImpact();
+    showGeneralDialog<void>(
       context: context,
-      backgroundColor: AppColors.background,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+      barrierDismissible: true,
+      barrierLabel: 'বন্ধ করুন',
+      barrierColor: Colors.black.withValues(alpha: 0.25),
+      transitionDuration: const Duration(milliseconds: 140),
+      transitionBuilder: (context, animation, _, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutBack,
+        );
+        return FadeTransition(
+          opacity: animation,
+          child: ScaleTransition(scale: curved, child: child),
+        );
+      },
+      pageBuilder: (dialogContext, _, _) => Center(
+        child: Material(
+          color: Colors.transparent,
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                name,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.primaryDark,
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                row['body'] as String? ?? '',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: AppColors.textBlack),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  for (final emoji in const [
-                    '❤️',
-                    '😂',
-                    '😮',
-                    '😢',
-                    '👍',
-                    '🙏',
-                  ])
-                    InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: () {
-                        Navigator.pop(sheetContext);
-                        _toggleReaction(row, emoji);
-                      },
-                      child: Container(
-                        width: 48,
-                        height: 48,
-                        decoration: const BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          emoji,
-                          style: const TextStyle(fontSize: 24),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(999),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x33000000),
+                      blurRadius: 18,
+                      offset: Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final emoji in const [
+                      '❤️',
+                      '😂',
+                      '😮',
+                      '😢',
+                      '👍',
+                      '🙏',
+                    ])
+                      InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () {
+                          Navigator.pop(dialogContext);
+                          _toggleReaction(row, emoji);
+                        },
+                        child: SizedBox(
+                          width: 46,
+                          height: 46,
+                          child: Center(
+                            child: Text(
+                              emoji,
+                              style: const TextStyle(fontSize: 26),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: () {
-                    Navigator.pop(sheetContext);
-                    setState(() => _replyTo = row);
-                  },
-                  icon: const Icon(Icons.reply_rounded),
-                  label: const Text('Reply করুন'),
+                  ],
                 ),
+              ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: () {
+                  Navigator.pop(dialogContext);
+                  setState(() => _replyTo = row);
+                },
+                icon: const Icon(Icons.reply_rounded),
+                label: const Text('Reply করুন'),
               ),
             ],
           ),
@@ -645,6 +822,9 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
+    _pollTimer?.cancel();
+    final channel = _channel;
+    if (channel != null) _db.removeChannel(channel);
     _input.dispose();
     super.dispose();
   }
@@ -855,20 +1035,39 @@ class _ChatScreenState extends State<ChatScreen> {
       children: [
         GestureDetector(
           onLongPress: () => _showMessageActions(row, name),
+          onDoubleTap: () => _toggleReaction(row, '❤️'),
+          onTap: row['_failed'] == true ? () => _retrySend(row) : null,
           onHorizontalDragEnd: (details) {
             if ((details.primaryVelocity ?? 0).abs() > 250) {
               setState(() => _replyTo = row);
             }
           },
-          child: _bubble(
-            context,
-            row: row,
-            mine: mine,
-            name: name,
-            firstOfGroup: firstOfGroup,
-            lastOfGroup: lastOfGroup,
+          child: Opacity(
+            opacity: row['_pending'] == true && row['_failed'] != true
+                ? 0.75
+                : 1,
+            child: _bubble(
+              context,
+              row: row,
+              mine: mine,
+              name: name,
+              firstOfGroup: firstOfGroup,
+              lastOfGroup: lastOfGroup,
+            ),
           ),
         ),
+        if (row['_failed'] == true)
+          const Padding(
+            padding: EdgeInsets.only(top: 3),
+            child: Text(
+              'পাঠানো যায়নি — আবার চেষ্টা করতে tap করুন',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: AppColors.error,
+              ),
+            ),
+          ),
         if (reactionCounts.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 3),
@@ -1124,7 +1323,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 ],
               ),
             ),
-          ChatInputBar(controller: _input, onSend: _send, sending: _sending),
+          ChatInputBar(controller: _input, onSend: _send),
         ],
       ),
       body: DecoratedBox(
@@ -2169,8 +2368,16 @@ class _NoticeScreenState extends State<NoticeScreen> {
                   final titleText = title.text.trim();
                   final bodyText = body.text.trim();
                   setDialogState(() {
-                    titleError = titleText.isEmpty ? 'শিরোনাম লিখুন' : null;
-                    bodyError = bodyText.isEmpty ? 'বিস্তারিত লিখুন' : null;
+                    titleError = titleText.isEmpty
+                        ? 'শিরোনাম লিখুন'
+                        : titleText.length > 120
+                        ? 'শিরোনাম বেশি বড়, 120 অক্ষরের মধ্যে রাখুন'
+                        : null;
+                    bodyError = bodyText.isEmpty
+                        ? 'বিস্তারিত লিখুন'
+                        : bodyText.length > 20000
+                        ? 'নোটিশ বেশি বড়, 20000 অক্ষরের মধ্যে রাখুন'
+                        : null;
                     saveError = null;
                   });
                   if (titleError != null || bodyError != null) return;
