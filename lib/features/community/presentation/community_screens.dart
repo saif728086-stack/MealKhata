@@ -1499,10 +1499,110 @@ class _DutyScreenState extends State<DutyScreen> {
 
   final _accounts = const SupabaseAccountsRepository();
 
+  /// Duty delete undo (like history delete): the row hides
+  /// at once, the real delete runs after 5 seconds unless
+  /// ফিরিয়ে আনুন is tapped.
+  final Set<String> _hiddenDutyIds = {};
+  final Map<String, Timer> _dutyDeleteTimers = {};
+
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    // Leaving the screen commits pending deletes now.
+    for (final timer in _dutyDeleteTimers.values) {
+      timer.cancel();
+    }
+    for (final id in _hiddenDutyIds) {
+      _commitDutyDelete(id);
+    }
+    super.dispose();
+  }
+
+  /// The real server delete, after the undo window.
+  Future<void> _commitDutyDelete(String id) async {
+    _dutyDeleteTimers.remove(id);
+    try {
+      var deletedOk = false;
+      try {
+        final rpc = await _db.rpc(
+          'delete_bazar_duty',
+          params: {'p_duty_id': id},
+        );
+        deletedOk = rpc == true;
+      } catch (rpcError) {
+        try {
+          // select() so a delete blocked by RLS (0 rows) is
+          // reported, not silently reloaded.
+          final deleted = await _db
+              .from('bazar_duties')
+              .delete()
+              .eq('id', id)
+              .select('id');
+          deletedOk = deleted.isNotEmpty;
+        } catch (_) {
+          throw rpcError;
+        }
+      }
+      if (!deletedOk) throw StateError('duty_delete_blocked');
+      _hiddenDutyIds.remove(id);
+      if (mounted) {
+        setState(() => _rows = _rows.where((r) => r['id'] != id).toList());
+      }
+    } catch (error) {
+      _hiddenDutyIds.remove(id);
+      if (!mounted) return;
+      final text = error.toString();
+      showCompactSnackBar(
+        context,
+        message: text.contains('month_closed')
+            ? 'বন্ধ মাসের ডিউটি এখনো মোছা যাচ্ছে না। '
+                  'database update লাগবে।'
+            : text.contains('duty_delete_blocked')
+            ? 'ডিউটি মোছা যায়নি। শুধু ম্যানেজার মুছতে পারবেন।'
+            : 'ডিউটি মোছা যায়নি: $error',
+      );
+      await _load();
+    }
+  }
+
+  Future<void> _deleteDuty(dynamic row) async {
+    if (_actingId != null) return;
+    final yes = await showConfirmDialog(
+      context,
+      icon: Icons.delete_outline,
+      iconColor: AppColors.error,
+      iconBackground: AppColors.errorSoft,
+      title: 'ডিউটি মুছবেন?',
+      detail:
+          '${_nameMap[row['user_id']] ?? 'সদস্য'} — '
+          '${formatBanglaDateText(row['duty_date'] as String)}',
+      confirmLabel: 'মুছে ফেলুন',
+      confirmColor: AppColors.error,
+    );
+    if (!yes || !mounted) return;
+    final id = row['id'] as String;
+    setState(() => _hiddenDutyIds.add(id));
+    _dutyDeleteTimers[id]?.cancel();
+    _dutyDeleteTimers[id] = Timer(
+      const Duration(seconds: 5),
+      () => _commitDutyDelete(id),
+    );
+    showCompactSnackBar(
+      context,
+      message: 'ডিউটি মুছে ফেলা হয়েছে',
+      actionLabel: 'ফিরিয়ে আনুন',
+      duration: const Duration(seconds: 5),
+      onAction: () {
+        _dutyDeleteTimers[id]?.cancel();
+        _dutyDeleteTimers.remove(id);
+        if (mounted) setState(() => _hiddenDutyIds.remove(id));
+      },
+    );
   }
 
   String _statusOf(dynamic row) =>
@@ -1814,6 +1914,9 @@ class _DutyScreenState extends State<DutyScreen> {
   @override
   Widget build(BuildContext context) {
     final isManager = widget.mess.myRole == MessRole.manager;
+    final visibleRows = _rows
+        .where((r) => !_hiddenDutyIds.contains(r['id']))
+        .toList();
     return Scaffold(
       appBar: AppBar(title: const Text('বাজার ডিউটি')),
       floatingActionButton: isManager
@@ -1836,7 +1939,7 @@ class _DutyScreenState extends State<DutyScreen> {
                 ),
               ),
             )
-          : _rows.isEmpty
+          : visibleRows.isEmpty
           ? const Center(
               child: Padding(
                 padding: EdgeInsets.all(24),
@@ -1850,7 +1953,7 @@ class _DutyScreenState extends State<DutyScreen> {
           : ListView.builder(
               key: const PageStorageKey('duty'),
               padding: const EdgeInsets.all(18),
-              itemCount: _rows.length + (_confirmSupported ? 0 : 1),
+              itemCount: visibleRows.length + (_confirmSupported ? 0 : 1),
               itemBuilder: (context, i) {
                 if (!_confirmSupported && i == 0) {
                   // Graceful degrade: duties still list, only
@@ -1874,7 +1977,7 @@ class _DutyScreenState extends State<DutyScreen> {
                     ),
                   );
                 }
-                final row = _rows[_confirmSupported ? i : i - 1];
+                final row = visibleRows[_confirmSupported ? i : i - 1];
                 final status = _statusOf(row);
                 final myId = _db.auth.currentUser?.id;
                 final isMine = row['user_id'] == myId;
@@ -2005,97 +2108,7 @@ class _DutyScreenState extends State<DutyScreen> {
                                     icon: const Icon(Icons.delete_outline),
                                     onPressed: busy
                                         ? null
-                                        : () async {
-                                            if (_actingId != null) return;
-                                            final yes = await showConfirmDialog(
-                                              context,
-                                              icon: Icons.delete_outline,
-                                              iconColor: AppColors.error,
-                                              iconBackground:
-                                                  AppColors.errorSoft,
-                                              title: 'ডিউটি মুছবেন?',
-                                              detail:
-                                                  '${_nameMap[row['user_id']] ?? 'সদস্য'} — ${formatBanglaDateText(row['duty_date'] as String)}',
-                                              confirmLabel: 'মুছে ফেলুন',
-                                              confirmColor: AppColors.error,
-                                            );
-                                            if (!yes) return;
-                                            setState(
-                                              () => _actingId =
-                                                  row['id'] as String,
-                                            );
-                                            try {
-                                              // select() so a
-                                              // delete blocked by
-                                              // RLS (0 rows) is
-                                              // reported, not
-                                              // silently reloaded.
-                                              var deletedOk = false;
-                                              try {
-                                                final rpc = await _db.rpc(
-                                                  'delete_bazar_duty',
-                                                  params: {
-                                                    'p_duty_id': row['id'],
-                                                  },
-                                                );
-                                                deletedOk = rpc == true;
-                                              } catch (rpcError) {
-                                                try {
-                                                  final deleted = await _db
-                                                      .from('bazar_duties')
-                                                      .delete()
-                                                      .eq('id', row['id'])
-                                                      .select('id');
-                                                  deletedOk =
-                                                      deleted.isNotEmpty;
-                                                } catch (_) {
-                                                  throw rpcError;
-                                                }
-                                              }
-                                              if (!deletedOk) {
-                                                throw StateError(
-                                                  'duty_delete_blocked',
-                                                );
-                                              }
-                                              if (mounted) {
-                                                showCompactSnackBar(
-                                                  this.context,
-                                                  message:
-                                                      'ডিউটি মুছে ফেলা হয়েছে',
-                                                );
-                                              }
-                                            } catch (error) {
-                                              if (mounted) {
-                                                final text = error.toString();
-                                                showCompactSnackBar(
-                                                  this.context,
-                                                  message:
-                                                      text.contains(
-                                                        'month_closed',
-                                                      )
-                                                      ? 'বন্ধ মাসের ডিউটি এখনো '
-                                                            'মোছা যাচ্ছে না। '
-                                                            'database update '
-                                                            'লাগবে।'
-                                                      : text.contains(
-                                                          'duty_delete_blocked',
-                                                        )
-                                                      ? 'ডিউটি মোছা যায়নি। '
-                                                            'শুধু ম্যানেজার '
-                                                            'মুছতে পারবেন।'
-                                                      : 'ডিউটি মোছা যায়নি: '
-                                                            '$error',
-                                                );
-                                              }
-                                            } finally {
-                                              if (mounted) {
-                                                setState(
-                                                  () => _actingId = null,
-                                                );
-                                              }
-                                            }
-                                            await _load();
-                                          },
+                                        : () => _deleteDuty(row),
                                   ),
                               ],
                             ),
