@@ -277,6 +277,7 @@ class BazarDuty {
     this.note,
     this.status = statusPendingDuty,
     this.bazarAmount,
+    this.leftoverAmount,
   });
 
   static const String statusPendingDuty = 'pending_duty';
@@ -300,6 +301,14 @@ class BazarDuty {
   /// টাকা নিয়ে যাবে set by the manager; null/0 = no amount,
   /// approving then adds no bazar entry.
   final double? bazarAmount;
+
+  /// বেঁচে যাওয়া টাকা the assignee reported at বাজার হয়েছে
+  /// confirm; on approve only bazarAmount - leftover is added
+  /// as bazar expense, so the leftover stays in the mess.
+  final double? leftoverAmount;
+
+  double get netBazarAmount =>
+      ((bazarAmount ?? 0) - (leftoverAmount ?? 0)).clamp(0, double.infinity);
 
   bool get hasAmount => (bazarAmount ?? 0) > 0;
 
@@ -348,7 +357,11 @@ class BazarDuty {
     _ => 'বাকি আছে',
   };
 
-  BazarDuty copyWith({String? status, double? bazarAmount}) => BazarDuty(
+  BazarDuty copyWith({
+    String? status,
+    double? bazarAmount,
+    double? leftoverAmount,
+  }) => BazarDuty(
     id: id,
     userId: userId,
     date: date,
@@ -356,6 +369,7 @@ class BazarDuty {
     note: note,
     status: status ?? this.status,
     bazarAmount: bazarAmount ?? this.bazarAmount,
+    leftoverAmount: leftoverAmount ?? this.leftoverAmount,
   );
 }
 
@@ -649,7 +663,7 @@ abstract interface class AccountsRepository {
   /// duty is done (`pending_duty`/`rejected` ->
   /// `confirm_requested`). Throws [AccountsFailure] with a
   /// plain message when the status columns are not live yet.
-  Future<void> requestBazarDutyConfirm(String dutyId);
+  Future<void> requestBazarDutyConfirm(String dutyId, {double? leftoverAmount});
 
   /// Manager: assign a bazar duty, optionally with the
   /// টাকা নিয়ে যাবে [amount] saved to `bazar_amount`.

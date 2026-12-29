@@ -8,6 +8,7 @@ import '../../../core/push_notifications.dart';
 import '../../../core/utils/amount_format.dart';
 import '../../../core/utils/bangla_date.dart';
 import '../../../core/retry.dart';
+import '../../../core/widgets/bazar_confirm_dialog.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../accounts/data/supabase_accounts_repository.dart';
 import '../../accounts/domain/accounts.dart';
@@ -1301,7 +1302,8 @@ class _DutyScreenState extends State<DutyScreen> {
 
   bool _isMissingAmountColumn(Object error) {
     final text = error.toString();
-    return text.contains('bazar_amount') &&
+    return (text.contains('bazar_amount') ||
+            text.contains('leftover_amount')) &&
         (text.contains('PGRST204') ||
             text.contains('42703') ||
             text.contains('Could not find') ||
@@ -1338,7 +1340,7 @@ class _DutyScreenState extends State<DutyScreen> {
         rows = await withRetry(
           () => query(
             'id, mess_id, user_id, duty_date, note, status, '
-            'confirm_requested_at, decided_at, bazar_amount',
+            'confirm_requested_at, decided_at, bazar_amount, leftover_amount',
           ),
         );
       } catch (error) {
@@ -1415,18 +1417,21 @@ class _DutyScreenState extends State<DutyScreen> {
     String? confirmDetail,
     required String confirmLabel,
     Color? confirmColor,
+    bool skipConfirm = false,
   }) async {
     if (_actingId != null) return;
-    final yes = await showConfirmDialog(
-      context,
-      icon: Icons.shopping_basket_outlined,
-      iconColor: confirmColor ?? AppColors.primaryDark,
-      iconBackground: AppColors.primarySoft,
-      title: confirmTitle,
-      detail: confirmDetail,
-      confirmLabel: confirmLabel,
-      confirmColor: confirmColor ?? AppColors.primary,
-    );
+    final yes =
+        skipConfirm ||
+        await showConfirmDialog(
+          context,
+          icon: Icons.shopping_basket_outlined,
+          iconColor: confirmColor ?? AppColors.primaryDark,
+          iconBackground: AppColors.primarySoft,
+          title: confirmTitle,
+          detail: confirmDetail,
+          confirmLabel: confirmLabel,
+          confirmColor: confirmColor ?? AppColors.primary,
+        );
     if (!yes || !mounted) return;
     setState(() => _actingId = row['id'] as String);
     try {
@@ -1645,6 +1650,11 @@ class _DutyScreenState extends State<DutyScreen> {
                 final acting = _actingId == row['id'];
                 final busy = _actingId != null;
                 final amount = _amountOf(row);
+                final leftover =
+                    (row['leftover_amount'] as num?)?.toDouble() ?? 0;
+                final netAmount = amount == null
+                    ? null
+                    : (amount - leftover).clamp(0, double.infinity);
                 final canRequest =
                     _confirmSupported &&
                     isMine &&
@@ -1743,7 +1753,7 @@ class _DutyScreenState extends State<DutyScreen> {
                                         Text(
                                           status == BazarDuty.statusCompleted
                                               ? 'বাজার খরচে যোগ হয়েছে: '
-                                                    '${formatAmount(amount)} টাকা'
+                                                    '${formatAmount(netAmount ?? amount)} টাকা'
                                               : 'টাকা নিয়ে যাবে: '
                                                     '${formatAmount(amount)} টাকা',
                                           style: const TextStyle(
@@ -1786,12 +1796,24 @@ class _DutyScreenState extends State<DutyScreen> {
                                               // RLS (0 rows) is
                                               // reported, not
                                               // silently reloaded.
-                                              final deleted = await _db
-                                                  .from('bazar_duties')
-                                                  .delete()
-                                                  .eq('id', row['id'])
-                                                  .select('id');
-                                              if (deleted.isEmpty) {
+                                              var deletedOk = false;
+                                              try {
+                                                final rpc = await _db.rpc(
+                                                  'delete_bazar_duty',
+                                                  params: {
+                                                    'p_duty_id': row['id'],
+                                                  },
+                                                );
+                                                deletedOk = rpc == true;
+                                              } catch (_) {
+                                                final deleted = await _db
+                                                    .from('bazar_duties')
+                                                    .delete()
+                                                    .eq('id', row['id'])
+                                                    .select('id');
+                                                deletedOk = deleted.isNotEmpty;
+                                              }
+                                              if (!deletedOk) {
                                                 throw StateError(
                                                   'duty_delete_blocked',
                                                 );
@@ -1830,7 +1852,7 @@ class _DutyScreenState extends State<DutyScreen> {
                               Text(
                                 amount != null && amount > 0
                                     ? 'বাজার হয়েছে বলে জানিয়েছেন। অনুমোদন '
-                                          'করলে ${formatAmount(amount)} টাকা '
+                                          'করলে ${formatAmount(netAmount ?? amount)} টাকা '
                                           'বাজার খরচে যোগ হবে।'
                                     : 'বাজার হয়েছে বলে জানিয়েছেন। '
                                           'অনুমোদন করবেন?',
@@ -1891,13 +1913,13 @@ class _DutyScreenState extends State<DutyScreen> {
                                                   ),
                                               amount != null && amount > 0
                                                   ? 'অনুমোদন হয়েছে — '
-                                                        '${formatAmount(amount)} '
+                                                        '${formatAmount(netAmount ?? amount)} '
                                                         'টাকা বাজার খরচে যোগ হয়েছে'
                                                   : 'সম্পন্ন হিসেবে অনুমোদন হয়েছে',
                                               confirmTitle: 'অনুমোদন করবেন?',
                                               confirmDetail:
                                                   amount != null && amount > 0
-                                                  ? '${formatAmount(amount)} '
+                                                  ? '${formatAmount(netAmount ?? amount)} '
                                                         'টাকা বাজার খরচে '
                                                         'যোগ হবে।'
                                                   : 'বাজার সম্পন্ন হিসেবে '
@@ -1933,20 +1955,32 @@ class _DutyScreenState extends State<DutyScreen> {
                                 child: FilledButton.icon(
                                   onPressed: busy
                                       ? null
-                                      : () => _act(
-                                          row,
-                                          () =>
-                                              _accounts.requestBazarDutyConfirm(
-                                                row['id'] as String,
-                                              ),
-                                          'ম্যানেজারকে জানানো হয়েছে — '
-                                          'অনুমোদনের অপেক্ষায়',
-                                          confirmTitle: 'বাজার হয়েছে?',
-                                          confirmDetail:
-                                              'ম্যানেজারের কাছে অনুমোদনের '
-                                              'জন্য যাবে।',
-                                          confirmLabel: 'হ্যাঁ, হয়েছে',
-                                        ),
+                                      : () async {
+                                          final leftover =
+                                              await showBazarConfirmDialog(
+                                                context,
+                                                bazarAmount:
+                                                    (row['bazar_amount']
+                                                            as num?)
+                                                        ?.toDouble(),
+                                              );
+                                          if (leftover == null || !mounted) {
+                                            return;
+                                          }
+                                          await _act(
+                                            row,
+                                            () => _accounts
+                                                .requestBazarDutyConfirm(
+                                                  row['id'] as String,
+                                                  leftoverAmount: leftover,
+                                                ),
+                                            'ম্যানেজারকে জানানো হয়েছে — '
+                                            'অনুমোদনের অপেক্ষায়',
+                                            confirmTitle: 'বাজার হয়েছে?',
+                                            confirmLabel: 'হ্যাঁ, হয়েছে',
+                                            skipConfirm: true,
+                                          );
+                                        },
                                   icon: acting
                                       ? const SizedBox(
                                           width: 18,

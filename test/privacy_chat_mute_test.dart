@@ -28,6 +28,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(PrivacyPolicyScreen), findsOneWidget);
     expect(find.textContaining('বিক্রি করা হয় না'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.textContaining('miladda.rayhanabedin.tech/privacy'),
+      200,
+    );
     expect(
       find.textContaining('miladda.rayhanabedin.tech/privacy'),
       findsOneWidget,

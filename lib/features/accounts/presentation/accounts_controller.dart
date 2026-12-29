@@ -408,10 +408,17 @@ class AccountsController extends ChangeNotifier {
   /// Optimistically flips today's banner to অপেক্ষমাণ, then
   /// reloads the real status; false + [errorMessage] on
   /// failure (including the status columns not being live).
-  Future<bool> requestBazarDutyConfirm(String messId, String dutyId) async {
+  Future<bool> requestBazarDutyConfirm(
+    String messId,
+    String dutyId, {
+    double? leftoverAmount,
+  }) async {
     _errorMessage = null;
     try {
-      await _repository.requestBazarDutyConfirm(dutyId);
+      await _repository.requestBazarDutyConfirm(
+        dutyId,
+        leftoverAmount: leftoverAmount,
+      );
       _todayBazarDuties = [
         for (final duty in _todayBazarDuties)
           duty.id == dutyId

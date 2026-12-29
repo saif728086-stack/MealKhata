@@ -167,7 +167,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               child: ListView(
                 controller: _scrollController,
                 physics: const AlwaysScrollableScrollPhysics(),
-                key: const PageStorageKey('dashboard'),
+                scrollCacheExtent: const ScrollCacheExtent.pixels(1200),
                 padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
                 children: [
                   _header(name, mess),

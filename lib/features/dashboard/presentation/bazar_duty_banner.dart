@@ -3,7 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../core/network_error.dart';
-import '../../../core/widgets/widgets.dart';
+import '../../../core/widgets/bazar_confirm_dialog.dart';
 import '../../../core/utils/amount_format.dart';
 import '../../../core/utils/bangla_date.dart';
 import '../../accounts/data/supabase_accounts_repository.dart';
@@ -45,7 +45,7 @@ class BazarDutyBanner extends StatefulWidget {
   /// Sends the confirm request for [duty]; returns true on
   /// success. The dashboard can pass
   /// `accountsController.requestBazarDutyConfirm` here.
-  final Future<bool> Function(BazarDuty duty)? onConfirm;
+  final Future<bool> Function(BazarDuty duty, double leftover)? onConfirm;
 
   @override
   State<BazarDutyBanner> createState() => _BazarDutyBannerState();
@@ -132,21 +132,16 @@ class _BazarDutyBannerState extends State<BazarDutyBanner> {
 
   Future<void> _confirm(BazarDuty duty) async {
     if (_sending) return;
-    final yes = await showConfirmDialog(
+    final leftover = await showBazarConfirmDialog(
       context,
-      icon: Icons.shopping_basket_outlined,
-      iconColor: AppColors.primaryDark,
-      iconBackground: AppColors.primarySoft,
-      title: 'বাজার হয়েছে?',
-      detail: 'ম্যানেজারের কাছে অনুমোদনের জন্য যাবে।',
-      confirmLabel: 'হ্যাঁ, হয়েছে',
+      bazarAmount: duty.bazarAmount,
     );
-    if (!yes || !mounted) return;
+    if (leftover == null || !mounted) return;
     setState(() => _sending = true);
     try {
       final ok = widget.onConfirm != null
-          ? await widget.onConfirm!(duty)
-          : await _requestDirectly(duty);
+          ? await widget.onConfirm!(duty, leftover)
+          : await _requestDirectly(duty, leftover);
       if (!mounted) return;
       if (ok) {
         setState(() {
@@ -164,9 +159,12 @@ class _BazarDutyBannerState extends State<BazarDutyBanner> {
     }
   }
 
-  Future<bool> _requestDirectly(BazarDuty duty) async {
+  Future<bool> _requestDirectly(BazarDuty duty, double leftover) async {
     try {
-      await const SupabaseAccountsRepository().requestBazarDutyConfirm(duty.id);
+      await const SupabaseAccountsRepository().requestBazarDutyConfirm(
+        duty.id,
+        leftoverAmount: leftover,
+      );
       return true;
     } on AccountsFailure catch (failure) {
       if (mounted) {

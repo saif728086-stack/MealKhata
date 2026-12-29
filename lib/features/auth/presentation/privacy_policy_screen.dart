@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:url_launcher/url_launcher.dart';
+
 import '../../../app/theme/app_colors.dart';
 
 /// In-app privacy policy, mirroring
@@ -16,8 +18,8 @@ class PrivacyPolicyScreen extends StatelessWidget {
       appBar: AppBar(title: const Text('প্রাইভেসি পলিসি')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
-        children: const [
-          Text(
+        children: [
+          const Text(
             'মিল আড্ডা আপনার তথ্য কীভাবে ব্যবহার করে',
             style: TextStyle(
               fontSize: 20,
@@ -25,32 +27,48 @@ class PrivacyPolicyScreen extends StatelessWidget {
               color: AppColors.primaryDark,
             ),
           ),
-          SizedBox(height: 16),
-          _Section(
+          const SizedBox(height: 16),
+          const _Section(
             title: 'কী তথ্য নেওয়া হয়',
             body:
                 'আপনার নাম, email, profile ছবি এবং মেসের হিসাব '
                 '(মিল, জমা, বাজার ও খরচ)। Google দিয়ে login করলে '
                 'Google থেকে নাম, email ও profile ছবি আসে।',
           ),
-          _Section(
+          const _Section(
             title: 'কেন নেওয়া হয়',
             body:
                 'App চালাতে, মেসের হিসাব দেখাতে এবং দরকারি '
                 'notification পাঠাতে।',
           ),
-          _Section(
+          const _Section(
             title: 'কারা দেখতে পায়',
             body:
                 'আপনার মেসের হিসাব শুধু আপনার মেসের সদস্যরাই '
                 'দেখতে পায়। আপনার তথ্য বিক্রি করা হয় না।',
           ),
-          _Section(
+          const _Section(
             title: 'যোগাযোগ',
             body:
                 'কোনো প্রশ্ন থাকলে mail করুন: '
-                'miladda@rayhanabedin.tech\n\n'
+                'miladda@rayhanabedin.tech',
+          ),
+          InkWell(
+            onTap: () => launchUrl(
+              Uri.parse(privacyUrl),
+              mode: LaunchMode.externalApplication,
+            ),
+            child: const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Text(
                 'Online version: $privacyUrl',
+                style: TextStyle(
+                  color: AppColors.primaryDark,
+                  decoration: TextDecoration.underline,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
           ),
         ],
       ),

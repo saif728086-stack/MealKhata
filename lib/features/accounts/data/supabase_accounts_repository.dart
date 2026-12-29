@@ -155,11 +155,24 @@ class SupabaseAccountsRepository implements AccountsRepository {
   @override
   Future<Set<String>> mealUserIdsOnDate(String messId, DateTime date) async {
     try {
-      final rows = await _client
+      // Period-scoped: a new accounting period may reuse the
+      // same calendar date; only meals in the OPEN period lock
+      // the date. Fall back to date-only pre-00013.
+      String? periodId;
+      try {
+        final pid = await _client.rpc(
+          'current_period_id',
+          params: {'p_mess_id': messId},
+        );
+        if (pid is String && pid.isNotEmpty) periodId = pid;
+      } catch (_) {}
+      var query = _client
           .from('meal_entries')
           .select('user_id')
           .eq('mess_id', messId)
           .eq('entry_date', _date(date));
+      if (periodId != null) query = query.eq('period_id', periodId);
+      final rows = await query;
       return {for (final row in rows) row['user_id'] as String};
     } catch (error) {
       throw _map(error);
@@ -397,6 +410,7 @@ class SupabaseAccountsRepository implements AccountsRepository {
     Future<List<dynamic>> Function(String columns) build,
   ) async {
     const variants = [
+      'id, mess_id, user_id, duty_date, note, status, bazar_amount, leftover_amount',
       'id, mess_id, user_id, duty_date, note, status, bazar_amount',
       'id, mess_id, user_id, duty_date, note, status',
       'id, mess_id, user_id, duty_date, note',
@@ -406,6 +420,7 @@ class SupabaseAccountsRepository implements AccountsRepository {
         return await build(variants[i]);
       } catch (error) {
         final missing =
+            _isMissingColumn(error, 'leftover_amount') ||
             _isMissingColumn(error, 'bazar_amount') ||
             _isMissingDutyStatusColumn(error);
         if (!missing || i == variants.length - 1) rethrow;
@@ -461,6 +476,7 @@ class SupabaseAccountsRepository implements AccountsRepository {
                 : (map['note'] as String).trim(),
             status: (map['status'] as String?) ?? BazarDuty.statusPendingDuty,
             bazarAmount: (map['bazar_amount'] as num?)?.toDouble(),
+            leftoverAmount: (map['leftover_amount'] as num?)?.toDouble(),
           ),
       ];
     } catch (error) {
@@ -515,13 +531,14 @@ class SupabaseAccountsRepository implements AccountsRepository {
           .eq('id', dutyId)
           .inFilter('status', fromStatuses)
           .select(
-            'id, mess_id, user_id, duty_date, note, status, bazar_amount',
+            'id, mess_id, user_id, duty_date, note, status, bazar_amount, leftover_amount',
           );
       if ((rows as List).isEmpty) return null;
       return Map<String, dynamic>.from(rows.first as Map);
     } catch (caught) {
       var error = caught;
-      if (_isMissingColumn(error, 'bazar_amount')) {
+      if (_isMissingColumn(error, 'bazar_amount') ||
+          _isMissingColumn(error, 'leftover_amount')) {
         // Amount column not live yet: retry the transition
         // without reading it back (no auto entry then).
         try {
@@ -574,7 +591,9 @@ class SupabaseAccountsRepository implements AccountsRepository {
   /// after migration 00016 a unique index on
   /// `bazar_entries.bazar_duty_id` makes it atomic as well.
   Future<void> _ensureDutyBazarEntry(Map<String, dynamic> duty) async {
-    final amount = (duty['bazar_amount'] as num?)?.toDouble() ?? 0;
+    final gross = (duty['bazar_amount'] as num?)?.toDouble() ?? 0;
+    final leftover = (duty['leftover_amount'] as num?)?.toDouble() ?? 0;
+    final amount = (gross - leftover).clamp(0, double.infinity);
     if (amount <= 0) return;
     final dutyId = duty['id'].toString();
     final messId = duty['mess_id'].toString();
@@ -636,26 +655,44 @@ class SupabaseAccountsRepository implements AccountsRepository {
   }
 
   @override
-  Future<void> requestBazarDutyConfirm(String dutyId) =>
-      _guardDutyAction(dutyId, () async {
-        final row = await _transitionBazarDuty(
-          dutyId,
-          fromStatuses: const [
-            BazarDuty.statusPendingDuty,
-            BazarDuty.statusRejected,
-          ],
-          toStatus: BazarDuty.statusConfirmRequested,
-          notAllowedMessage:
-              'এই ডিউটির জন্য এখন নিশ্চিতকরণ চাওয়া যাবে না। '
-              'তালিকা আবার খুলে দেখুন।',
-        );
-        if (row == null) {
+  Future<void> requestBazarDutyConfirm(
+    String dutyId, {
+    double? leftoverAmount,
+  }) => _guardDutyAction(dutyId, () async {
+    if (leftoverAmount != null && leftoverAmount > 0) {
+      try {
+        await _client
+            .from('bazar_duties')
+            .update({'leftover_amount': leftoverAmount})
+            .eq('id', dutyId);
+      } catch (error) {
+        if (_isMissingColumn(error, 'leftover_amount')) {
           throw const AccountsFailure(
-            'এই ডিউটির জন্য এখন নিশ্চিতকরণ চাওয়া যাবে না। '
-            'তালিকা আবার খুলে দেখুন।',
+            'বেঁচে যাওয়া টাকার সুবিধা এখনো চালু হয়নি। '
+            'database update লাগবে।',
           );
         }
-      });
+        throw _map(error);
+      }
+    }
+    final row = await _transitionBazarDuty(
+      dutyId,
+      fromStatuses: const [
+        BazarDuty.statusPendingDuty,
+        BazarDuty.statusRejected,
+      ],
+      toStatus: BazarDuty.statusConfirmRequested,
+      notAllowedMessage:
+          'এই ডিউটির জন্য এখন নিশ্চিতকরণ চাওয়া যাবে না। '
+          'তালিকা আবার খুলে দেখুন।',
+    );
+    if (row == null) {
+      throw const AccountsFailure(
+        'এই ডিউটির জন্য এখন নিশ্চিতকরণ চাওয়া যাবে না। '
+        'তালিকা আবার খুলে দেখুন।',
+      );
+    }
+  });
 
   @override
   Future<void> decideBazarDutyConfirm(String dutyId, {required bool approve}) =>
@@ -1333,12 +1370,18 @@ class MockAccountsRepository implements AccountsRepository {
   }
 
   @override
-  Future<void> requestBazarDutyConfirm(String dutyId) async {
+  Future<void> requestBazarDutyConfirm(
+    String dutyId, {
+    double? leftoverAmount,
+  }) async {
     bazarDutyConfirmRequests.add(dutyId);
     bazarDutyRows = [
       for (final duty in bazarDutyRows)
         duty.id == dutyId
-            ? duty.copyWith(status: BazarDuty.statusConfirmRequested)
+            ? duty.copyWith(
+                status: BazarDuty.statusConfirmRequested,
+                leftoverAmount: leftoverAmount,
+              )
             : duty,
     ];
   }
@@ -1355,7 +1398,7 @@ class MockAccountsRepository implements AccountsRepository {
             duty.hasAmount &&
             !duty.isCompleted &&
             !bazarDutyEntriesAdded.any((e) => e.$1 == dutyId)) {
-          bazarDutyEntriesAdded.add((dutyId, duty.userId, duty.bazarAmount!));
+          bazarDutyEntriesAdded.add((dutyId, duty.userId, duty.netBazarAmount));
         }
       }
     }

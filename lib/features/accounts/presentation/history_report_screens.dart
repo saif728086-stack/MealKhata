@@ -824,52 +824,74 @@ class _ReportScreenState extends State<ReportScreen> {
           if (rows.isEmpty) {
             return const Center(child: Text('এই মাসে কোনো হিসাব নেই'));
           }
-          return RefreshIndicator(
-            color: AppColors.primary,
-            onRefresh: () async {
-              final f = widget.accountsController.memberBalances(
-                widget.mess.id,
-              );
-              setState(() => _future = f);
-              await f;
-            },
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              key: const PageStorageKey('report'),
-              padding: const EdgeInsets.all(18),
-              children: [
-                _ReportSummaryHeader(rows: rows),
-                const SizedBox(height: 14),
-                for (final row in rows) _ReportMemberCard(row: row),
-                const SizedBox(height: 8),
-                FilledButton.icon(
-                  icon: const Icon(Icons.picture_as_pdf),
-                  label: const Text('PDF রিপোর্ট'),
-                  onPressed: () => shareMonthlyPdf(widget.mess, rows),
-                ),
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.copy),
-                  label: const Text('রিপোর্ট কপি করুন'),
-                  onPressed: () async {
-                    final text = [
-                      '${widget.mess.name} — মাসিক রিপোর্ট',
-                      for (final row in rows)
-                        '${row.name}, মিল ${formatAmount(row.meals)}, '
-                            'জমা ${formatAmount(row.deposits)}, '
-                            'খরচ ${formatAmount(row.cost)}, '
-                            'ব্যালান্স ${formatAmount(row.balance)}',
-                    ].join('\n');
-                    await Clipboard.setData(ClipboardData(text: text));
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('রিপোর্ট কপি হয়েছে')),
-                      );
-                    }
+          // PDF + copy stay sticky at the bottom while the
+          // member list scrolls above them.
+          return Column(
+            children: [
+              Expanded(
+                child: RefreshIndicator(
+                  color: AppColors.primary,
+                  onRefresh: () async {
+                    final f = widget.accountsController.memberBalances(
+                      widget.mess.id,
+                    );
+                    setState(() => _future = f);
+                    await f;
                   },
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.all(18),
+                    children: [
+                      _ReportSummaryHeader(rows: rows),
+                      const SizedBox(height: 14),
+                      for (final row in rows) _ReportMemberCard(row: row),
+                    ],
+                  ),
                 ),
-              ],
-            ),
+              ),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          icon: const Icon(Icons.picture_as_pdf),
+                          label: const Text('PDF রিপোর্ট'),
+                          onPressed: () => shareMonthlyPdf(widget.mess, rows),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.copy),
+                          label: const Text('রিপোর্ট কপি করুন'),
+                          onPressed: () async {
+                            final text = [
+                              '${widget.mess.name} — মাসিক রিপোর্ট',
+                              for (final row in rows)
+                                '${row.name}, মিল ${formatAmount(row.meals)}, '
+                                    'জমা ${formatAmount(row.deposits)}, '
+                                    'খরচ ${formatAmount(row.cost)}, '
+                                    'ব্যালান্স ${formatAmount(row.balance)}',
+                            ].join('\n');
+                            await Clipboard.setData(ClipboardData(text: text));
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('রিপোর্ট কপি হয়েছে'),
+                                ),
+                              );
+                            }
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           );
         },
       ),

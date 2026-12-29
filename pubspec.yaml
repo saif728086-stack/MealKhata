@@ -1,7 +1,7 @@
 name: mealkhata
 description: "মিল আড্ডা — Bengali mess management app"
 publish_to: 'none'
-version: 1.0.13+15
+version: 1.0.14+16
 
 environment:
   sdk: ^3.14.4
@@ -25,6 +25,7 @@ dependencies:
   # 23.x requires compileSdk 37; app/workflow is on 36.
   flutter_local_notifications: ^22.3.2
   google_sign_in: ^7.2.0
+  url_launcher: ^6.3.2
 
 dev_dependencies:
   flutter_test:

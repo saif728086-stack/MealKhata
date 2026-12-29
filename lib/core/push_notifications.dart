@@ -173,7 +173,7 @@ class PushNotifications {
 
   /// Fetch + save now (app start, login, profile retry).
   static Future<void> ensureTokenSaved() async {
-    for (var attempt = 0; attempt < 3; attempt++) {
+    for (var attempt = 0; attempt < 8; attempt++) {
       try {
         // ignore: deprecated_member_use
         final token = await FirebaseMessaging.instance.getToken().timeout(
@@ -188,7 +188,7 @@ class PushNotifications {
         await _setStatus('Token আনা যায়নি: $e');
         ErrorLog.record(e, s);
       }
-      if (attempt < 2) {
+      if (attempt < 7) {
         await Future<void>.delayed(Duration(seconds: 2 * (attempt + 1)));
       }
     }

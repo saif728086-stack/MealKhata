@@ -107,7 +107,7 @@ void main() {
             body: BazarDutyBanner(
               duties: [duty()],
               currentUserId: 'me',
-              onConfirm: (d) async {
+              onConfirm: (d, leftover) async {
                 asked = d;
                 return true;
               },
