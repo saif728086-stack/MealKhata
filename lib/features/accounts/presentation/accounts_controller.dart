@@ -277,6 +277,16 @@ class AccountsController extends ChangeNotifier {
     return _save(insert, messId);
   }
 
+  /// Members who already have meals on [date]; empty on error
+  /// (the server unique index still guards the insert).
+  Future<Set<String>> mealUserIdsOnDate(String messId, DateTime date) async {
+    try {
+      return await _repository.mealUserIdsOnDate(messId, date);
+    } catch (_) {
+      return const {};
+    }
+  }
+
   Future<bool> addMeal(String messId, String userId, double quantity) {
     final date = DateTime.now();
     return _addMealsGuarded(

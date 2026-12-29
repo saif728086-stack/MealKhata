@@ -49,7 +49,7 @@ void main() {
       );
       final out = normalizeNotification(good);
       expect(out.kind, 'deposit');
-      expect(out.title, good.title);
+      expect(out.title, '💰 ${good.title}');
       expect(out.body, good.body);
     });
 
@@ -63,7 +63,7 @@ void main() {
         ),
       );
       expect(out.kind, 'deposit');
-      expect(out.title, 'টাকা জমা হয়েছে');
+      expect(out.title, '💰 টাকা জমা করা হয়েছে');
       expect(out.body, '3000 টাকা জমা হয়েছে (28 ডিসেম্বর 2026)।');
     });
 
@@ -72,7 +72,7 @@ void main() {
         row(title: '৳3000.00', body: '2026-12-28'),
       );
       expect(out.kind, 'notice');
-      expect(out.title, 'নোটিশ');
+      expect(out.title, '📢 নোটিশ');
       expect(out.body, '3000 টাকার হিসাব যোগ হয়েছে (28 ডিসেম্বর 2026)।');
     });
 
@@ -80,7 +80,7 @@ void main() {
       final out = normalizeNotification(
         row(kind: 'bazar', title: '1250.50', body: '1250.50'),
       );
-      expect(out.title, 'বাজার খরচ যোগ হয়েছে');
+      expect(out.title, '🛒 বাজার খরচ যুক্ত করা হয়েছে');
       expect(out.body, '1250.5 টাকা বাজার খরচ যোগ হয়েছে।');
     });
 
@@ -89,7 +89,7 @@ void main() {
         row(kind: 'notice', type: 'meal', title: '2026-12-28', body: '2.00'),
       );
       expect(out.kind, 'meal');
-      expect(out.title, 'মিল যোগ হয়েছে');
+      expect(out.title, '🍔🍛 মিল যুক্ত করা হয়েছে');
       expect(out.body, '2 মিল যোগ হয়েছে (28 ডিসেম্বর 2026)।');
     });
 
@@ -101,7 +101,7 @@ void main() {
           body: 'বিদ্যুৎ খাতে 800 টাকা খরচ যোগ হয়েছে।',
         ),
       );
-      expect(out.title, 'অন্যান্য খরচ যোগ হয়েছে');
+      expect(out.title, '🧾 অন্যান্য খরচ যুক্ত করা হয়েছে');
       expect(
         out.body,
         'বিদ্যুৎ খাতে 800 টাকা খরচ যোগ হয়েছে। (28 ডিসেম্বর 2026)',
@@ -112,7 +112,7 @@ void main() {
       final out = normalizeNotification(
         row(kind: 'deposit', title: 'টাকা জমা হয়েছে', body: '৳500.00'),
       );
-      expect(out.title, 'টাকা জমা হয়েছে');
+      expect(out.title, '💰 টাকা জমা হয়েছে');
       expect(out.body, '500 টাকা জমা হয়েছে।');
     });
 
@@ -212,7 +212,7 @@ void main() {
           body: '৳3000.00',
         ),
       );
-      expect(detail.title, 'টাকা জমা হয়েছে');
+      expect(detail.title, '💰 টাকা জমা করা হয়েছে');
       expect(detail.kindLabel, 'জমা');
       expect(detail.amountText, '3000 টাকা');
       expect(detail.dateText, '28 ডিসেম্বর 2026');
@@ -243,11 +243,11 @@ void main() {
     await tester.pumpAndSettle();
 
     // Card shows the repaired title/body, not the raw date.
-    expect(find.text('টাকা জমা হয়েছে'), findsOneWidget);
+    expect(find.text('💰 টাকা জমা করা হয়েছে'), findsOneWidget);
     expect(find.text('2026-12-28'), findsNothing);
     expect(find.text('জমা'), findsOneWidget);
 
-    await tester.tap(find.text('টাকা জমা হয়েছে'));
+    await tester.tap(find.text('💰 টাকা জমা করা হয়েছে'));
     await tester.pumpAndSettle();
 
     expect(find.text('ধরন'), findsOneWidget);

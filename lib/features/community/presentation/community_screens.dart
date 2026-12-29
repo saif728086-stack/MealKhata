@@ -1719,10 +1719,50 @@ class _DutyScreenState extends State<DutyScreen> {
                                               confirmColor: AppColors.error,
                                             );
                                             if (!yes) return;
-                                            await _db
-                                                .from('bazar_duties')
-                                                .delete()
-                                                .eq('id', row['id']);
+                                            setState(
+                                              () => _actingId =
+                                                  row['id'] as String,
+                                            );
+                                            try {
+                                              // select() so a
+                                              // delete blocked by
+                                              // RLS (0 rows) is
+                                              // reported, not
+                                              // silently reloaded.
+                                              final deleted = await _db
+                                                  .from('bazar_duties')
+                                                  .delete()
+                                                  .eq('id', row['id'])
+                                                  .select('id');
+                                              if (deleted.isEmpty) {
+                                                throw StateError(
+                                                  'duty_delete_blocked',
+                                                );
+                                              }
+                                              if (mounted) {
+                                                showCompactSnackBar(
+                                                  this.context,
+                                                  message:
+                                                      'ডিউটি মুছে ফেলা হয়েছে',
+                                                );
+                                              }
+                                            } catch (_) {
+                                              if (mounted) {
+                                                showCompactSnackBar(
+                                                  this.context,
+                                                  message:
+                                                      'ডিউটি মোছা যায়নি। '
+                                                      'শুধু ম্যানেজার মুছতে '
+                                                      'পারবেন, আবার চেষ্টা করুন।',
+                                                );
+                                              }
+                                            } finally {
+                                              if (mounted) {
+                                                setState(
+                                                  () => _actingId = null,
+                                                );
+                                              }
+                                            }
                                             await _load();
                                           },
                                   ),

@@ -568,6 +568,10 @@ abstract interface class AccountsRepository {
     required DateTime date,
   });
 
+  /// Member ids who already have a meal entry on [date]
+  /// (meal add is once per member per date).
+  Future<Set<String>> mealUserIdsOnDate(String messId, DateTime date);
+
   /// Batch meal entry: one row per member with total > 0.
   Future<void> addMeals({
     required String messId,

@@ -15,20 +15,20 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const TITLES: Record<string, string> = {
-  meal: "মিল যোগ হয়েছে",
-  deposit: "টাকা জমা হয়েছে",
-  bazar: "বাজার খরচ যোগ হয়েছে",
-  expense: "অন্যান্য খরচ যোগ হয়েছে",
-  join_request: "যোগ দেওয়ার অনুরোধ",
-  join_approved: "যোগ দেওয়া অনুমোদিত হয়েছে",
-  meal_request: "মিল রিকুয়েস্ট",
-  meal_request_decided: "মিল রিকুয়েস্টের সিদ্ধান্ত হয়েছে",
-  bazar_duty: "বাজার ডিউটি দেওয়া হয়েছে",
-  permission: "বিশেষ অনুমতি",
-  month_closed: "মাস বন্ধ হয়েছে",
-  month_started: "নতুন মাস শুরু হয়েছে",
-  notice: "নোটিশ",
-  chat_message: "মেস চ্যাট",
+  meal: "🍔🍛 মিল যুক্ত করা হয়েছে",
+  deposit: "💰 টাকা জমা করা হয়েছে",
+  bazar: "🛒 বাজার খরচ যুক্ত করা হয়েছে",
+  expense: "🧾 অন্যান্য খরচ যুক্ত করা হয়েছে",
+  join_request: "🙋 যোগ দেওয়ার অনুরোধ",
+  join_approved: "🎉 যোগ দেওয়া অনুমোদিত হয়েছে",
+  meal_request: "🍽️ মিল রিকুয়েস্ট",
+  meal_request_decided: "🍽️ মিল রিকুয়েস্টের সিদ্ধান্ত হয়েছে",
+  bazar_duty: "🛒 বাজার ডিউটি দেওয়া হয়েছে",
+  permission: "⭐ বিশেষ অনুমতি",
+  month_closed: "📋 মাস বন্ধ হয়েছে",
+  month_started: "🌅 নতুন মাস শুরু হয়েছে",
+  notice: "📢 নোটিশ",
+  chat_message: "💬 মেস চ্যাট",
 };
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}([T ].*)?$/;
@@ -55,22 +55,41 @@ function displayText(row: any): { kind: string; title: string; body: string } {
   const amount = amountMatch
     ? String(parseFloat(amountMatch)).replace(/\.0+$/, "")
     : null;
-  const title = isBadText(rawTitle)
-    ? TITLES[kind] ?? "হিসাব যোগ হয়েছে"
+  const EMOJI: Record<string, string> = {
+    meal: "🍔🍛",
+    deposit: "💰",
+    bazar: "🛒",
+    bazar_duty: "🛒",
+    expense: "🧾",
+    notice: "📢",
+    join_request: "🙋",
+    join_approved: "🎉",
+    meal_request: "🍽️",
+    meal_request_decided: rawTitle.includes("বাতিল") ? "❌" : "✅",
+    permission: "⭐",
+    month_closed: "📋",
+    month_started: "🌅",
+    chat_message: "💬",
+  };
+  const baseTitle = isBadText(rawTitle)
+    ? TITLES[kind] ?? "🧾 হিসাব যোগ হয়েছে"
     : rawTitle;
+  const title = /^[^\u0000-\u2fff]/u.test(baseTitle)
+    ? baseTitle
+    : `${EMOJI[kind] ?? "🔔"} ${baseTitle}`;
   let body = rawBody;
   if (isBadText(rawBody)) {
     body = kind === "meal" && amount
-      ? `${amount} মিল যোগ হয়েছে।`
+      ? `আপনার নামে ${amount} মিল যুক্ত করা হয়েছে।`
       : amount
       ? `${amount} টাকার হিসাব যোগ হয়েছে।`
       : title;
     if (kind === "deposit" && amount) {
-      body = `${amount} টাকা জমা হয়েছে।`;
+      body = `আপনার নামে ${amount} টাকা জমা করা হয়েছে।`;
     } else if (kind === "bazar" && amount) {
-      body = `${amount} টাকা বাজার খরচ যোগ হয়েছে।`;
+      body = `আপনার বাজারে ${amount} টাকা খরচ যুক্ত করা হয়েছে।`;
     } else if (kind === "expense" && amount) {
-      body = `${amount} টাকা অন্যান্য খরচ যোগ হয়েছে।`;
+      body = `আপনার নামে ${amount} টাকা অন্যান্য খরচ যুক্ত করা হয়েছে।`;
     }
   }
   return { kind, title, body };

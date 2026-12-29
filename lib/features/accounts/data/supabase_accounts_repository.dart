@@ -34,6 +34,12 @@ class SupabaseAccountsRepository implements AccountsRepository {
     if (text.contains('month_closed')) {
       return const AccountsFailure('এই মাসের হিসাব বন্ধ করা হয়েছে।');
     }
+    if (text.contains('meal_entries_once_per_day') || text.contains('23505')) {
+      return const AccountsFailure(
+        'এই তারিখের মিল ইতোমধ্যে তোলা হয়েছে, '
+        'বিস্তারিত হিসাব থেকে এডিট করুন।',
+      );
+    }
     if (text.contains('manager_only')) {
       return const AccountsFailure('শুধু ম্যানেজার এই কাজ করতে পারবেন।');
     }
@@ -127,6 +133,20 @@ class SupabaseAccountsRepository implements AccountsRepository {
         'quantity': quantity,
         'created_by': _uid,
       });
+    } catch (error) {
+      throw _map(error);
+    }
+  }
+
+  @override
+  Future<Set<String>> mealUserIdsOnDate(String messId, DateTime date) async {
+    try {
+      final rows = await _client
+          .from('meal_entries')
+          .select('user_id')
+          .eq('mess_id', messId)
+          .eq('entry_date', _date(date));
+      return {for (final row in rows) row['user_id'] as String};
     } catch (error) {
       throw _map(error);
     }
@@ -1172,6 +1192,12 @@ class MockAccountsRepository implements AccountsRepository {
     required List<MealInput> meals,
     required DateTime date,
   }) async => addCalls += meals.where((m) => m.total > 0).length;
+
+  Set<String> mealUserIdsValue = const {};
+
+  @override
+  Future<Set<String>> mealUserIdsOnDate(String messId, DateTime date) async =>
+      mealUserIdsValue;
 
   @override
   Future<void> addBazar({

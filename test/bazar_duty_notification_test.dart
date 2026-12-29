@@ -90,7 +90,7 @@ void main() {
       expect(notificationKindLabel('bazar_duty'), 'বাজার ডিউটি');
       expect(
         notificationTitleForKind('bazar_duty'),
-        'বাজার ডিউটি দেওয়া হয়েছে',
+        '🛒 বাজার ডিউটি দেওয়া হয়েছে',
       );
       expect(effectiveNotificationKind('notice', 'bazar_duty'), 'bazar_duty');
     });
@@ -103,7 +103,7 @@ void main() {
       );
       final out = normalizeNotification(good);
       expect(out.kind, 'bazar_duty');
-      expect(out.title, good.title);
+      expect(out.title, '🛒 ${good.title}');
       expect(out.body, good.body);
     });
   });

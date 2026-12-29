@@ -25,6 +25,7 @@ const Set<String> knownNotificationKinds = {
   'permission',
   'month_closed',
   'month_started',
+  'chat_message',
 };
 
 /// Short footer label for a kind, e.g. `জমা`.
@@ -47,21 +48,51 @@ String notificationKindLabel(String kind) => switch (kind) {
 /// Proper Bengali title for a kind, used when the stored title
 /// is a raw date/amount. Unknown kinds get a generic title.
 String notificationTitleForKind(String kind) => switch (kind) {
-  'meal' => 'মিল যোগ হয়েছে',
-  'deposit' => 'টাকা জমা হয়েছে',
-  'bazar' => 'বাজার খরচ যোগ হয়েছে',
-  'expense' => 'অন্যান্য খরচ যোগ হয়েছে',
-  'join_request' => 'যোগ দেওয়ার অনুরোধ',
-  'join_approved' => 'যোগ দেওয়া অনুমোদিত হয়েছে',
-  'meal_request' => 'মিল রিকুয়েস্ট',
-  'meal_request_decided' => 'মিল রিকুয়েস্টের সিদ্ধান্ত হয়েছে',
-  'bazar_duty' => 'বাজার ডিউটি দেওয়া হয়েছে',
-  'permission' => 'বিশেষ অনুমতি',
-  'month_closed' => 'মাস বন্ধ হয়েছে',
-  'month_started' => 'নতুন মাস শুরু হয়েছে',
-  'notice' => 'নোটিশ',
-  _ => 'হিসাব যোগ হয়েছে',
+  'meal' => '🍔🍛 মিল যুক্ত করা হয়েছে',
+  'deposit' => '💰 টাকা জমা করা হয়েছে',
+  'bazar' => '🛒 বাজার খরচ যুক্ত করা হয়েছে',
+  'expense' => '🧾 অন্যান্য খরচ যুক্ত করা হয়েছে',
+  'join_request' => '🙋 যোগ দেওয়ার অনুরোধ',
+  'join_approved' => '🎉 যোগ দেওয়া অনুমোদিত হয়েছে',
+  'meal_request' => '🍽️ মিল রিকুয়েস্ট',
+  'meal_request_decided' => '🍽️ মিল রিকুয়েস্টের সিদ্ধান্ত হয়েছে',
+  'bazar_duty' => '🛒 বাজার ডিউটি দেওয়া হয়েছে',
+  'permission' => '⭐ বিশেষ অনুমতি',
+  'month_closed' => '📋 মাস বন্ধ হয়েছে',
+  'month_started' => '🌅 নতুন মাস শুরু হয়েছে',
+  'notice' => '📢 নোটিশ',
+  'chat_message' => '💬 মেস চ্যাট',
+  _ => '🧾 হিসাব যোগ হয়েছে',
 };
+
+/// Emoji for a kind (Mess Manager style titles). Decided
+/// meal requests get ✅/❌ from their title text.
+String notificationEmojiForKind(String kind, [String title = '']) =>
+    switch (kind) {
+      'meal' => '🍔🍛',
+      'deposit' => '💰',
+      'bazar' || 'bazar_duty' => '🛒',
+      'expense' => '🧾',
+      'notice' => '📢',
+      'join_request' => '🙋',
+      'join_approved' => '🎉',
+      'meal_request' => '🍽️',
+      'meal_request_decided' => title.contains('বাতিল') ? '❌' : '✅',
+      'permission' => '⭐',
+      'month_closed' => '📋',
+      'month_started' => '🌅',
+      'chat_message' => '💬',
+      _ => '🔔',
+    };
+
+bool _startsWithEmoji(String text) =>
+    text.isNotEmpty && text.runes.first > 0x2000;
+
+/// Title with its kind emoji in front (no double emoji).
+String emojiNotificationTitle(String kind, String title) =>
+    _startsWithEmoji(title)
+    ? title
+    : '${notificationEmojiForKind(kind, title)} $title';
 
 /// The kind to display: `kind` when it says something real,
 /// otherwise the legacy `type` column. A 'notice' kind with a
@@ -182,13 +213,29 @@ MessNotification normalizeNotification(MessNotification row) {
   final rawBody = row.body.trim();
   final titleBad = _isBadText(rawTitle);
   final bodyBad = _isBadText(rawBody);
-  if (!titleBad && !bodyBad && kind == row.kind) return row;
+  if (!titleBad && !bodyBad && kind == row.kind) {
+    final titled = emojiNotificationTitle(kind, rawTitle);
+    if (titled == row.title) return row;
+    return MessNotification(
+      id: row.id,
+      kind: kind,
+      title: titled,
+      body: row.body,
+      createdAt: row.createdAt,
+      actorId: row.actorId,
+      actorName: row.actorName,
+      type: row.type,
+    );
+  }
 
   // Pieces the bad row still carries, from either field.
   final amount = _amountText(rawTitle) ?? _amountText(rawBody);
   final date = _dateText(rawTitle) ?? _dateText(rawBody);
 
-  final title = titleBad ? notificationTitleForKind(kind) : rawTitle;
+  final title = emojiNotificationTitle(
+    kind,
+    titleBad ? notificationTitleForKind(kind) : rawTitle,
+  );
   final String body;
   if (bodyBad) {
     // A good title with an empty body keeps the title as body

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/utils/amount_format.dart';
 import '../../../core/utils/bangla_date.dart';
@@ -59,6 +60,14 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
   final Set<String> _shareIds = {};
   bool _sharesTouched = false;
   final Map<String, List<double>> _meals = {};
+
+  /// Members whose meal for [_date] is already saved: their
+  /// steppers lock (meal add is once per date, edit from
+  /// বিস্তারিত হিসাব instead).
+  Set<String> _alreadyMealIds = const {};
+
+  /// null = সকল মেম্বারের মিল যুক্ত; otherwise only that member.
+  String? _mealScopeId;
   static const _mealLabels = ['সকাল', 'দুপুর', 'রাত'];
 
   /// Validation stays quiet until the user actually types:
@@ -80,7 +89,17 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       widget.messController.loadMembers(widget.mess.id);
+      _loadAlreadyMeals();
     });
+  }
+
+  Future<void> _loadAlreadyMeals() async {
+    if (_kind != EntryKind.meal) return;
+    final ids = await widget.accountsController.mealUserIdsOnDate(
+      widget.mess.id,
+      _date,
+    );
+    if (mounted) setState(() => _alreadyMealIds = ids);
   }
 
   void _onFieldChanged() {
@@ -104,7 +123,9 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
   String? get _disabledReason {
     if (widget.accountsController.isSaving) return 'সেভ হচ্ছে...';
     if (_kind == EntryKind.meal) {
-      final anyMeal = _meals.values.any((parts) => parts.any((v) => v > 0));
+      final anyMeal = _meals.entries.any(
+        (e) => !_alreadyMealIds.contains(e.key) && e.value.any((v) => v > 0),
+      );
       return anyMeal ? null : 'অন্তত একজনের মিল বসান';
     }
     final amount = double.tryParse(_amountController.text.trim()) ?? 0;
@@ -282,12 +303,13 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
     if (_kind == EntryKind.meal) {
       final inputs = [
         for (final member in members)
-          MealInput(
-            userId: member.id,
-            breakfast: _meals[member.id]?[0] ?? 0,
-            lunch: _meals[member.id]?[1] ?? 0,
-            dinner: _meals[member.id]?[2] ?? 0,
-          ),
+          if (!_alreadyMealIds.contains(member.id))
+            MealInput(
+              userId: member.id,
+              breakfast: _meals[member.id]?[0] ?? 0,
+              lunch: _meals[member.id]?[1] ?? 0,
+              dinner: _meals[member.id]?[2] ?? 0,
+            ),
       ];
       if (inputs.every((m) => m.total == 0)) {
         ScaffoldMessenger.of(
@@ -468,7 +490,10 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
               firstDate: DateTime(2024),
               lastDate: DateTime.now().add(const Duration(days: 365)),
             );
-            if (picked != null) setState(() => _date = picked);
+            if (picked != null) {
+              setState(() => _date = picked);
+              _loadAlreadyMeals();
+            }
           },
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
@@ -706,7 +731,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
 
   // ---------- meal ----------
 
-  Widget _stepper(String userId, int part) {
+  Widget _stepper(String userId, int part, {bool locked = false}) {
     final values = _meals.putIfAbsent(userId, () => [0, 0, 0]);
     final value = values[part];
     void change(double delta) {
@@ -729,7 +754,10 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _roundButton(Icons.remove, value > 0 ? () => change(-0.5) : null),
+              _roundButton(
+                Icons.remove,
+                !locked && value > 0 ? () => change(-0.5) : null,
+              ),
               Container(
                 width: 38,
                 padding: const EdgeInsets.symmetric(vertical: 7),
@@ -747,7 +775,10 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
                   ),
                 ),
               ),
-              _roundButton(Icons.add, value < 3 ? () => change(0.5) : null),
+              _roundButton(
+                Icons.add,
+                !locked && value < 3 ? () => change(0.5) : null,
+              ),
             ],
           ),
         ),
@@ -780,18 +811,170 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
     );
   }
 
+  /// মিল যুক্ত | মিল রিকুয়েস্ট pill tabs (Mess Manager layout).
+  Widget _mealTabs() {
+    Widget tab(String label, bool selected, VoidCallback onTap) {
+      return Material(
+        color: selected ? AppColors.primary : Colors.white,
+        borderRadius: BorderRadius.circular(999),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 15),
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 16.5,
+                fontWeight: FontWeight.w600,
+                color: selected ? Colors.white : const Color(0xFF44403C),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        Expanded(child: tab('মিল যুক্ত', true, () {})),
+        const SizedBox(width: 14),
+        Expanded(
+          child: tab(
+            'মিল রিকুয়েস্ট',
+            false,
+            () =>
+                Navigator.of(context)
+                    .pushNamed(AppRoutes.mealRequest, arguments: widget.mess),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _mealForm(List<MessMember> members) {
+    final visible = _mealScopeId == null
+        ? members
+        : members.where((m) => m.id == _mealScopeId).toList();
+    final allAlready =
+        members.isNotEmpty &&
+        members.every((m) => _alreadyMealIds.contains(m.id));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _infoBanner('সকাল, দুপুর, রাত — প্রতিজনের মিল বসিয়ে যুক্ত করুন।'),
-        const SizedBox(height: 20),
-        _dateField('মিলের তারিখ'),
+        _mealTabs(),
         const SizedBox(height: 22),
+        _label('মেম্বার সংখ্যা সিলেক্ট করুন'),
+        Material(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: () async {
+              final picked = await showModalBottomSheet<String>(
+                context: context,
+                sheetAnimationStyle: instantSheetAnimationStyle(context),
+                backgroundColor: AppColors.background,
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                ),
+                builder: (sheetContext) => SafeArea(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ListTile(
+                        leading: const Icon(
+                          Icons.groups_outlined,
+                          color: AppColors.primaryDark,
+                        ),
+                        title: const Text('সকল মেম্বারের মিল যুক্ত'),
+                        onTap: () => Navigator.pop(sheetContext, ''),
+                      ),
+                      for (final member in members)
+                        ListTile(
+                          leading: _avatar(member, radius: 18),
+                          title: Text(
+                            member.name.isEmpty ? 'সদস্য' : member.name,
+                          ),
+                          onTap: () => Navigator.pop(sheetContext, member.id),
+                        ),
+                      const SizedBox(height: 8),
+                    ],
+                  ),
+                ),
+              );
+              if (picked != null) {
+                setState(() => _mealScopeId = picked.isEmpty ? null : picked);
+              }
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _mealScopeId == null
+                          ? 'সকল মেম্বারের মিল যুক্ত'
+                          : '${members.where((m) => m.id == _mealScopeId).firstOrNull?.name ?? 'সদস্য'}-এর মিল যুক্ত',
+                      style: const TextStyle(
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textBlack,
+                      ),
+                    ),
+                  ),
+                  const Icon(
+                    Icons.arrow_drop_down,
+                    color: AppColors.primaryDark,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 20),
+        _dateField('মিলের তারিখ সিলেক্ট করুন'),
+        if (allAlready) ...[
+          const SizedBox(height: 14),
+          const Text(
+            'এই তারিখের মিল ইতোমধ্যে তোলা হয়েছে, '
+            'মাসের বিস্তারিত হিসাব থেকে এডিট করুন।',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              height: 1.4,
+              color: AppColors.error,
+            ),
+          ),
+        ],
+        const SizedBox(height: 22),
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'মেম্বারদের মিল সংখ্যা সেট করুন',
+                style: TextStyle(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textBlack,
+                ),
+              ),
+            ),
+            const Icon(
+              Icons.edit_outlined,
+              size: 20,
+              color: AppColors.primaryDark,
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
         if (widget.messController.isLoadingMembers)
           const AppLoadingIndicator()
         else
-          for (final member in members)
+          for (final member in visible)
             Container(
               margin: const EdgeInsets.only(bottom: 14),
               padding: const EdgeInsets.all(16),
@@ -823,12 +1006,44 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
                       ),
                     ],
                   ),
+                  if (_alreadyMealIds.contains(member.id)) ...[
+                    const SizedBox(height: 8),
+                    const Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'এই তারিখের মিল তোলা হয়ে গেছে',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.error,
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 14),
                   Row(
                     children: [
-                      Expanded(child: _stepper(member.id, 0)),
-                      Expanded(child: _stepper(member.id, 1)),
-                      Expanded(child: _stepper(member.id, 2)),
+                      Expanded(
+                        child: _stepper(
+                          member.id,
+                          0,
+                          locked: _alreadyMealIds.contains(member.id),
+                        ),
+                      ),
+                      Expanded(
+                        child: _stepper(
+                          member.id,
+                          1,
+                          locked: _alreadyMealIds.contains(member.id),
+                        ),
+                      ),
+                      Expanded(
+                        child: _stepper(
+                          member.id,
+                          2,
+                          locked: _alreadyMealIds.contains(member.id),
+                        ),
+                      ),
                     ],
                   ),
                 ],

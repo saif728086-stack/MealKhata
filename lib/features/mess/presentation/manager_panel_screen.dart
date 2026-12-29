@@ -147,14 +147,48 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   String _monthCloseSummary(List<MemberBalance> rows) {
     double total(double Function(MemberBalance row) pick) =>
         rows.fold(0, (sum, row) => sum + pick(row));
+    final totalMeals = total((r) => r.meals);
+    final totalDeposits = total((r) => r.deposits);
+    final totalCost = total((r) => r.cost);
+    String balanceLine(MemberBalance row) => row.balance > 0
+        ? '✅ পাওনা: ${formatAmount(row.balance)} টাকা'
+        : row.balance < 0
+        ? '🔴 বাকি: ${formatAmount(-row.balance)} টাকা'
+        : '✅ হিসাব মিলেছে';
     final lines = <String>[
+      '📋 মাস বন্ধ হয়েছে',
+      '🏠 ${mess.name}',
+      '━━━━━━━━━━━━',
+      '🍚 মোট মিল: ${formatAmount(totalMeals)}',
+      '💰 মোট জমা: ${formatAmount(totalDeposits)} টাকা',
+      '🛒 মোট খরচ: ${formatAmount(totalCost)} টাকা',
+      '━━━━━━━━━━━━',
+      '👥 সদস্যদের হিসাব',
+      for (final (index, row) in rows.indexed) ...[
+        '',
+        '${index + 1}. ${row.name}',
+        '   🍚 মিল: ${formatAmount(row.meals)}',
+        '   💰 জমা: ${formatAmount(row.deposits)} টাকা',
+        '   🛒 খরচ: ${formatAmount(row.cost)} টাকা',
+        '   ${balanceLine(row)}',
+      ],
+      '',
+      '━━━━━━━━━━━━',
+      '📄 বিস্তারিত PDF: মাসিক রিপোর্ট থেকে নামানো যাবে।',
+    ];
+    final text = lines.join('\n');
+    // mess_messages body limit is 1000 chars. With many
+    // members fall back to one compact line per member so
+    // nobody is cut off mid-list.
+    if (text.length <= 1000) return text;
+    final compact = <String>[
       '📋 মাস বন্ধ হয়েছে — ${mess.name}',
-      'মোট মিল: ${formatAmount(total((r) => r.meals))}',
-      'মোট জমা: ${formatAmount(total((r) => r.deposits))} টাকা',
-      'মোট খরচ: ${formatAmount(total((r) => r.cost))} টাকা',
+      '🍚 মোট মিল: ${formatAmount(totalMeals)} | '
+          '💰 জমা: ${formatAmount(totalDeposits)} | '
+          '🛒 খরচ: ${formatAmount(totalCost)} টাকা',
       '',
       for (final row in rows)
-        '${row.name}: মিল ${formatAmount(row.meals)}, '
+        '👤 ${row.name}: মিল ${formatAmount(row.meals)}, '
             'জমা ${formatAmount(row.deposits)}, '
             'খরচ ${formatAmount(row.cost)}, '
             '${row.balance > 0
@@ -163,11 +197,9 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                 ? 'বাকি ${formatAmount(-row.balance)}'
                 : 'হিসাব মিলেছে'}',
       '',
-      'বিস্তারিত PDF রিপোর্ট মাসিক রিপোর্ট থেকে নামানো যাবে।',
-    ];
-    final text = lines.join('\n');
-    // mess_messages body limit is 1000 chars.
-    return text.length <= 1000 ? text : '${text.substring(0, 997)}...';
+      '📄 বিস্তারিত PDF: মাসিক রিপোর্ট থেকে নামানো যাবে।',
+    ].join('\n');
+    return compact.length <= 1000 ? compact : '${compact.substring(0, 997)}...';
   }
 
   Future<void> _startMonth(BuildContext context) async {
