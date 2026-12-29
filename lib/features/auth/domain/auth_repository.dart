@@ -55,8 +55,9 @@ abstract interface class AuthRepository {
   /// Throws [AuthFailure] with a Bengali message on failure.
   Future<AuthUser> signIn({required String email, required String password});
 
-  /// Opens Google OAuth in the browser. Completion arrives via
-  /// [authStateChanges] after the auth-callback deep link returns.
+  /// Signs in with Google: native account-picker popup first,
+  /// browser OAuth as fallback. Completion arrives via
+  /// [authStateChanges] once the session is created.
   Future<void> signInWithGoogle();
 
   /// Signed-in user changes, including OAuth deep-link returns.

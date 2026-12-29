@@ -10,6 +10,7 @@ import '../../../core/widgets/widgets.dart';
 import '../../mess/domain/mess.dart';
 import 'auth_controller.dart';
 import 'password_field.dart';
+import 'privacy_policy_screen.dart';
 
 /// Profile: who is signed in, their mess and role, and logout.
 /// The manager panel lives behind the dashboard menu button.
@@ -30,7 +31,6 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   bool _uploading = false;
   String _pushStatus = '…';
-  bool _chatMuted = false;
 
   AuthController get authController => widget.authController;
   Mess? get mess => widget.mess;
@@ -41,12 +41,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       authController.loadAvatarUrl();
       final status = await PushNotifications.savedStatus();
-      final muted = await PushNotifications.chatMuted();
       if (mounted) {
-        setState(() {
-          _pushStatus = status;
-          _chatMuted = muted;
-        });
+        setState(() => _pushStatus = status);
       }
     });
   }
@@ -420,35 +416,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
               borderRadius: BorderRadius.circular(20),
               border: Border.all(color: AppColors.border),
             ),
-            child: SwitchListTile(
-              secondary: Container(
-                width: 38,
-                height: 38,
-                decoration: const BoxDecoration(
-                  color: AppColors.primarySoft,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.chat_bubble_outline,
-                  size: 19,
-                  color: AppColors.primaryDark,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const PrivacyPolicyScreen(),
                 ),
               ),
-              title: const Text(
-                'চ্যাট নোটিফিকেশন',
-                style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
-              ),
-              subtitle: Text(
-                _chatMuted
-                    ? 'বন্ধ — চ্যাটের push আসবে না'
-                    : 'চালু — চ্যাটে message এলে জানাবে',
-                style: const TextStyle(fontSize: 12.5),
-              ),
-              value: !_chatMuted,
-              onChanged: (on) async {
-                setState(() => _chatMuted = !on);
-                await PushNotifications.setChatMuted(!on);
-              },
+              child: _row(Icons.privacy_tip_outlined, 'প্রাইভেসি পলিসি', ''),
             ),
           ),
           const SizedBox(height: 24),

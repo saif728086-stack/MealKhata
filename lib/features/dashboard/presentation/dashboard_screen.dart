@@ -168,7 +168,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                 controller: _scrollController,
                 physics: const AlwaysScrollableScrollPhysics(),
                 key: const PageStorageKey('dashboard'),
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
                 children: [
                   _header(name, mess),
                   if (controller.isOfflineCached ||
@@ -176,7 +176,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                     const SizedBox(height: 14),
                     const OfflineBanner(),
                   ],
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 8),
                   if (!controller.hasLoadedMesses ||
                       (controller.isLoadingMesses &&
                           mess == null &&
@@ -369,20 +369,20 @@ class _DashboardScreenState extends State<DashboardScreen>
                       const SizedBox(height: 12),
                     ],
                     _monthRow(mess),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 8),
                     const Text(
                       'কুইক অ্যাকশন',
                       style: TextStyle(
-                        fontSize: 16,
+                        fontSize: 14,
                         fontWeight: FontWeight.w800,
                         color: AppColors.textBlack,
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 6),
                     _quickActions(mess),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 10),
                     _summarySection(mess),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 12),
                     _memberCards(mess),
                   ],
                   if (controller.errorMessage != null && mess != null) ...[
@@ -447,7 +447,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             onTap: () => Scaffold.of(context).openDrawer(),
           ),
         ),
-        const SizedBox(width: 14),
+        const SizedBox(width: 10),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -457,7 +457,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 17,
+                  fontSize: 15,
                   fontWeight: FontWeight.w700,
                   color: AppColors.textBlack,
                 ),
@@ -465,7 +465,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               Text(
                 mess?.myRole?.labelBn ?? 'মিল আড্ডা',
                 style: const TextStyle(
-                  fontSize: 13,
+                  fontSize: 11.5,
                   fontWeight: FontWeight.w600,
                   color: AppColors.primaryDark,
                 ),
@@ -479,18 +479,18 @@ class _DashboardScreenState extends State<DashboardScreen>
               ? _reloadMess
               : () => _pushAndRefresh(AppRoutes.chat, mess),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 8),
         GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => _pushAndRefresh(AppRoutes.profile, mess),
           child: SizedBox(
-            width: 48,
-            height: 48,
+            width: 44,
+            height: 44,
             child: Center(
               child: UserAvatar(
                 name: name,
                 avatarUrl: widget.authController.currentUser?.avatarUrl,
-                radius: 20,
+                radius: 18,
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
               ),
@@ -509,13 +509,13 @@ class _DashboardScreenState extends State<DashboardScreen>
         borderRadius: BorderRadius.circular(14),
         onTap: onTap,
         child: Container(
-          width: 48,
-          height: 48,
+          width: 44,
+          height: 44,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: AppColors.border),
           ),
-          child: Icon(icon, size: 21, color: AppColors.textPrimary),
+          child: Icon(icon, size: 20, color: AppColors.textPrimary),
         ),
       ),
     );
@@ -864,7 +864,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           const SizedBox(height: 12),
         ],
         _summaryCards(mess),
-        const SizedBox(height: 12),
+        const SizedBox(height: 9),
         _myAccountCard(),
       ],
     );
@@ -900,7 +900,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(11),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -914,8 +914,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                           Row(
                             children: [
                               Container(
-                                width: 26,
-                                height: 26,
+                                width: 22,
+                                height: 22,
                                 decoration: BoxDecoration(
                                   color: AppColors.primary,
                                   borderRadius: BorderRadius.circular(9),
@@ -923,17 +923,17 @@ class _DashboardScreenState extends State<DashboardScreen>
                                 child: const Icon(
                                   Icons.shield_outlined,
                                   color: Colors.white,
-                                  size: 17,
+                                  size: 15,
                                 ),
                               ),
-                              const SizedBox(width: 9),
+                              const SizedBox(width: 7),
                               Expanded(
                                 child: Text(
                                   mess.name,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
-                                    fontSize: 15,
+                                    fontSize: 13.5,
                                     fontWeight: FontWeight.w600,
                                     color: AppColors.textBlack,
                                   ),
@@ -941,7 +941,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                               ),
                             ],
                           ),
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 6),
                           GestureDetector(
                             onTap: () => _showFormula(
                               'মেস ব্যালান্স = মোট জমা − মোট খরচ',
@@ -956,18 +956,18 @@ class _DashboardScreenState extends State<DashboardScreen>
                                     '${formatAmount(summary.messBalance)}৳',
                                     maxLines: 1,
                                     style: const TextStyle(
-                                      fontSize: 28,
+                                      fontSize: 24,
                                       fontWeight: FontWeight.w800,
                                       color: AppColors.textBlack,
                                       height: 1.05,
                                     ),
                                   ),
                                 ),
-                                const SizedBox(height: 4),
+                                const SizedBox(height: 2),
                                 const Text(
                                   'মেস ব্যালান্স',
                                   style: TextStyle(
-                                    fontSize: 13,
+                                    fontSize: 11.5,
                                     color: AppColors.textBlack,
                                   ),
                                 ),
@@ -982,10 +982,10 @@ class _DashboardScreenState extends State<DashboardScreen>
                       onTap: () =>
                           _showFormula('মিল রেট = মোট বাজার ÷ মোট মিল'),
                       child: Container(
-                        width: 96,
+                        width: 86,
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 12,
+                          horizontal: 8,
+                          vertical: 8,
                         ),
                         decoration: BoxDecoration(
                           color: AppColors.primarySoft,
@@ -995,25 +995,25 @@ class _DashboardScreenState extends State<DashboardScreen>
                         child: Column(
                           children: [
                             Container(
-                              width: 28,
-                              height: 28,
+                              width: 24,
+                              height: 24,
                               decoration: const BoxDecoration(
                                 color: Colors.white,
                                 shape: BoxShape.circle,
                               ),
                               child: const Icon(
                                 Icons.calculate_outlined,
-                                size: 18,
+                                size: 16,
                                 color: AppColors.primary,
                               ),
                             ),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: 4),
                             FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Text(
                                 '${formatAmount(summary.mealRate)}৳',
                                 style: const TextStyle(
-                                  fontSize: 18,
+                                  fontSize: 16,
                                   fontWeight: FontWeight.w800,
                                   color: AppColors.textBlack,
                                 ),
@@ -1022,7 +1022,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                             const Text(
                               'মিল রেট',
                               style: TextStyle(
-                                fontSize: 12.5,
+                                fontSize: 11,
                                 color: AppColors.textBlack,
                               ),
                             ),
@@ -1032,11 +1032,11 @@ class _DashboardScreenState extends State<DashboardScreen>
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
+                    horizontal: 10,
+                    vertical: 7,
                   ),
                   decoration: BoxDecoration(
                     color: const Color(0xFFF7F5F3),
@@ -1052,8 +1052,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                           'মোট মিল',
                         ),
                       ),
-                      Container(width: 1, height: 34, color: AppColors.border),
-                      const SizedBox(width: 16),
+                      Container(width: 1, height: 28, color: AppColors.border),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: GestureDetector(
                           onTap: () => _showFormula('মিল খরচ = মোট বাজার'),
@@ -1068,7 +1068,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                     ],
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 Row(
                   children: [
                     Expanded(
@@ -1097,7 +1097,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                     ),
                   ],
                 ),
-                const Divider(height: 20),
+                const Divider(height: 14),
                 Row(
                   children: [
                     Expanded(
@@ -1131,12 +1131,12 @@ class _DashboardScreenState extends State<DashboardScreen>
     return Row(
       children: [
         Container(
-          width: 34,
-          height: 34,
+          width: 29,
+          height: 29,
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          child: Icon(icon, size: 18),
+          child: Icon(icon, size: 16),
         ),
-        const SizedBox(width: 11),
+        const SizedBox(width: 8),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1147,7 +1147,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                 child: Text(
                   value,
                   style: const TextStyle(
-                    fontSize: 16,
+                    fontSize: 14,
                     fontWeight: FontWeight.w800,
                     color: AppColors.textBlack,
                   ),
@@ -1156,7 +1156,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               Text(
                 label,
                 style: const TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 11,
                   color: AppColors.textBlack,
                 ),
               ),
@@ -1175,15 +1175,15 @@ class _DashboardScreenState extends State<DashboardScreen>
       children: [
         Text(
           label,
-          style: const TextStyle(fontSize: 12.5, color: AppColors.textBlack),
+          style: const TextStyle(fontSize: 11, color: AppColors.textBlack),
         ),
-        const SizedBox(height: 3),
+        const SizedBox(height: 1),
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
             value,
             style: const TextStyle(
-              fontSize: 16,
+              fontSize: 14,
               fontWeight: FontWeight.w800,
               color: AppColors.textBlack,
             ),
@@ -1202,7 +1202,7 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   Widget _myAccountCardBody() {
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(11),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           colors: [AppColors.primary, AppColors.primaryDark],
@@ -1224,9 +1224,9 @@ class _DashboardScreenState extends State<DashboardScreen>
               children: [
                 const Text(
                   'আমার হিসাব',
-                  style: TextStyle(fontSize: 14, color: Color(0xFFFFEDD5)),
+                  style: TextStyle(fontSize: 12.5, color: Color(0xFFFFEDD5)),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 3),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
@@ -1234,7 +1234,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                     formatAmount(widget.accountsController.summary.myBalance),
                     maxLines: 1,
                     style: const TextStyle(
-                      fontSize: 24,
+                      fontSize: 21,
                       fontWeight: FontWeight.w700,
                       color: Colors.white,
                     ),
@@ -1242,12 +1242,12 @@ class _DashboardScreenState extends State<DashboardScreen>
                 ),
                 const Text(
                   'আমার ব্যালান্স',
-                  style: TextStyle(fontSize: 13, color: Color(0xFFFFEDD5)),
+                  style: TextStyle(fontSize: 11.5, color: Color(0xFFFFEDD5)),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 7),
                 Wrap(
-                  spacing: 10,
-                  runSpacing: 8,
+                  spacing: 8,
+                  runSpacing: 6,
                   children: [
                     _chip(
                       'জমা ${formatAmount(widget.accountsController.summary.myDeposits)}',
@@ -1261,17 +1261,17 @@ class _DashboardScreenState extends State<DashboardScreen>
             ),
           ),
           SizedBox(
-            width: 64,
-            height: 64,
+            width: 56,
+            height: 56,
             child: Stack(
               alignment: Alignment.center,
               children: [
                 SizedBox(
-                  width: 64,
-                  height: 64,
+                  width: 56,
+                  height: 56,
                   child: CircularProgressIndicator(
                     value: 0,
-                    strokeWidth: 6,
+                    strokeWidth: 5,
                     backgroundColor: Colors.white.withValues(alpha: 0.35),
                     valueColor: const AlwaysStoppedAnimation(Colors.white),
                   ),
@@ -1282,14 +1282,14 @@ class _DashboardScreenState extends State<DashboardScreen>
                     Text(
                       formatAmount(widget.accountsController.summary.myMeals),
                       style: const TextStyle(
-                        fontSize: 14,
+                        fontSize: 13,
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
                       ),
                     ),
                     Text(
                       'মোট মিল',
-                      style: TextStyle(fontSize: 11, color: Color(0xFFFFEDD5)),
+                      style: TextStyle(fontSize: 10, color: Color(0xFFFFEDD5)),
                     ),
                   ],
                 ),
@@ -1303,7 +1303,7 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   Widget _chip(String label) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.25),
         borderRadius: BorderRadius.circular(16),
@@ -1311,7 +1311,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       child: Text(
         label,
         style: const TextStyle(
-          fontSize: 12.5,
+          fontSize: 11.5,
           fontWeight: FontWeight.w600,
           color: Colors.white,
         ),
@@ -1388,32 +1388,32 @@ class _DashboardScreenState extends State<DashboardScreen>
         children: [
           for (final (icon, label, color, onTap) in actions)
             Padding(
-              padding: const EdgeInsets.only(right: 14),
+              padding: const EdgeInsets.only(right: 11),
               child: InkWell(
                 borderRadius: BorderRadius.circular(36),
                 onTap: onTap,
                 child: Column(
                   children: [
                     Container(
-                      width: 56,
-                      height: 56,
+                      width: 48,
+                      height: 48,
                       decoration: BoxDecoration(
                         color: color,
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
                         icon,
-                        size: 24,
+                        size: 21,
                         color: label == 'মেস মেম্বার'
                             ? Colors.white
                             : AppColors.textBlack,
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 4),
                     Text(
                       label,
                       style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: 11,
                         color: AppColors.textBlack,
                         fontWeight: FontWeight.w600,
                       ),
@@ -1616,12 +1616,12 @@ class _DashboardScreenState extends State<DashboardScreen>
         Text(
           heading,
           style: const TextStyle(
-            fontSize: 16,
+            fontSize: 14,
             fontWeight: FontWeight.w800,
             color: AppColors.textBlack,
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 7),
         child,
       ],
     );
@@ -1677,16 +1677,16 @@ class _DashboardScreenState extends State<DashboardScreen>
         Text(
           heading,
           style: const TextStyle(
-            fontSize: 16,
+            fontSize: 14,
             fontWeight: FontWeight.w800,
             color: AppColors.textBlack,
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 7),
         for (final row in rows)
           Container(
-            margin: const EdgeInsets.only(bottom: 10),
-            padding: const EdgeInsets.all(14),
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.all(11),
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(22),
@@ -1705,9 +1705,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                     UserAvatar(
                       name: row.name,
                       avatarUrl: row.avatarUrl,
-                      radius: 22,
+                      radius: 19,
                     ),
-                    const SizedBox(width: 13),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1715,14 +1715,14 @@ class _DashboardScreenState extends State<DashboardScreen>
                           Text(
                             row.name.isEmpty ? 'সদস্য' : row.name,
                             style: const TextStyle(
-                              fontSize: 15.5,
+                              fontSize: 14,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
                           Text(
                             row.balance >= 0 ? '● পাবে' : '● দেবে',
                             style: TextStyle(
-                              fontSize: 12.5,
+                              fontSize: 11,
                               fontWeight: FontWeight.w700,
                               color: row.balance >= 0
                                   ? AppColors.success
@@ -1738,14 +1738,14 @@ class _DashboardScreenState extends State<DashboardScreen>
                         const Text(
                           'ব্যালান্স',
                           style: TextStyle(
-                            fontSize: 11.5,
+                            fontSize: 10.5,
                             color: AppColors.textBlack,
                           ),
                         ),
                         Text(
                           '${formatAmount(row.balance)}৳',
                           style: TextStyle(
-                            fontSize: 17,
+                            fontSize: 15,
                             fontWeight: FontWeight.w800,
                             color: row.balance >= 0
                                 ? AppColors.success
@@ -1756,9 +1756,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 7),
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(9),
                   decoration: BoxDecoration(
                     color: const Color(0xFFF7F5F3),
                     borderRadius: BorderRadius.circular(18),
@@ -1780,18 +1780,18 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   Widget _memberRow(String label, String value) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 2.5),
       child: Row(
         children: [
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(fontSize: 13, color: AppColors.textBlack),
+              style: const TextStyle(fontSize: 12, color: AppColors.textBlack),
             ),
           ),
           Text(
             value,
-            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
           ),
         ],
       ),
@@ -1809,21 +1809,21 @@ class _DashboardScreenState extends State<DashboardScreen>
       ),
       child: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: 3),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
               IconButton(
                 tooltip: 'হোম',
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                icon: const Icon(Icons.home_rounded),
+                icon: const Icon(Icons.home_rounded, size: 22),
                 color: AppColors.primary,
                 onPressed: _goHome,
               ),
               IconButton(
                 tooltip: 'ইতিহাস',
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                icon: const Icon(Icons.history),
+                icon: const Icon(Icons.history, size: 22),
                 color: AppColors.textSecondary,
                 onPressed: mess == null
                     ? _reloadMess
@@ -1832,7 +1832,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               IconButton(
                 tooltip: 'সাহায্য',
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                icon: const Icon(Icons.help_outline),
+                icon: const Icon(Icons.help_outline, size: 22),
                 color: AppColors.textSecondary,
                 onPressed: () =>
                     Navigator.of(context).pushNamed(AppRoutes.help),
@@ -1840,7 +1840,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               IconButton(
                 tooltip: 'নোটিফিকেশন',
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                icon: const Icon(Icons.notifications_none),
+                icon: const Icon(Icons.notifications_none, size: 22),
                 color: AppColors.textSecondary,
                 onPressed: mess == null
                     ? _reloadMess
@@ -1849,7 +1849,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               IconButton(
                 tooltip: 'প্রোফাইল',
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                icon: const Icon(Icons.person_outline),
+                icon: const Icon(Icons.person_outline, size: 22),
                 color: AppColors.textSecondary,
                 onPressed: () => _pushAndRefresh(AppRoutes.profile, mess),
               ),

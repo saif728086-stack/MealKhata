@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../core/network_error.dart';
+import '../../../core/push_notifications.dart';
 import '../../../core/utils/amount_format.dart';
 import '../../../core/utils/bangla_date.dart';
 import '../../../core/retry.dart';
@@ -366,11 +367,31 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _reacting = false;
   bool _loading = true;
   String? _errorMessage;
+  bool _chatMuted = false;
 
   @override
   void initState() {
     super.initState();
     _load();
+    PushNotifications.chatMuted().then((muted) {
+      if (mounted) setState(() => _chatMuted = muted);
+    });
+  }
+
+  Future<void> _toggleChatMuted() async {
+    final muted = !_chatMuted;
+    setState(() => _chatMuted = muted);
+    await PushNotifications.setChatMuted(muted);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          muted
+              ? 'চ্যাট নোটিফিকেশন বন্ধ — চ্যাটের push আসবে না'
+              : 'চ্যাট নোটিফিকেশন চালু — চ্যাটে message এলে জানাবে',
+        ),
+      ),
+    );
   }
 
   Future<void> _load() async {
@@ -996,6 +1017,19 @@ class _ChatScreenState extends State<ChatScreen> {
         ),
         actions: [
           IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
+          IconButton(
+            key: const Key('chat-mute-toggle'),
+            tooltip: _chatMuted
+                ? 'চ্যাট নোটিফিকেশন চালু করুন'
+                : 'চ্যাট নোটিফিকেশন বন্ধ করুন',
+            icon: Icon(
+              _chatMuted
+                  ? Icons.notifications_off_outlined
+                  : Icons.notifications_active_outlined,
+              color: _chatMuted ? AppColors.textBlack : AppColors.primaryDark,
+            ),
+            onPressed: _toggleChatMuted,
+          ),
         ],
       ),
       bottomNavigationBar: Column(

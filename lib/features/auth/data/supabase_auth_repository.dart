@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide AuthUser;
 
 import '../../../core/avatar_validation.dart';
@@ -114,10 +115,54 @@ class SupabaseAuthRepository implements AuthRepository {
     });
   }
 
+  /// One-time native Google Sign-In setup. The web client ID is
+  /// the audience of the ID token Supabase verifies; the Android
+  /// OAuth client (package + signing SHA-1) is matched by Google
+  /// itself, so no Android client ID is passed here.
+  static Future<void>? _googleInit;
+
+  Future<void> _initGoogle() {
+    return _googleInit ??= GoogleSignIn.instance
+        .initialize(serverClientId: SupabaseConfig.googleWebClientId)
+        .catchError((Object error) {
+          // Allow a retry next time instead of caching failure.
+          _googleInit = null;
+          throw error;
+        });
+  }
+
   @override
   Future<void> signInWithGoogle() async {
     if (SupabaseConfig.googleWebClientId.isEmpty) {
       throw const AuthFailure('Google login এখনো চালু হয়নি।');
+    }
+    // Native account-picker popup first, like other apps. The
+    // session arrives through authStateChanges, same as the
+    // browser flow, so screens need no separate handling.
+    try {
+      await _initGoogle();
+      final account = await GoogleSignIn.instance.authenticate();
+      final idToken = account.authentication.idToken;
+      if (idToken == null || idToken.isEmpty) {
+        throw const AuthFailure('Google login হয়নি। আবার চেষ্টা করুন।');
+      }
+      await _client.auth.signInWithIdToken(
+        provider: OAuthProvider.google,
+        idToken: idToken,
+      );
+      return;
+    } on GoogleSignInException catch (error) {
+      if (error.code == GoogleSignInExceptionCode.canceled ||
+          error.code == GoogleSignInExceptionCode.interrupted) {
+        // The user backed out of the picker; do not shove the
+        // browser flow at them.
+        throw const AuthFailure('Google login বাতিল হয়েছে।');
+      }
+      // Native unavailable/misconfigured on this phone: fall
+      // through to the browser flow below.
+    } catch (_) {
+      // Any other native failure (including Supabase rejecting
+      // the ID token) also falls back to the browser flow.
     }
     try {
       final launched = await _client.auth.signInWithOAuth(
@@ -291,5 +336,12 @@ class SupabaseAuthRepository implements AuthRepository {
       return;
     }
     await _client.auth.signOut();
+    // Best effort: clear the native Google session too, so the
+    // next Google login shows the account picker again instead
+    // of silently reusing the same account.
+    try {
+      await _initGoogle();
+      await GoogleSignIn.instance.signOut();
+    } catch (_) {}
   }
 }
