@@ -62,17 +62,15 @@ void main() {
 
       // No plain switch; chip shows locked state.
       expect(find.byType(Switch), findsNothing);
-      expect(find.text('শুধু হিসাব দেখতে পারে — অনুমতি দিন'), findsOneWidget);
+      expect(find.text('হিসাব যোগ করার অনুমতি'), findsOneWidget);
 
       // One tap only opens the confirmation, grants nothing.
-      await tester.ensureVisible(
-        find.text('শুধু হিসাব দেখতে পারে — অনুমতি দিন'),
-      );
-      await tester.tap(find.text('শুধু হিসাব দেখতে পারে — অনুমতি দিন'));
+      await tester.ensureVisible(find.text('হিসাব যোগ করার অনুমতি'));
+      await tester.tap(find.text('হিসাব যোগ করার অনুমতি'));
       await tester.pumpAndSettle();
-      expect(find.text('অনুমতি দিতে চান?'), findsOneWidget);
+      expect(find.text('হিসাব যোগ করার অনুমতি দিতে চান?'), findsOneWidget);
       expect(
-        find.textContaining('মিল, বাজার, টাকা জমা আর অন্যান্য খরচ'),
+        find.textContaining('মিল/জমা/বাজার/খরচ যোগ করতে পারবে'),
         findsOneWidget,
       );
       expect(repo.canAddByUser['user-1'], isNull);
@@ -83,7 +81,7 @@ void main() {
       expect(repo.canAddByUser['user-1'], isNull);
 
       // Confirm grants.
-      await tester.tap(find.text('শুধু হিসাব দেখতে পারে — অনুমতি দিন'));
+      await tester.tap(find.text('হিসাব যোগ করার অনুমতি'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('অনুমতি দিন'));
       await tester.pumpAndSettle();

@@ -289,6 +289,14 @@ class MockMessRepository implements MessRepository {
     );
   }
 
+  final List<String> chatMessages = [];
+
+  @override
+  Future<void> postChatMessage(String messId, String body) async {
+    if (failure != null) throw failure!;
+    chatMessages.add(body);
+  }
+
   int closePeriodCalls = 0;
   int startPeriodCalls = 0;
 

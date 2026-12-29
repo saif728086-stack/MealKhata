@@ -252,6 +252,13 @@ class MessNotification {
 /// ship in a later migration; until then rows read back with
 /// the [statusPendingDuty] default and the confirm actions
 /// fail with a plain "database update হয়নি" message.
+///
+/// [bazarAmount] is the টাকা নিয়ে যাবে the manager handed over
+/// with the duty (`bazar_duties.bazar_amount`, null when no
+/// amount was set). Approving a duty with an amount adds that
+/// amount once as a bazar entry for the assignee; the entry
+/// carries [entryNote] so a retry/double-tap can recognise it
+/// and never add it twice.
 class BazarDuty {
   const BazarDuty({
     required this.id,
@@ -260,6 +267,7 @@ class BazarDuty {
     this.name = '',
     this.note,
     this.status = statusPendingDuty,
+    this.bazarAmount,
   });
 
   static const String statusPendingDuty = 'pending_duty';
@@ -280,6 +288,39 @@ class BazarDuty {
   /// One of the `status*` constants above.
   final String status;
 
+  /// টাকা নিয়ে যাবে set by the manager; null/0 = no amount,
+  /// approving then adds no bazar entry.
+  final double? bazarAmount;
+
+  bool get hasAmount => (bazarAmount ?? 0) > 0;
+
+  /// Note stamped on the auto-added bazar entry. The bracketed
+  /// duty id is the once-only marker the repository (and the
+  /// server trigger in migration 00016) checks before adding.
+  static String entryNoteFor(String dutyId) =>
+      'বাজার ডিউটি থেকে যোগ হয়েছে [bazar-duty:$dutyId]';
+
+  String get entryNote => entryNoteFor(id);
+
+  /// Parses the assign-dialog amount field. Empty is valid and
+  /// means "no amount" `(null, true)`; Bangla digits and commas
+  /// are accepted; anything else, or a value <= 0, is
+  /// `(null, false)`.
+  static (double?, bool) parseAmountInput(String raw) {
+    const bangla = '০১২৩৪৫৬৭৮৯';
+    var text = raw.trim();
+    for (var i = 0; i < bangla.length; i++) {
+      text = text.replaceAll(bangla[i], '$i');
+    }
+    text = text.replaceAll(',', '').replaceAll(' ', '');
+    if (text.isEmpty) return (null, true);
+    final amount = double.tryParse(text);
+    if (amount == null || amount <= 0 || !amount.isFinite) {
+      return (null, false);
+    }
+    return (amount, true);
+  }
+
   String get displayName => name.trim().isEmpty ? 'সদস্য' : name.trim();
 
   bool get isConfirmRequested => status == statusConfirmRequested;
@@ -298,13 +339,14 @@ class BazarDuty {
     _ => 'বাকি আছে',
   };
 
-  BazarDuty copyWith({String? status}) => BazarDuty(
+  BazarDuty copyWith({String? status, double? bazarAmount}) => BazarDuty(
     id: id,
     userId: userId,
     date: date,
     name: name,
     note: note,
     status: status ?? this.status,
+    bazarAmount: bazarAmount ?? this.bazarAmount,
   );
 }
 
@@ -588,8 +630,21 @@ abstract interface class AccountsRepository {
   /// plain message when the status columns are not live yet.
   Future<void> requestBazarDutyConfirm(String dutyId);
 
+  /// Manager: assign a bazar duty, optionally with the
+  /// টাকা নিয়ে যাবে [amount] saved to `bazar_amount`.
+  Future<void> assignBazarDuty({
+    required String messId,
+    required String userId,
+    required DateTime date,
+    double? amount,
+  });
+
   /// Manager: approve ([approve] true -> `completed`) or
   /// reject (-> `rejected`) a `confirm_requested` duty.
+  /// Approving a duty that carries a `bazar_amount` adds that
+  /// amount once as a bazar entry for the assignee (checked
+  /// against the [BazarDuty.entryNote] marker, so a double-tap
+  /// or an already-completed duty never adds it twice).
   Future<void> decideBazarDutyConfirm(String dutyId, {required bool approve});
 }
 

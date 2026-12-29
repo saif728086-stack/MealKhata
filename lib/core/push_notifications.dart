@@ -8,6 +8,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'config/supabase_config.dart';
 import 'error_log.dart';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
 /// Background FCM handler. Notification messages are shown by
 /// Android itself when the app is backgrounded/killed, so only
 /// data-only messages need a local notification here (showing
@@ -45,6 +47,28 @@ class PushNotifications {
   static StreamSubscription<String>? _tokenSub;
   static StreamSubscription<AuthState>? _authSub;
   static String? _lastToken;
+  static bool _started = false;
+
+  /// Human-readable last push step, shown on the profile
+  /// screen so a silent token failure is visible on-device.
+  static String status = 'শুরু হয়নি';
+
+  static Future<void> _setStatus(String value) async {
+    status = value;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('push_status', value);
+    } catch (_) {}
+  }
+
+  static Future<String> savedStatus() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getString('push_status') ?? status;
+    } catch (_) {
+      return status;
+    }
+  }
 
   static const AndroidNotificationChannel _channel = AndroidNotificationChannel(
     'mil_adda_default',
@@ -54,55 +78,93 @@ class PushNotifications {
   );
 
   static Future<void> init() async {
+    if (_started) {
+      await ensureTokenSaved();
+      return;
+    }
+    _started = true;
+    // Auth listener first: a login during setup must not be
+    // missed, and every step below is isolated so one failure
+    // (local notifications, permission) cannot stop the token.
+    if (SupabaseConfig.initialized) {
+      _authSub ??= Supabase.instance.client.auth.onAuthStateChange.listen((
+        state,
+      ) async {
+        if (state.session != null) await ensureTokenSaved();
+      });
+    }
     try {
       await Firebase.initializeApp();
+    } catch (e, s) {
+      await _setStatus('Firebase শুরু হয়নি: $e');
+      ErrorLog.record(e, s);
+      return;
+    }
+    try {
       FirebaseMessaging.onBackgroundMessage(firebaseBackgroundHandler);
+      FirebaseMessaging.onMessage.listen(showLocal);
+      // ignore: deprecated_member_use
+      _tokenSub ??= FirebaseMessaging.instance.onTokenRefresh.listen(saveToken);
+    } catch (e, s) {
+      ErrorLog.record(e, s);
+    }
+    // Token before permission/local setup: neither may block it.
+    await ensureTokenSaved();
+    try {
       await _initLocal();
-      final messaging = FirebaseMessaging.instance;
-      // Android 13+ runtime permission (also iOS).
-      await messaging.requestPermission(alert: true, badge: true, sound: true);
-      await messaging.setForegroundNotificationPresentationOptions(
+    } catch (e, s) {
+      await _setStatus('Local notification হয়নি: $e');
+      ErrorLog.record(e, s);
+    }
+    try {
+      final settings = await FirebaseMessaging.instance.requestPermission(
         alert: true,
         badge: true,
         sound: true,
       );
-      FirebaseMessaging.onMessage.listen(showLocal);
-      // ignore: deprecated_member_use
-      _tokenSub ??= messaging.onTokenRefresh.listen(saveToken);
-      await _fetchAndSaveToken(messaging);
-      // Save again after login (token may arrive before auth,
-      // and a different user may sign in on this phone).
-      if (SupabaseConfig.initialized) {
-        _authSub ??= Supabase.instance.client.auth.onAuthStateChange.listen((
-          state,
-        ) async {
-          if (state.session != null) {
-            await _fetchAndSaveToken(messaging);
-          }
-        });
+      await FirebaseMessaging.instance
+          .setForegroundNotificationPresentationOptions(
+            alert: true,
+            badge: true,
+            sound: true,
+          );
+      if (settings.authorizationStatus == AuthorizationStatus.denied) {
+        await _setStatus('Notification অনুমতি বন্ধ আছে');
       }
+      // Permission dialog can race token registration; retry.
+      await ensureTokenSaved();
     } catch (e, s) {
-      // Push must never block app start (e.g. no Play services).
       ErrorLog.record(e, s);
     }
   }
 
-  static Future<void> _fetchAndSaveToken(FirebaseMessaging messaging) async {
-    try {
-      // ignore: deprecated_member_use
-      final token = await messaging.getToken();
-      if (token != null && token.isNotEmpty) {
-        await saveToken(token);
+  /// Fetch + save now (app start, login, profile retry).
+  static Future<void> ensureTokenSaved() async {
+    for (var attempt = 0; attempt < 3; attempt++) {
+      try {
+        // ignore: deprecated_member_use
+        final token = await FirebaseMessaging.instance.getToken().timeout(
+          const Duration(seconds: 15),
+        );
+        if (token == null || token.isEmpty) {
+          await _setStatus('Token পাওয়া যায়নি');
+        } else if (await saveToken(token)) {
+          return;
+        }
+      } catch (e, s) {
+        await _setStatus('Token আনা যায়নি: $e');
+        ErrorLog.record(e, s);
       }
-    } catch (e, s) {
-      ErrorLog.record(e, s);
+      if (attempt < 2) {
+        await Future<void>.delayed(Duration(seconds: 2 * (attempt + 1)));
+      }
     }
   }
 
   static Future<void> _initLocal() async {
     if (_localReady) return;
     const settings = InitializationSettings(
-      android: AndroidInitializationSettings('@drawable/ic_launcher'),
+      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
     );
     await _local.initialize(settings: settings);
     await _local
@@ -132,38 +194,47 @@ class PushNotifications {
           channelDescription: _channel.description,
           importance: Importance.high,
           priority: Priority.high,
-          icon: '@drawable/ic_launcher',
+          icon: '@mipmap/ic_launcher',
         ),
       ),
     );
   }
 
-  /// Stores the token on the signed-in user's profile.
-  /// Signed out = remember it for the post-login save;
-  /// offline = no-op (next app start / token refresh retries).
-  static Future<void> saveToken(String token) async {
+  /// Stores the token on the signed-in user's profile and
+  /// verifies the row actually carries it. Returns success.
+  static Future<bool> saveToken(String token) async {
     _lastToken = token;
-    if (!SupabaseConfig.initialized) return;
+    if (!SupabaseConfig.initialized) {
+      await _setStatus('Database তৈরি নয়');
+      return false;
+    }
     try {
       final client = Supabase.instance.client;
       final user = client.auth.currentUser;
-      if (user == null) return;
-      final updated = await client
+      if (user == null) {
+        await _setStatus('Login-এর পর token save হবে');
+        return false;
+      }
+      var updated = await client
           .from('profiles')
           .update({'fcm_token': token})
           .eq('id', user.id)
-          .select('id');
+          .select('id, fcm_token');
       if ((updated as List).isEmpty) {
-        // No profile row yet: create the minimum row so the
-        // token is not lost. On conflict only fcm_token is
-        // merged, other columns keep their values.
-        await client.from('profiles').upsert({
-          'id': user.id,
-          'fcm_token': token,
-        });
+        updated = await client
+            .from('profiles')
+            .upsert({'id': user.id, 'fcm_token': token})
+            .select('id, fcm_token');
       }
-    } catch (_) {
-      // Offline or RLS hiccup: retried on next start/login.
+      final saved =
+          (updated as List).isNotEmpty &&
+          (updated.first as Map)['fcm_token'] == token;
+      await _setStatus(saved ? 'চালু আছে ✓' : 'Token save যাচাই হয়নি');
+      return saved;
+    } catch (e, s) {
+      await _setStatus('Token save হয়নি: $e');
+      ErrorLog.record(e, s);
+      return false;
     }
   }
 

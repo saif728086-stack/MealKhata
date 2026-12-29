@@ -106,4 +106,8 @@ abstract interface class MessRepository {
   /// Manager starts a new accounting period with the same
   /// members (membership is untouched). Needs migration 00013.
   Future<void> startNewPeriod(String messId);
+
+  /// Post a message into the mess chat as the signed-in user
+  /// (month-close summary goes there, not PDF to everyone).
+  Future<void> postChatMessage(String messId, String body);
 }

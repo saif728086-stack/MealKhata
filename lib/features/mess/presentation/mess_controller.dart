@@ -503,6 +503,21 @@ class MessController extends ChangeNotifier {
     }
   }
 
+  Future<bool> postChatMessage(String messId, String body) async {
+    try {
+      await _repository.postChatMessage(messId, body);
+      return true;
+    } on MessFailure catch (failure) {
+      _errorMessage = failure.message;
+      notifyListeners();
+      return false;
+    } catch (error) {
+      _errorMessage = friendlyErrorMessage(error);
+      notifyListeners();
+      return false;
+    }
+  }
+
   Future<bool> cancelJoinRequest() async {
     try {
       await _repository.cancelJoinRequest();

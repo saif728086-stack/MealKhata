@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/app_update.dart';
+import '../../../core/push_notifications.dart';
 import '../../../core/avatar_validation.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../mess/domain/mess.dart';
@@ -27,6 +28,7 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   bool _uploading = false;
+  String _pushStatus = '…';
 
   AuthController get authController => widget.authController;
   Mess? get mess => widget.mess;
@@ -34,9 +36,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => authController.loadAvatarUrl(),
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      authController.loadAvatarUrl();
+      final status = await PushNotifications.savedStatus();
+      if (mounted) setState(() => _pushStatus = status);
+    });
   }
 
   Future<void> _pickPicture() async {
@@ -244,6 +248,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 Icons.system_update_outlined,
                 'আপডেট চেক করুন',
                 appVersion,
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: () async {
+                setState(() => _pushStatus = 'আবার চেষ্টা হচ্ছে…');
+                await PushNotifications.init();
+                final status = await PushNotifications.savedStatus();
+                if (mounted) setState(() => _pushStatus = status);
+              },
+              child: _row(
+                Icons.notifications_outlined,
+                'Push notification',
+                _pushStatus,
               ),
             ),
           ),

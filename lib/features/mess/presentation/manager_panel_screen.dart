@@ -2,11 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_colors.dart';
-import '../../accounts/domain/accounts.dart' show MemberBalance;
+import '../../accounts/domain/accounts.dart'
+    show AccountingPeriod, MemberBalance;
 import '../../accounts/presentation/accounts_controller.dart';
 import '../../accounts/presentation/add_entry_screen.dart';
-import '../../accounts/presentation/history_report_screens.dart'
-    show shareMonthlyPdf;
 import '../../../core/utils/amount_format.dart';
 import '../../../core/utils/bangla_date.dart';
 import '../../../core/widgets/widgets.dart';
@@ -34,6 +33,12 @@ class ManagerPanelScreen extends StatefulWidget {
 }
 
 class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
+  final _deciding = <String>{};
+
+  /// Whether a month is currently open; null while loading or
+  /// when the check failed (server still guards the start).
+  bool? _hasOpenPeriod;
+  bool _periodBusy = false;
   Mess get mess => widget.mess;
   AccountsController get accountsController => widget.accountsController;
   MessController get messController => widget.messController;
@@ -44,7 +49,23 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await messController.loadPendingMealRequests(mess.id);
       await messController.loadMembers(mess.id);
+      await _loadPeriodState();
     });
+  }
+
+  Future<void> _loadPeriodState() async {
+    try {
+      final periods = await accountsController.periods(mess.id);
+      if (mounted) {
+        setState(
+          () => _hasOpenPeriod = periods.any(
+            (AccountingPeriod period) => period.isOpen,
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) setState(() => _hasOpenPeriod = null);
+    }
   }
 
   VoidCallback _add(BuildContext context, EntryKind kind) =>
@@ -54,9 +75,11 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
 
   /// মাস বন্ধ করুন — any day, no calendar rule (Rayhan
   /// 2026-12-28). Closes the current period, server notifies
-  /// every member, PDF report opens for sharing, then prompts
+  /// every member, the summary is posted into the mess chat
+  /// (not PDF to everyone individually), then prompts
   /// নতুন মাস শুরু with the same members.
   Future<void> _closeMonth(BuildContext context) async {
+    if (_periodBusy) return;
     final memberCount = messController.members.length;
     final yes = await showConfirmDialog(
       context,
@@ -66,7 +89,8 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
       warning:
           'যেকোনো দিন মাস বন্ধ করা যাবে। বন্ধ করলে এই মাসে আর '
           'হিসাব যোগ বা বদলানো যাবে না, সব সদস্যের কাছে '
-          'notification যাবে আর PDF রিপোর্ট share করা যাবে।',
+          'notification যাবে আর মাসের সারসংক্ষেপ মেস চ্যাটে '
+          'পাঠানো হবে।',
       confirmLabel: 'মাস বন্ধ করুন',
       confirmColor: AppColors.error,
     );
@@ -79,7 +103,10 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
       rows = const [];
     }
     if (!context.mounted) return;
+    setState(() => _periodBusy = true);
     final ok = await messController.closeCurrentPeriod(mess.id);
+    if (mounted) setState(() => _periodBusy = false);
+    await _loadPeriodState();
     if (!context.mounted) return;
     if (!ok) {
       showCompactSnackBar(
@@ -88,13 +115,19 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
       );
       return;
     }
+    final posted = rows.isEmpty
+        ? false
+        : await messController.postChatMessage(
+            mess.id,
+            _monthCloseSummary(rows),
+          );
+    if (!context.mounted) return;
     showCompactSnackBar(
       context,
-      message: 'মাস বন্ধ হয়েছে। সবার কাছে notification গেছে।',
+      message: posted
+          ? 'মাস বন্ধ হয়েছে। সারসংক্ষেপ মেস চ্যাটে পাঠানো হয়েছে।'
+          : 'মাস বন্ধ হয়েছে, কিন্তু চ্যাটে সারসংক্ষেপ পাঠানো যায়নি।',
     );
-    if (rows.isNotEmpty) {
-      await shareMonthlyPdf(mess, rows);
-    }
     if (!context.mounted) return;
     final start = await showConfirmDialog(
       context,
@@ -111,8 +144,47 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     await _startMonth(context);
   }
 
+  String _monthCloseSummary(List<MemberBalance> rows) {
+    double total(double Function(MemberBalance row) pick) =>
+        rows.fold(0, (sum, row) => sum + pick(row));
+    final lines = <String>[
+      '📋 মাস বন্ধ হয়েছে — ${mess.name}',
+      'মোট মিল: ${formatAmount(total((r) => r.meals))}',
+      'মোট জমা: ${formatAmount(total((r) => r.deposits))} টাকা',
+      'মোট খরচ: ${formatAmount(total((r) => r.cost))} টাকা',
+      '',
+      for (final row in rows)
+        '${row.name}: মিল ${formatAmount(row.meals)}, '
+            'জমা ${formatAmount(row.deposits)}, '
+            'খরচ ${formatAmount(row.cost)}, '
+            '${row.balance > 0
+                ? 'পাওনা ${formatAmount(row.balance)}'
+                : row.balance < 0
+                ? 'বাকি ${formatAmount(-row.balance)}'
+                : 'হিসাব মিলেছে'}',
+      '',
+      'বিস্তারিত PDF রিপোর্ট মাসিক রিপোর্ট থেকে নামানো যাবে।',
+    ];
+    final text = lines.join('\n');
+    // mess_messages body limit is 1000 chars.
+    return text.length <= 1000 ? text : '${text.substring(0, 997)}...';
+  }
+
   Future<void> _startMonth(BuildContext context) async {
+    if (_periodBusy) return;
+    if (_hasOpenPeriod == true) {
+      showCompactSnackBar(
+        context,
+        message:
+            'চলমান মাস এখনো বন্ধ হয়নি। আগে মাস বন্ধ করুন, '
+            'তারপর নতুন মাস শুরু করা যাবে।',
+      );
+      return;
+    }
+    setState(() => _periodBusy = true);
     final ok = await messController.startNewPeriod(mess.id);
+    if (mounted) setState(() => _periodBusy = false);
+    await _loadPeriodState();
     if (!context.mounted) return;
     showCompactSnackBar(
       context,
@@ -255,28 +327,48 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
               (
                 Icons.lock_outline,
                 'মাস বন্ধ করুন',
-                'যেকোনো দিন বন্ধ করা যাবে, PDF সবার কাছে যাবে',
-                () => _closeMonth(context),
+                _hasOpenPeriod == false
+                    ? 'কোনো চলমান মাস নেই — আগে নতুন মাস শুরু করুন'
+                    : 'যেকোনো দিন বন্ধ করা যাবে, সারসংক্ষেপ চ্যাটে যাবে',
+                _periodBusy || _hasOpenPeriod == false
+                    ? () => showCompactSnackBar(
+                        context,
+                        message:
+                            'কোনো চলমান মাস নেই। আগে নতুন মাস '
+                            'শুরু করুন।',
+                      )
+                    : () => _closeMonth(context),
               ),
             if (isManager)
               (
                 Icons.play_circle_outline,
                 'নতুন মাস শুরু করুন',
-                'আগের সব সদস্য নিয়েই নতুন মাস',
-                () async {
-                  final yes = await showConfirmDialog(
-                    context,
-                    icon: Icons.play_circle_outline,
-                    title: 'নতুন মাস শুরু করবেন?',
-                    detail: mess.name,
-                    warning:
-                        'আগের সব সদস্যই থাকবে। নতুন মাসের হিসাব '
-                        'আজ থেকে শুরু হবে।',
-                    confirmLabel: 'নতুন মাস শুরু করুন',
-                    confirmColor: AppColors.success,
-                  );
-                  if (yes && context.mounted) await _startMonth(context);
-                },
+                _hasOpenPeriod == true
+                    ? 'চলমান মাস বন্ধ না করলে নতুন মাস শুরু হবে না'
+                    : 'আগের সব সদস্য নিয়েই নতুন মাস',
+                _periodBusy || _hasOpenPeriod == true
+                    ? () => showCompactSnackBar(
+                        context,
+                        message:
+                            'চলমান মাস এখনো বন্ধ হয়নি। আগে মাস '
+                            'বন্ধ করুন, তারপর নতুন মাস শুরু করা যাবে।',
+                      )
+                    : () async {
+                        final yes = await showConfirmDialog(
+                          context,
+                          icon: Icons.play_circle_outline,
+                          title: 'নতুন মাস শুরু করবেন?',
+                          detail: mess.name,
+                          warning:
+                              'আগের সব সদস্যই থাকবে। নতুন মাসের হিসাব '
+                              'আজ থেকে শুরু হবে।',
+                          confirmLabel: 'নতুন মাস শুরু করুন',
+                          confirmColor: AppColors.success,
+                        );
+                        if (yes && context.mounted) {
+                          await _startMonth(context);
+                        }
+                      },
               ),
           ]),
         ],
@@ -375,8 +467,9 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                           child: SizedBox(
                             height: 50,
                             child: FilledButton.icon(
-                              onPressed: () =>
-                                  _decideMeal(context, request, true),
+                              onPressed: _deciding.contains(request.id)
+                                  ? null
+                                  : () => _decideMeal(context, request, true),
                               style: FilledButton.styleFrom(
                                 backgroundColor: AppColors.success,
                                 foregroundColor: Colors.white,
@@ -409,8 +502,9 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                           child: SizedBox(
                             height: 50,
                             child: OutlinedButton.icon(
-                              onPressed: () =>
-                                  _decideMeal(context, request, false),
+                              onPressed: _deciding.contains(request.id)
+                                  ? null
+                                  : () => _decideMeal(context, request, false),
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: AppColors.error,
                                 backgroundColor: AppColors.errorSoft,
@@ -466,12 +560,14 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
       confirmLabel: approve ? 'অনুমোদন করুন' : 'বাতিল করুন',
       confirmColor: approve ? AppColors.success : AppColors.error,
     );
-    if (!yes) return;
+    if (!yes || _deciding.contains(request.id)) return;
+    setState(() => _deciding.add(request.id));
     final ok = await messController.decideMealRequest(
       mess.id,
       request.id,
       approve,
     );
+    if (mounted) setState(() => _deciding.remove(request.id));
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -513,75 +609,84 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
           ),
         ),
         for (var i = 0; i < items.length; i++)
-          Container(
-            margin: const EdgeInsets.only(bottom: 10),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(22),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x0D292524),
-                  blurRadius: 12,
-                  offset: Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
+          Opacity(
+            // Blocked month actions look disabled; tapping
+            // still explains why (snackbar from the item).
+            opacity:
+                items[i].$3.contains('বন্ধ না করলে') ||
+                    items[i].$3.startsWith('কোনো চলমান মাস নেই')
+                ? 0.45
+                : 1,
+            child: Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              decoration: BoxDecoration(
+                color: Colors.white,
                 borderRadius: BorderRadius.circular(22),
-                onTap: items[i].$4,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x0D292524),
+                    blurRadius: 12,
+                    offset: Offset(0, 4),
                   ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 46,
-                        height: 46,
-                        decoration: BoxDecoration(
-                          color: colors[i % colors.length],
-                          shape: BoxShape.circle,
+                ],
+              ),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(22),
+                  onTap: items[i].$4,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 46,
+                          height: 46,
+                          decoration: BoxDecoration(
+                            color: colors[i % colors.length],
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            items[i].$1,
+                            size: 22,
+                            color: AppColors.textPrimary,
+                          ),
                         ),
-                        child: Icon(
-                          items[i].$1,
-                          size: 22,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(width: 15),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              items[i].$2,
-                              style: const TextStyle(
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.w700,
+                        const SizedBox(width: 15),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                items[i].$2,
+                                style: const TextStyle(
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              items[i].$3,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                color: AppColors.textBlack,
+                              const SizedBox(height: 2),
+                              Text(
+                                items[i].$3,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  color: AppColors.textBlack,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                      const Icon(
-                        Icons.chevron_right,
-                        size: 21,
-                        color: AppColors.textBlack,
-                      ),
-                    ],
+                        const Icon(
+                          Icons.chevron_right,
+                          size: 21,
+                          color: AppColors.textBlack,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

@@ -154,7 +154,16 @@ void main() {
             name: 'mess mela',
             myRole: MessRole.manager,
           ),
-          accountsController: AccountsController(MockAccountsRepository()),
+          accountsController: AccountsController(
+            MockAccountsRepository()
+              ..periodsValue = [
+                AccountingPeriod(
+                  id: 'p1',
+                  startDate: DateTime(2026, 12, 1),
+                  status: 'open',
+                ),
+              ],
+          ),
           messController: messController,
         ),
       ),
@@ -163,6 +172,19 @@ void main() {
     await tester.scrollUntilVisible(find.text('মাস বন্ধ করুন'), 200);
     expect(find.text('মাস বন্ধ করুন'), findsOneWidget);
     expect(find.text('নতুন মাস শুরু করুন'), findsOneWidget);
+    // Open month blocks new month, with the reason on the item.
+    expect(
+      find.text('চলমান মাস বন্ধ না করলে নতুন মাস শুরু হবে না'),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(find.text('নতুন মাস শুরু করুন'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('নতুন মাস শুরু করুন'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('চলমান মাস এখনো বন্ধ হয়নি'), findsOneWidget);
+    expect(repo.startPeriodCalls, 0);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
     // Close flow asks confirmation first.
     await tester.ensureVisible(find.text('মাস বন্ধ করুন'));
     await tester.pumpAndSettle();

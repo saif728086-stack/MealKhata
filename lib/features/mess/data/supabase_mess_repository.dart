@@ -676,6 +676,21 @@ class SupabaseMessRepository implements MessRepository {
       _rpcVoid('start_new_period', {'p_mess_id': messId});
 
   @override
+  Future<void> postChatMessage(String messId, String body) async {
+    try {
+      await _client.from('mess_messages').insert({
+        'mess_id': messId,
+        'user_id': _client.auth.currentUser!.id,
+        'body': body,
+      });
+    } on PostgrestException catch (error) {
+      throw _mapError(error);
+    } catch (error) {
+      throw MessFailure(friendlyErrorMessage(error));
+    }
+  }
+
+  @override
   Future<void> claimOfflineMemberships() async {
     try {
       await _client.rpc<dynamic>('claim_offline_memberships');

@@ -550,43 +550,58 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
           style: TextStyle(color: AppColors.textBlack),
         );
       }
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('সকাল : ${formatAmount(meal.breakfast)}'),
-          Text('দুপুর: ${formatAmount(meal.lunch)}'),
-          Text('রাত: ${formatAmount(meal.dinner)}'),
-          Text(
-            'মোট :${formatAmount(meal.total)}',
-            style: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-          if (_canEdit)
-            InkWell(
-              onTap: () async {
-                await Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => AddEntryScreen(
-                      kind: EntryKind.meal,
-                      mess: widget.mess,
-                      accountsController: widget.accountsController,
-                      messController: widget.messController,
-                      initialDate: date,
+      return InkWell(
+        onTap: () => showEntryDetailSheet(
+          context,
+          title: meal.name.isEmpty ? 'মিলের বিবরণ' : '${meal.name}-এর মিল',
+          icon: Icons.restaurant_outlined,
+          rows: [
+            if (meal.name.isNotEmpty) (label: 'নাম', value: meal.name),
+            (label: 'তারিখ', value: _dateBn(date)),
+            (label: 'সকালের মিল', value: formatAmount(meal.breakfast)),
+            (label: 'দুপুরের মিল', value: formatAmount(meal.lunch)),
+            (label: 'রাতের মিল', value: formatAmount(meal.dinner)),
+            (label: 'মোট মিল', value: formatAmount(meal.total)),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('সকাল : ${formatAmount(meal.breakfast)}'),
+            Text('দুপুর: ${formatAmount(meal.lunch)}'),
+            Text('রাত: ${formatAmount(meal.dinner)}'),
+            Text(
+              'মোট :${formatAmount(meal.total)}',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            if (_canEdit)
+              InkWell(
+                onTap: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => AddEntryScreen(
+                        kind: EntryKind.meal,
+                        mess: widget.mess,
+                        accountsController: widget.accountsController,
+                        messController: widget.messController,
+                        initialDate: date,
+                      ),
                     ),
+                  );
+                  if (mounted) _reload();
+                },
+                child: const SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: Icon(
+                    Icons.edit_outlined,
+                    size: 20,
+                    color: AppColors.primaryDark,
                   ),
-                );
-                if (mounted) _reload();
-              },
-              child: const SizedBox(
-                width: 48,
-                height: 48,
-                child: Icon(
-                  Icons.edit_outlined,
-                  size: 20,
-                  color: AppColors.primaryDark,
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       );
     }
 
@@ -690,13 +705,13 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
   Widget _card({
     required DateTime date,
     required List<Widget> lines,
+    required VoidCallback onTap,
     VoidCallback? onEdit,
     VoidCallback? onDelete,
     VoidCallback? onEye,
   }) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
@@ -709,47 +724,58 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
           ),
         ],
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _dateCircle(date),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: lines,
-            ),
-          ),
-          if (_canEdit || onEye != null)
-            Column(
               children: [
-                if (_canEdit && onEdit != null)
-                  IconButton(
-                    icon: const Icon(
-                      Icons.edit_outlined,
-                      color: AppColors.primaryDark,
-                    ),
-                    onPressed: onEdit,
+                _dateCircle(date),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: lines,
                   ),
-                if (onEye != null)
-                  IconButton(
-                    icon: const Icon(
-                      Icons.visibility_outlined,
-                      color: AppColors.primaryDark,
-                    ),
-                    onPressed: onEye,
-                  ),
-                if (_canEdit && onDelete != null)
-                  IconButton(
-                    icon: const Icon(
-                      Icons.delete_outline,
-                      color: AppColors.error,
-                    ),
-                    onPressed: onDelete,
+                ),
+                if (_canEdit || onEye != null)
+                  Column(
+                    children: [
+                      if (_canEdit && onEdit != null)
+                        IconButton(
+                          icon: const Icon(
+                            Icons.edit_outlined,
+                            color: AppColors.primaryDark,
+                          ),
+                          onPressed: onEdit,
+                        ),
+                      if (onEye != null)
+                        IconButton(
+                          icon: const Icon(
+                            Icons.visibility_outlined,
+                            color: AppColors.primaryDark,
+                          ),
+                          onPressed: onEye,
+                        ),
+                      if (_canEdit && onDelete != null)
+                        IconButton(
+                          icon: const Icon(
+                            Icons.delete_outline,
+                            color: AppColors.error,
+                          ),
+                          onPressed: onDelete,
+                        ),
+                    ],
                   ),
               ],
             ),
-        ],
+          ),
+        ),
       ),
     );
   }
@@ -785,6 +811,20 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
               if (entry.note != null && entry.note!.isNotEmpty)
                 _line(entry.note!),
             ],
+            onTap: () => showEntryDetailSheet(
+              context,
+              title: 'জমা টাকার বিবরণ',
+              icon: Icons.savings_outlined,
+              rows: [
+                (label: 'নাম', value: entry.name),
+                (
+                  label: 'টাকার পরিমাণ',
+                  value: '${formatAmount(entry.amount)} ৳',
+                ),
+                (label: 'তারিখ', value: _dateBn(entry.date)),
+                (label: 'নোট', value: entry.note ?? ''),
+              ],
+            ),
             onEdit: () => _editAmount('deposits', entry.id, entry.amount),
             onDelete: () => _delete(
               'deposits',
@@ -817,6 +857,20 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
               _line('বাজারকারী: ${entry.buyerName}'),
               _line('তারিখ: ${_dateBn(entry.date)}'),
             ],
+            onTap: () => showEntryDetailSheet(
+              context,
+              title: 'বাজারের বিবরণ',
+              icon: Icons.shopping_basket_outlined,
+              rows: [
+                (
+                  label: 'খরচের পরিমাণ',
+                  value: '${formatAmount(entry.amount)} ৳',
+                ),
+                (label: 'বাজার তালিকা', value: entry.note ?? ''),
+                (label: 'বাজারকারী', value: entry.buyerName),
+                (label: 'তারিখ', value: _dateBn(entry.date)),
+              ],
+            ),
             onEdit: () => _editAmount('bazar_entries', entry.id, entry.amount),
             onDelete: () => _delete(
               'bazar_entries',
@@ -856,6 +910,31 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
                 bold: true,
               ),
             ],
+            onTap: () => showEntryDetailSheet(
+              context,
+              title: single ? 'একক খরচের বিবরণ' : 'যৌথ খরচের বিবরণ',
+              icon: Icons.receipt_long_outlined,
+              rows: [
+                (
+                  label: 'সর্বমোট খরচ',
+                  value: '${formatAmount(entry.amount)} ৳',
+                ),
+                (label: 'খরচের বিবরণ', value: entry.category),
+                (label: 'তারিখ', value: _dateBn(entry.date)),
+                (
+                  label: single ? 'কার নামে উঠেছে' : 'যাদের মধ্যে ভাগ হয়েছে',
+                  value: entry.shareNames.isEmpty
+                      ? 'সব সদস্য'
+                      : entry.shareNames.join(', '),
+                ),
+                if (!single)
+                  (
+                    label: 'জনপ্রতি ভাগ',
+                    value:
+                        '${formatAmount(entry.amount / (entry.shareUserIds.isEmpty ? (memberCount == 0 ? 1 : memberCount) : entry.shareUserIds.length))} ৳',
+                  ),
+              ],
+            ),
             onEdit: () => _editAmount('expenses', entry.id, entry.amount),
             onDelete: () => _delete(
               'expenses',

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes/app_routes.dart';
@@ -47,29 +49,33 @@ class _CreateMessScreenState extends State<CreateMessScreen> {
     );
     if (success && mounted) {
       final mess = widget.controller.resultMess;
-      await showAppDialog<void>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('মেস তৈরি হয়েছে'),
-          content: Text(
-            mess?.code == null
-                ? 'আপনার মেস তৈরি হয়ে গেছে।'
-                : 'মেস কোড: ${mess!.code}\n'
-                      'এই কোড দিয়ে অন্যরা মেসে যোগ দিতে পারবে।',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('ঠিক আছে'),
+      unawaited(
+        showAppDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('মেস তৈরি হয়েছে'),
+            content: Text(
+              mess?.code == null
+                  ? 'আপনার মেস তৈরি হয়ে গেছে।'
+                  : 'মেস কোড: ${mess!.code}\n'
+                        'এই কোড দিয়ে অন্যরা মেসে যোগ দিতে পারবে।',
             ),
-          ],
-        ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('ঠিক আছে'),
+              ),
+            ],
+          ),
+        ).then((_) {
+          if (mounted) {
+            Navigator.of(context).pushNamedAndRemoveUntil(
+              AppRoutes.myMess,
+              (route) => route.isFirst,
+            );
+          }
+        }),
       );
-      if (mounted) {
-        Navigator.of(
-          context,
-        ).pushNamedAndRemoveUntil(AppRoutes.myMess, (route) => route.isFirst);
-      }
     }
   }
 

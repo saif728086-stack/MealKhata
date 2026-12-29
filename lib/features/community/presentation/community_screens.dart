@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../core/network_error.dart';
+import '../../../core/utils/amount_format.dart';
 import '../../../core/utils/bangla_date.dart';
 import '../../../core/retry.dart';
 import '../../../core/widgets/widgets.dart';
@@ -194,11 +195,11 @@ class _ChatInputBarState extends State<ChatInputBar> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 SizedBox(
-                  height: 38,
+                  height: 30,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     itemCount: _chatEmojis.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 6),
+                    separatorBuilder: (_, _) => const SizedBox(width: 5),
                     itemBuilder: (context, i) {
                       final emoji = _chatEmojis[i];
                       return Material(
@@ -213,12 +214,12 @@ class _ChatInputBarState extends State<ChatInputBar> {
                             _focusNode.requestFocus();
                           },
                           child: SizedBox(
-                            width: 38,
-                            height: 38,
+                            width: 30,
+                            height: 30,
                             child: Center(
                               child: Text(
                                 emoji,
-                                style: const TextStyle(fontSize: 19),
+                                style: const TextStyle(fontSize: 16),
                               ),
                             ),
                           ),
@@ -227,7 +228,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
                     },
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 7),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
@@ -287,11 +288,13 @@ class _ChatInputBarState extends State<ChatInputBar> {
                     ),
                     const SizedBox(width: 8),
                     Material(
+                      // Always solid orange; empty text only
+                      // dims it, never washes it out.
                       color: canSend
-                          ? AppColors.primary
-                          : AppColors.primaryLight,
+                          ? AppColors.primaryDark
+                          : AppColors.primary.withValues(alpha: 0.55),
                       shape: const CircleBorder(),
-                      elevation: canSend ? 2 : 0,
+                      elevation: 3,
                       shadowColor: const Color(0x33F97316),
                       child: InkWell(
                         customBorder: const CircleBorder(),
@@ -338,6 +341,12 @@ class _ChatScreenState extends State<ChatScreen> {
   final _input = TextEditingController();
   List<dynamic> _rows = [];
   Map<String, String> _nameMap = {};
+
+  /// Reactions by message id: [{user_id, emoji}, ...].
+  /// Empty until migration 00017 runs (load fails soft).
+  Map<String, List<dynamic>> _reactions = {};
+  dynamic _replyTo;
+  bool _reacting = false;
   bool _loading = true;
   String? _errorMessage;
 
@@ -358,10 +367,23 @@ class _ChatScreenState extends State<ChatScreen> {
             .limit(100),
       );
       final names = await _names(rows, 'user_id');
+      var reactions = <String, List<dynamic>>{};
+      try {
+        final reactionRows = await _db
+            .from('mess_message_reactions')
+            .select('message_id, user_id, emoji')
+            .eq('mess_id', widget.mess.id);
+        for (final r in reactionRows) {
+          reactions.putIfAbsent(r['message_id'] as String, () => []).add(r);
+        }
+      } catch (_) {
+        reactions = {};
+      }
       if (mounted) {
         setState(() {
           _rows = rows;
           _nameMap = names;
+          _reactions = reactions;
           _loading = false;
           _errorMessage = null;
         });
@@ -387,8 +409,10 @@ class _ChatScreenState extends State<ChatScreen> {
         'mess_id': widget.mess.id,
         'user_id': _db.auth.currentUser!.id,
         'body': body,
+        if (_replyTo != null) 'reply_to_id': _replyTo['id'],
       });
       _input.clear();
+      _replyTo = null;
       await _load();
     } catch (error) {
       if (mounted) {
@@ -403,6 +427,136 @@ class _ChatScreenState extends State<ChatScreen> {
     } finally {
       if (mounted) setState(() => _sending = false);
     }
+  }
+
+  dynamic _quoted(dynamic row) {
+    final replyId = row['reply_to_id'];
+    if (replyId == null) return null;
+    for (final r in _rows) {
+      if (r['id'] == replyId) return r;
+    }
+    return null;
+  }
+
+  Future<void> _toggleReaction(dynamic row, String emoji) async {
+    if (_reacting) return;
+    final myId = _db.auth.currentUser?.id;
+    if (myId == null) return;
+    final mine = (_reactions[row['id']] ?? const [])
+        .where((r) => r['user_id'] == myId)
+        .toList();
+    setState(() => _reacting = true);
+    try {
+      if (mine.isNotEmpty && mine.first['emoji'] == emoji) {
+        await _db
+            .from('mess_message_reactions')
+            .delete()
+            .eq('message_id', row['id'])
+            .eq('user_id', myId);
+      } else {
+        await _db.from('mess_message_reactions').upsert({
+          'message_id': row['id'],
+          'mess_id': widget.mess.id,
+          'user_id': myId,
+          'emoji': emoji,
+        });
+      }
+      await _load();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Reaction দেওয়া যায়নি। database update বাকি থাকতে পারে।',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _reacting = false);
+    }
+  }
+
+  void _showMessageActions(dynamic row, String name) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.background,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                name,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.primaryDark,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                row['body'] as String? ?? '',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: AppColors.textBlack),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  for (final emoji in const [
+                    '❤️',
+                    '😂',
+                    '😮',
+                    '😢',
+                    '👍',
+                    '🙏',
+                  ])
+                    InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        _toggleReaction(row, emoji);
+                      },
+                      child: Container(
+                        width: 48,
+                        height: 48,
+                        decoration: const BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          emoji,
+                          style: const TextStyle(fontSize: 24),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () {
+                    Navigator.pop(sheetContext);
+                    setState(() => _replyTo = row);
+                  },
+                  icon: const Icon(Icons.reply_rounded),
+                  label: const Text('Reply করুন'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -459,7 +613,7 @@ class _ChatScreenState extends State<ChatScreen> {
     );
     return Container(
       padding: const EdgeInsets.fromLTRB(13, 9, 13, 7),
-      constraints: BoxConstraints(maxWidth: width * (mine ? 0.76 : 0.68)),
+      constraints: BoxConstraints(maxWidth: width * (mine ? 0.72 : 0.64)),
       decoration: BoxDecoration(
         color: mine ? null : Colors.white,
         gradient: mine
@@ -479,46 +633,104 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (!mine && firstOfGroup) ...[
+      // IntrinsicWidth: bubble hugs its text instead of
+      // stretching to the max width (the time Align did that).
+      child: IntrinsicWidth(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!mine && firstOfGroup) ...[
+              Text(
+                name,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: _chatNameColor(name),
+                ),
+              ),
+              const SizedBox(height: 2),
+            ],
+            if (row['reply_to_id'] != null) ...[
+              Container(
+                padding: const EdgeInsets.fromLTRB(9, 6, 9, 6),
+                decoration: BoxDecoration(
+                  color: mine
+                      ? Colors.white.withValues(alpha: 0.22)
+                      : AppColors.primarySoft,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border(
+                    left: BorderSide(
+                      color: mine ? Colors.white : AppColors.primary,
+                      width: 3,
+                    ),
+                  ),
+                ),
+                child: Builder(
+                  builder: (context) {
+                    final quoted = _quoted(row);
+                    final quotedName = quoted == null
+                        ? ''
+                        : (_nameMap[quoted['user_id']] ?? 'সদস্য');
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (quotedName.isNotEmpty)
+                          Text(
+                            quotedName,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: mine
+                                  ? Colors.white
+                                  : AppColors.primaryDark,
+                            ),
+                          ),
+                        Text(
+                          quoted?['body'] as String? ?? 'আগের মেসেজ',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: mine
+                                ? Colors.white.withValues(alpha: 0.92)
+                                : AppColors.textBlack,
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 6),
+            ],
             Text(
-              name,
+              row['body'] as String? ?? '',
               style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w800,
-                color: _chatNameColor(name),
+                fontSize: 15.5,
+                height: 1.35,
+                color: mine ? Colors.white : AppColors.textBlack,
               ),
             ),
-            const SizedBox(height: 2),
-          ],
-          Text(
-            row['body'] as String? ?? '',
-            style: TextStyle(
-              fontSize: 15.5,
-              height: 1.35,
-              color: mine ? Colors.white : AppColors.textBlack,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: 2, left: 24),
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: Text(
-                _chatClock(row['created_at']),
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w600,
-                  color: mine
-                      ? Colors.white.withValues(alpha: 0.88)
-                      : AppColors.textSecondary,
+            Padding(
+              padding: const EdgeInsets.only(top: 2, left: 24),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: Text(
+                  _chatClock(row['created_at']),
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: mine
+                        ? Colors.white.withValues(alpha: 0.88)
+                        : AppColors.textSecondary,
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -543,30 +755,100 @@ class _ChatScreenState extends State<ChatScreen> {
     final showSeparator =
         day != null && (older == null || _chatDay(older['created_at']) != day);
 
-    final bubble = _bubble(
-      context,
-      row: row,
-      mine: mine,
-      name: name,
-      firstOfGroup: firstOfGroup,
-      lastOfGroup: lastOfGroup,
+    final reactions = _reactions[row['id']] ?? const [];
+    final reactionCounts = <String, int>{};
+    for (final r in reactions) {
+      final emoji = r['emoji'] as String? ?? '';
+      if (emoji.isNotEmpty) {
+        reactionCounts[emoji] = (reactionCounts[emoji] ?? 0) + 1;
+      }
+    }
+    final bubble = Column(
+      crossAxisAlignment: mine
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GestureDetector(
+          onLongPress: () => _showMessageActions(row, name),
+          onHorizontalDragEnd: (details) {
+            if ((details.primaryVelocity ?? 0).abs() > 250) {
+              setState(() => _replyTo = row);
+            }
+          },
+          child: _bubble(
+            context,
+            row: row,
+            mine: mine,
+            name: name,
+            firstOfGroup: firstOfGroup,
+            lastOfGroup: lastOfGroup,
+          ),
+        ),
+        if (reactionCounts.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 3),
+            child: Wrap(
+              spacing: 4,
+              children: [
+                for (final entry in reactionCounts.entries)
+                  InkWell(
+                    borderRadius: BorderRadius.circular(999),
+                    onTap: () => _toggleReaction(row, entry.key),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Text(
+                        entry.value > 1
+                            ? '${entry.key} ${entry.value}'
+                            : entry.key,
+                        style: const TextStyle(fontSize: 12.5),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+      ],
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (showSeparator) _dateSeparator(day),
         Padding(
-          padding: EdgeInsets.only(bottom: lastOfGroup ? 12 : 3),
+          padding: EdgeInsets.only(bottom: lastOfGroup ? 11 : 2),
           child: mine
               ? Align(alignment: Alignment.centerRight, child: bubble)
               : Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     if (lastOfGroup)
-                      UserAvatar(name: name, radius: 16)
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 2),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x1A292524),
+                              blurRadius: 6,
+                              offset: Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: UserAvatar(name: name, radius: 15),
+                      )
                     else
-                      const SizedBox(width: 32),
-                    const SizedBox(width: 8),
+                      const SizedBox(width: 34),
+                    const SizedBox(width: 7),
                     Flexible(child: bubble),
                   ],
                 ),
@@ -693,10 +975,58 @@ class _ChatScreenState extends State<ChatScreen> {
           IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
         ],
       ),
-      bottomNavigationBar: ChatInputBar(
-        controller: _input,
-        onSend: _send,
-        sending: _sending,
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_replyTo != null)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+              decoration: const BoxDecoration(
+                color: AppColors.primarySoft,
+                border: Border(
+                  top: BorderSide(color: AppColors.border),
+                  left: BorderSide(color: AppColors.primary, width: 4),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '${_nameMap[_replyTo['user_id']] ?? 'সদস্য'}'
+                          '-কে Reply',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.primaryDark,
+                          ),
+                        ),
+                        Text(
+                          _replyTo['body'] as String? ?? '',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: AppColors.textBlack,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                    tooltip: 'Reply বাদ দিন',
+                    onPressed: () => setState(() => _replyTo = null),
+                  ),
+                ],
+              ),
+            ),
+          ChatInputBar(controller: _input, onSend: _send, sending: _sending),
+        ],
       ),
       body: DecoratedBox(
         decoration: const BoxDecoration(
@@ -733,7 +1063,7 @@ class _ChatScreenState extends State<ChatScreen> {
               : ListView.builder(
                   key: const PageStorageKey('chat'),
                   reverse: true,
-                  padding: const EdgeInsets.fromLTRB(14, 16, 14, 8),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
                   itemCount: _rows.length,
                   itemBuilder: (context, i) => _messageItem(context, i, myId),
                 ),
@@ -743,9 +1073,98 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 }
 
+/// Assign-duty amount dialog: টাকা নিয়ে যাবে. Empty is valid
+/// (duty without an amount); invalid input stays in the dialog
+/// with an error instead of silently assigning without amount.
+/// Pops `(amount, true)`, or null on cancel.
+class _DutyAmountDialog extends StatefulWidget {
+  const _DutyAmountDialog({required this.memberName, required this.date});
+
+  final String memberName;
+  final DateTime date;
+
+  @override
+  State<_DutyAmountDialog> createState() => _DutyAmountDialogState();
+}
+
+class _DutyAmountDialogState extends State<_DutyAmountDialog> {
+  final _controller = TextEditingController();
+  String? _errorText;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final (amount, valid) = BazarDuty.parseAmountInput(_controller.text);
+    if (!valid) {
+      setState(() => _errorText = 'সঠিক পরিমাণ দিন');
+      return;
+    }
+    Navigator.pop(context, (amount, true));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('টাকা নিয়ে যাবে'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${widget.memberName} — ${formatBanglaDate(widget.date)}',
+            style: const TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'[0-9০-৯.,]')),
+            ],
+            decoration: InputDecoration(
+              labelText: 'টাকা নিয়ে যাবে',
+              suffixText: 'টাকা',
+              helperText:
+                  'অনুমোদনের পর এই টাকা বাজার খরচে যোগ হবে। '
+                  'খালি রাখা যাবে।',
+              helperMaxLines: 2,
+              errorText: _errorText,
+            ),
+            onChanged: (_) {
+              if (_errorText != null) {
+                setState(() => _errorText = null);
+              }
+            },
+            onSubmitted: (_) => _submit(),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('বাতিল'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('ডিউটি দিন')),
+      ],
+    );
+  }
+}
+
 /// Bazar duty schedule; manager assigns, everyone reads.
-/// The assignee taps `বাজার হয়েছে` to ask for confirmation,
-/// a manager approves/rejects the pending request, and the
+/// Assigning asks টাকা নিয়ে যাবে (optional amount saved to
+/// `bazar_amount`, shown on the card). The assignee taps
+/// `বাজার হয়েছে` to ask for confirmation, a manager
+/// approves/rejects the pending request — approving adds the
+/// amount once as a bazar entry for the assignee — and the
 /// status (অপেক্ষমাণ/সম্পন্ন/বাতিল) shows on every card.
 /// Notifications are inserted by the database trigger on the
 /// status change (clients cannot write `mess_notifications`).
@@ -764,6 +1183,7 @@ class DutyScreen extends StatefulWidget {
 class _DutyScreenState extends State<DutyScreen> {
   List<dynamic> _rows = [];
   Map<String, String> _nameMap = {};
+
   bool _loading = true;
   String? _errorMessage;
 
@@ -774,6 +1194,10 @@ class _DutyScreenState extends State<DutyScreen> {
 
   /// Duty id with an action in flight (buttons disabled).
   String? _actingId;
+
+  /// Assign flow in flight: a double FAB tap must not open
+  /// two member/date/amount pickers or insert twice.
+  bool _adding = false;
 
   final _accounts = const SupabaseAccountsRepository();
 
@@ -795,6 +1219,17 @@ class _DutyScreenState extends State<DutyScreen> {
             text.contains('does not exist'));
   }
 
+  bool _isMissingAmountColumn(Object error) {
+    final text = error.toString();
+    return text.contains('bazar_amount') &&
+        (text.contains('PGRST204') ||
+            text.contains('42703') ||
+            text.contains('Could not find') ||
+            text.contains('does not exist'));
+  }
+
+  double? _amountOf(dynamic row) => (row['bazar_amount'] as num?)?.toDouble();
+
   Future<void> _load() async {
     if (mounted) {
       setState(() {
@@ -810,14 +1245,9 @@ class _DutyScreenState extends State<DutyScreen> {
           .subtract(const Duration(days: 7))
           .toIso8601String()
           .substring(0, 10);
-      Future<List<dynamic>> query(bool withStatus) => _db
+      Future<List<dynamic>> query(String columns) => _db
           .from('bazar_duties')
-          .select(
-            withStatus
-                ? 'id, mess_id, user_id, duty_date, note, status, '
-                      'confirm_requested_at, decided_at'
-                : 'id, mess_id, user_id, duty_date, note',
-          )
+          .select(columns)
           .eq('mess_id', widget.mess.id)
           .gte('duty_date', from)
           .order('duty_date')
@@ -825,11 +1255,30 @@ class _DutyScreenState extends State<DutyScreen> {
       List<dynamic> rows;
       var supported = true;
       try {
-        rows = await withRetry(() => query(true));
+        rows = await withRetry(
+          () => query(
+            'id, mess_id, user_id, duty_date, note, status, '
+            'confirm_requested_at, decided_at, bazar_amount',
+          ),
+        );
       } catch (error) {
-        if (!_isMissingStatusColumn(error)) rethrow;
-        supported = false;
-        rows = await withRetry(() => query(false));
+        if (_isMissingAmountColumn(error)) {
+          // Amount column not live yet: duties still list,
+          // just without টাকা নিয়ে যাবে.
+          rows = await withRetry(
+            () => query(
+              'id, mess_id, user_id, duty_date, note, status, '
+              'confirm_requested_at, decided_at',
+            ),
+          );
+        } else if (_isMissingStatusColumn(error)) {
+          supported = false;
+          rows = await withRetry(
+            () => query('id, mess_id, user_id, duty_date, note'),
+          );
+        } else {
+          rethrow;
+        }
       }
       final today = DateTime.now().toIso8601String().substring(0, 10);
       rows = rows
@@ -930,78 +1379,101 @@ class _DutyScreenState extends State<DutyScreen> {
     );
   }
 
-  Future<void> _add() async {
-    await widget.messController.loadMembers(widget.mess.id);
-    if (!mounted) return;
-    final members = widget.messController.members;
-    final picked = await showModalBottomSheet<MessMember>(
+  /// টাকা নিয়ে যাবে dialog. Returns `(amount, true)` to
+  /// assign (amount null = no amount set), or null when the
+  /// manager cancels.
+  Future<(double?, bool)?> _askAmount(MessMember member, DateTime date) {
+    return showDialog<(double?, bool)>(
       context: context,
-      isScrollControlled: true,
-      builder: (context) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(context).size.height * 0.7,
-          ),
-          child: ListView(
-            shrinkWrap: true,
-            children: [
-              const Padding(
-                padding: EdgeInsets.all(16),
-                child: Text(
-                  'কার বাজার ডিউটি?',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-                ),
-              ),
-              for (final member in members)
-                ListTile(
-                  leading: UserAvatar(name: member.name, radius: 20),
-                  title: Text(member.name),
-                  subtitle: Text(
-                    member.role == MessRole.manager ? 'ম্যানেজার' : 'সদস্য',
-                  ),
-                  onTap: () => Navigator.pop(context, member),
-                ),
-              if (members.isEmpty)
+      builder: (context) =>
+          _DutyAmountDialog(memberName: member.name, date: date),
+    );
+  }
+
+  Future<void> _add() async {
+    if (_adding) return;
+    setState(() => _adding = true);
+    try {
+      await widget.messController.loadMembers(widget.mess.id);
+      if (!mounted) return;
+      final members = widget.messController.members;
+      final picked = await showModalBottomSheet<MessMember>(
+        context: context,
+        isScrollControlled: true,
+        builder: (context) => SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(context).size.height * 0.7,
+            ),
+            child: ListView(
+              shrinkWrap: true,
+              children: [
                 const Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Text('কোনো সদস্য নেই', textAlign: TextAlign.center),
+                  padding: EdgeInsets.all(16),
+                  child: Text(
+                    'কার বাজার ডিউটি?',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                  ),
                 ),
-            ],
+                for (final member in members)
+                  ListTile(
+                    leading: UserAvatar(name: member.name, radius: 20),
+                    title: Text(member.name),
+                    subtitle: Text(
+                      member.role == MessRole.manager ? 'ম্যানেজার' : 'সদস্য',
+                    ),
+                    onTap: () => Navigator.pop(context, member),
+                  ),
+                if (members.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text('কোনো সদস্য নেই', textAlign: TextAlign.center),
+                  ),
+              ],
+            ),
           ),
         ),
-      ),
-    );
-    if (picked == null || !mounted) return;
-    final date = await showDatePicker(
-      context: context,
-      helpText: 'তারিখ সিলেক্ট করুন',
-      cancelText: 'বাতিল',
-      confirmText: 'ঠিক আছে',
-      initialDate: DateTime.now(),
-      firstDate: DateTime.now().subtract(const Duration(days: 1)),
-      lastDate: DateTime.now().add(const Duration(days: 90)),
-    );
-    if (date == null) return;
-    try {
-      await _db.from('bazar_duties').insert({
-        'mess_id': widget.mess.id,
-        'user_id': picked.id,
-        'duty_date': date.toIso8601String().substring(0, 10),
-      });
-      await _load();
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              friendlyErrorMessage(
-                error,
-                fallback: 'ডিউটি দেওয়া যায়নি (আগেই আছে?)',
-              ),
-            ),
+      );
+      if (picked == null || !mounted) return;
+      final date = await showDatePicker(
+        context: context,
+        helpText: 'তারিখ সিলেক্ট করুন',
+        cancelText: 'বাতিল',
+        confirmText: 'ঠিক আছে',
+        initialDate: DateTime.now(),
+        firstDate: DateTime.now().subtract(const Duration(days: 1)),
+        lastDate: DateTime.now().add(const Duration(days: 90)),
+      );
+      if (date == null || !mounted) return;
+      final asked = await _askAmount(picked, date);
+      if (asked == null || !mounted) return;
+      final (amount, _) = asked;
+      try {
+        await _accounts.assignBazarDuty(
+          messId: widget.mess.id,
+          userId: picked.id,
+          date: date,
+          amount: amount,
+        );
+        _snack(
+          amount != null
+              ? 'ডিউটি দেওয়া হয়েছে — টাকা নিয়ে যাবে '
+                    '${formatAmount(amount)} টাকা'
+              : 'ডিউটি দেওয়া হয়েছে',
+        );
+        await _load();
+      } on AccountsFailure catch (failure) {
+        _snack(failure.message);
+      } catch (error) {
+        _snack(
+          friendlyErrorMessage(
+            error,
+            fallback: 'ডিউটি দেওয়া যায়নি (আগেই আছে?)',
           ),
         );
       }
+    } finally {
+      if (mounted) setState(() => _adding = false);
     }
   }
 
@@ -1012,7 +1484,7 @@ class _DutyScreenState extends State<DutyScreen> {
       appBar: AppBar(title: const Text('বাজার ডিউটি')),
       floatingActionButton: isManager
           ? FloatingActionButton.extended(
-              onPressed: _add,
+              onPressed: _adding ? null : _add,
               icon: const Icon(Icons.add),
               label: const Text('ডিউটি দিন'),
             )
@@ -1076,6 +1548,8 @@ class _DutyScreenState extends State<DutyScreen> {
                 final dutyDue =
                     (row['duty_date'] as String).compareTo(today) <= 0;
                 final acting = _actingId == row['id'];
+                final busy = _actingId != null;
+                final amount = _amountOf(row);
                 final canRequest =
                     _confirmSupported &&
                     isMine &&
@@ -1088,7 +1562,6 @@ class _DutyScreenState extends State<DutyScreen> {
                     status == BazarDuty.statusConfirmRequested;
                 return Container(
                   margin: const EdgeInsets.only(bottom: 12),
-                  padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(20),
@@ -1097,185 +1570,264 @@ class _DutyScreenState extends State<DutyScreen> {
                       width: canDecide ? 1.4 : 1,
                     ),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.shopping_basket_outlined,
-                            color: AppColors.primaryDark,
+                  child: Material(
+                    color: Colors.transparent,
+                    borderRadius: BorderRadius.circular(20),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: () => showEntryDetailSheet(
+                        context,
+                        title: 'বাজার ডিউটির বিবরণ',
+                        icon: Icons.shopping_basket_outlined,
+                        rows: [
+                          (
+                            label: 'কার বাজার',
+                            value: _nameMap[row['user_id']] ?? 'সদস্য',
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  isMine
-                                      ? '${_nameMap[row['user_id']] ?? 'সদস্য'} (আপনি)'
-                                      : _nameMap[row['user_id']] ?? 'সদস্য',
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                Text(
-                                  formatBanglaDateText(
-                                    row['duty_date'] as String,
-                                  ),
-                                  style: const TextStyle(
-                                    color: AppColors.textBlack,
-                                  ),
-                                ),
-                              ],
+                          (
+                            label: 'তারিখ',
+                            value: formatBanglaDateText(
+                              row['duty_date'] as String,
                             ),
                           ),
-                          if (_confirmSupported) _statusChip(status),
-                          if (isManager)
-                            IconButton(
-                              icon: const Icon(Icons.delete_outline),
-                              onPressed: () async {
-                                final yes = await showConfirmDialog(
-                                  context,
-                                  icon: Icons.delete_outline,
-                                  iconColor: AppColors.error,
-                                  iconBackground: AppColors.errorSoft,
-                                  title: 'ডিউটি মুছবেন?',
-                                  detail:
-                                      '${_nameMap[row['user_id']] ?? 'সদস্য'} — ${formatBanglaDateText(row['duty_date'] as String)}',
-                                  confirmLabel: 'মুছে ফেলুন',
-                                  confirmColor: AppColors.error,
-                                );
-                                if (!yes) return;
-                                await _db
-                                    .from('bazar_duties')
-                                    .delete()
-                                    .eq('id', row['id']);
-                                await _load();
-                              },
-                            ),
+                          (
+                            label: 'অবস্থা',
+                            value: BazarDuty(
+                              id: '',
+                              userId: '',
+                              date: DateTime.now(),
+                              name: '',
+                              status: status,
+                            ).statusLabel,
+                          ),
+                          (
+                            label: 'টাকার পরিমাণ',
+                            value: amount != null && amount > 0
+                                ? '${formatAmount(amount)} টাকা'
+                                : '',
+                          ),
+                          (label: 'নোট', value: row['note'] as String? ?? ''),
                         ],
                       ),
-                      if (canDecide) ...[
-                        const SizedBox(height: 10),
-                        const Text(
-                          'বাজার হয়েছে বলে জানিয়েছেন। অনুমোদন করবেন?',
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textBlack,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Row(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Expanded(
-                              child: OutlinedButton(
-                                onPressed: acting
-                                    ? null
-                                    : () => _act(
-                                        row,
-                                        () => _accounts.decideBazarDutyConfirm(
-                                          row['id'] as String,
-                                          approve: false,
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.shopping_basket_outlined,
+                                  color: AppColors.primaryDark,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        isMine
+                                            ? '${_nameMap[row['user_id']] ?? 'সদস্য'} (আপনি)'
+                                            : _nameMap[row['user_id']] ??
+                                                  'সদস্য',
+                                        style: const TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w700,
                                         ),
-                                        'বাতিল করা হয়েছে',
                                       ),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: AppColors.error,
-                                  side: const BorderSide(
-                                    color: AppColors.error,
-                                  ),
-                                  minimumSize: const Size(0, 48),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
+                                      Text(
+                                        formatBanglaDateText(
+                                          row['duty_date'] as String,
+                                        ),
+                                        style: const TextStyle(
+                                          color: AppColors.textBlack,
+                                        ),
+                                      ),
+                                      if (amount != null && amount > 0)
+                                        Text(
+                                          status == BazarDuty.statusCompleted
+                                              ? 'বাজার খরচে যোগ হয়েছে: '
+                                                    '${formatAmount(amount)} টাকা'
+                                              : 'টাকা নিয়ে যাবে: '
+                                                    '${formatAmount(amount)} টাকা',
+                                          style: const TextStyle(
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: AppColors.primaryDark,
+                                          ),
+                                        ),
+                                    ],
                                   ),
                                 ),
-                                child: const Text('বাতিল করুন'),
-                              ),
+                                if (_confirmSupported) _statusChip(status),
+                                if (isManager)
+                                  IconButton(
+                                    icon: const Icon(Icons.delete_outline),
+                                    onPressed: busy
+                                        ? null
+                                        : () async {
+                                            if (_actingId != null) return;
+                                            final yes = await showConfirmDialog(
+                                              context,
+                                              icon: Icons.delete_outline,
+                                              iconColor: AppColors.error,
+                                              iconBackground:
+                                                  AppColors.errorSoft,
+                                              title: 'ডিউটি মুছবেন?',
+                                              detail:
+                                                  '${_nameMap[row['user_id']] ?? 'সদস্য'} — ${formatBanglaDateText(row['duty_date'] as String)}',
+                                              confirmLabel: 'মুছে ফেলুন',
+                                              confirmColor: AppColors.error,
+                                            );
+                                            if (!yes) return;
+                                            await _db
+                                                .from('bazar_duties')
+                                                .delete()
+                                                .eq('id', row['id']);
+                                            await _load();
+                                          },
+                                  ),
+                              ],
                             ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: FilledButton(
-                                onPressed: acting
-                                    ? null
-                                    : () => _act(
-                                        row,
-                                        () => _accounts.decideBazarDutyConfirm(
-                                          row['id'] as String,
-                                          approve: true,
+                            if (canDecide) ...[
+                              const SizedBox(height: 10),
+                              Text(
+                                amount != null && amount > 0
+                                    ? 'বাজার হয়েছে বলে জানিয়েছেন। অনুমোদন '
+                                          'করলে ${formatAmount(amount)} টাকা '
+                                          'বাজার খরচে যোগ হবে।'
+                                    : 'বাজার হয়েছে বলে জানিয়েছেন। '
+                                          'অনুমোদন করবেন?',
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textBlack,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: OutlinedButton(
+                                      onPressed: busy
+                                          ? null
+                                          : () => _act(
+                                              row,
+                                              () => _accounts
+                                                  .decideBazarDutyConfirm(
+                                                    row['id'] as String,
+                                                    approve: false,
+                                                  ),
+                                              'বাতিল করা হয়েছে',
+                                            ),
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: AppColors.error,
+                                        side: const BorderSide(
+                                          color: AppColors.error,
                                         ),
-                                        'সম্পন্ন হিসেবে অনুমোদন হয়েছে',
+                                        minimumSize: const Size(0, 48),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            14,
+                                          ),
+                                        ),
                                       ),
-                                style: FilledButton.styleFrom(
-                                  minimumSize: const Size(0, 48),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
+                                      child: const Text('বাতিল করুন'),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: FilledButton(
+                                      onPressed: busy
+                                          ? null
+                                          : () => _act(
+                                              row,
+                                              () => _accounts
+                                                  .decideBazarDutyConfirm(
+                                                    row['id'] as String,
+                                                    approve: true,
+                                                  ),
+                                              amount != null && amount > 0
+                                                  ? 'অনুমোদন হয়েছে — '
+                                                        '${formatAmount(amount)} '
+                                                        'টাকা বাজার খরচে যোগ হয়েছে'
+                                                  : 'সম্পন্ন হিসেবে অনুমোদন হয়েছে',
+                                            ),
+                                      style: FilledButton.styleFrom(
+                                        minimumSize: const Size(0, 48),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            14,
+                                          ),
+                                        ),
+                                      ),
+                                      child: acting
+                                          ? const SizedBox(
+                                              width: 20,
+                                              height: 20,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2.2,
+                                                color: Colors.white,
+                                              ),
+                                            )
+                                          : const Text('অনুমোদন করুন'),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ] else if (canRequest) ...[
+                              const SizedBox(height: 12),
+                              SizedBox(
+                                width: double.infinity,
+                                child: FilledButton.icon(
+                                  onPressed: busy
+                                      ? null
+                                      : () => _act(
+                                          row,
+                                          () =>
+                                              _accounts.requestBazarDutyConfirm(
+                                                row['id'] as String,
+                                              ),
+                                          'ম্যানেজারকে জানানো হয়েছে — '
+                                          'অনুমোদনের অপেক্ষায়',
+                                        ),
+                                  icon: acting
+                                      ? const SizedBox(
+                                          width: 18,
+                                          height: 18,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2.2,
+                                            color: Colors.white,
+                                          ),
+                                        )
+                                      : const Icon(Icons.check_circle_outline),
+                                  label: const Text('বাজার হয়েছে'),
+                                  style: FilledButton.styleFrom(
+                                    minimumSize: const Size(0, 50),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
                                   ),
                                 ),
-                                child: acting
-                                    ? const SizedBox(
-                                        width: 20,
-                                        height: 20,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2.2,
-                                          color: Colors.white,
-                                        ),
-                                      )
-                                    : const Text('অনুমোদন করুন'),
                               ),
-                            ),
+                            ] else if (_confirmSupported &&
+                                isMine &&
+                                status == BazarDuty.statusConfirmRequested) ...[
+                              const SizedBox(height: 8),
+                              const Text(
+                                'ম্যানেজারের অনুমোদনের অপেক্ষায় আছে।',
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.primaryDark,
+                                ),
+                              ),
+                            ],
                           ],
                         ),
-                      ] else if (canRequest) ...[
-                        const SizedBox(height: 12),
-                        SizedBox(
-                          width: double.infinity,
-                          child: FilledButton.icon(
-                            onPressed: acting
-                                ? null
-                                : () => _act(
-                                    row,
-                                    () => _accounts.requestBazarDutyConfirm(
-                                      row['id'] as String,
-                                    ),
-                                    'ম্যানেজারকে জানানো হয়েছে — '
-                                    'অনুমোদনের অপেক্ষায়',
-                                  ),
-                            icon: acting
-                                ? const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2.2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : const Icon(Icons.check_circle_outline),
-                            label: const Text('বাজার হয়েছে'),
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size(0, 50),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ] else if (_confirmSupported &&
-                          isMine &&
-                          status == BazarDuty.statusConfirmRequested) ...[
-                        const SizedBox(height: 8),
-                        const Text(
-                          'ম্যানেজারের অনুমোদনের অপেক্ষায় আছে।',
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.primaryDark,
-                          ),
-                        ),
-                      ],
-                    ],
+                      ),
+                    ),
                   ),
                 );
               },
@@ -1285,6 +1837,12 @@ class _DutyScreenState extends State<DutyScreen> {
 }
 
 /// Notice board; manager posts, everyone reads.
+///
+/// Insert follows the existing pattern and RLS policy
+/// ("mess_notices: write by manager"): only a manager may write,
+/// and `created_by` must be the signed-in user. The table also
+/// requires a 1–120 char title and a 1–2000 char body, so the
+/// form validates both instead of letting the insert fail.
 class NoticeScreen extends StatefulWidget {
   const NoticeScreen({super.key, required this.mess});
   final Mess mess;
@@ -1296,6 +1854,12 @@ class _NoticeScreenState extends State<NoticeScreen> {
   List<dynamic> _rows = [];
   bool _loading = true;
   String? _errorMessage;
+
+  /// Double-tap guard: covers the whole add flow (dialog open
+  /// through insert), so a fast second tap on the button or the
+  /// empty-state action cannot open a second dialog or post the
+  /// same notice twice.
+  bool _adding = false;
 
   @override
   void initState() {
@@ -1336,98 +1900,405 @@ class _NoticeScreenState extends State<NoticeScreen> {
   }
 
   Future<void> _add() async {
+    if (_adding) return;
+    setState(() => _adding = true);
     final title = TextEditingController();
     final body = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('নতুন নোটিশ'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: title,
-                decoration: const InputDecoration(labelText: 'শিরোনাম'),
-              ),
-              TextField(
-                controller: body,
-                maxLines: 4,
-                decoration: const InputDecoration(labelText: 'বিস্তারিত'),
-              ),
-            ],
-          ),
+    var saving = false;
+    String? titleError;
+    String? bodyError;
+    String? saveError;
+    var saved = false;
+    try {
+      saved =
+          await showDialog<bool>(
+            context: context,
+            // Cancel button only: a stray outside tap must not
+            // throw away a half-written notice.
+            barrierDismissible: false,
+            builder: (dialogContext) => StatefulBuilder(
+              builder: (dialogContext, setDialogState) {
+                Future<void> submit() async {
+                  if (saving) return;
+                  final titleText = title.text.trim();
+                  final bodyText = body.text.trim();
+                  setDialogState(() {
+                    titleError = titleText.isEmpty ? 'শিরোনাম লিখুন' : null;
+                    bodyError = bodyText.isEmpty ? 'বিস্তারিত লিখুন' : null;
+                    saveError = null;
+                  });
+                  if (titleError != null || bodyError != null) return;
+                  final userId = _db.auth.currentUser?.id;
+                  if (userId == null) {
+                    setDialogState(() => saveError = 'আগে লগইন করুন।');
+                    return;
+                  }
+                  setDialogState(() => saving = true);
+                  try {
+                    await _db.from('mess_notices').insert({
+                      'mess_id': widget.mess.id,
+                      'title': titleText,
+                      'body': bodyText,
+                      'created_by': userId,
+                    });
+                    if (dialogContext.mounted) {
+                      Navigator.pop(dialogContext, true);
+                    }
+                  } catch (error) {
+                    // Keep the dialog (and the typed text) so the
+                    // manager can retry instead of retyping.
+                    if (dialogContext.mounted) {
+                      setDialogState(() {
+                        saving = false;
+                        saveError = friendlyErrorMessage(
+                          error,
+                          fallback: 'নোটিশ দেওয়া যায়নি। আবার চেষ্টা করুন।',
+                        );
+                      });
+                    }
+                  }
+                }
+
+                return PopScope(
+                  canPop: !saving,
+                  child: AlertDialog(
+                    title: Row(
+                      children: [
+                        Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: AppColors.primarySoft,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: const Icon(
+                            Icons.campaign_outlined,
+                            color: AppColors.primaryDark,
+                            size: 22,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        const Expanded(child: Text('নতুন নোটিশ')),
+                      ],
+                    ),
+                    content: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      child: SingleChildScrollView(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            TextField(
+                              controller: title,
+                              autofocus: true,
+                              enabled: !saving,
+                              maxLength: 120,
+                              textInputAction: TextInputAction.next,
+                              decoration: InputDecoration(
+                                labelText: 'শিরোনাম',
+                                hintText: 'যেমন: কাল বাজার হবে না',
+                                errorText: titleError,
+                                counterText: '',
+                              ),
+                              onChanged: (_) {
+                                if (titleError != null) {
+                                  setDialogState(() => titleError = null);
+                                }
+                              },
+                            ),
+                            const SizedBox(height: 14),
+                            TextField(
+                              controller: body,
+                              enabled: !saving,
+                              maxLength: 2000,
+                              minLines: 3,
+                              maxLines: 5,
+                              decoration: InputDecoration(
+                                labelText: 'বিস্তারিত',
+                                hintText: 'সবাইকে যা জানাতে চান লিখুন',
+                                alignLabelWithHint: true,
+                                errorText: bodyError,
+                                counterText: '',
+                              ),
+                              onChanged: (_) {
+                                if (bodyError != null) {
+                                  setDialogState(() => bodyError = null);
+                                }
+                              },
+                            ),
+                            if (saveError != null) ...[
+                              const SizedBox(height: 14),
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 12,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.errorSoft,
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: Text(
+                                  saveError!,
+                                  style: const TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.error,
+                                    height: 1.4,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                    actions: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: saving
+                                  ? null
+                                  : () => Navigator.pop(dialogContext, false),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppColors.textBlack,
+                                side: const BorderSide(color: AppColors.border),
+                                minimumSize: const Size(0, 52),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                              ),
+                              child: const Text('বাদ দিন'),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: FilledButton(
+                              onPressed: saving ? null : submit,
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(0, 52),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                              ),
+                              child: saving
+                                  ? const SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2.2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : const Text('নোটিশ দিন'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ) ??
+          false;
+    } finally {
+      title.dispose();
+      body.dispose();
+      if (mounted) setState(() => _adding = false);
+    }
+    if (!saved || !mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('নোটিশ দেওয়া হয়েছে')));
+    await _load();
+  }
+
+  Widget _noticeCard(dynamic row, {required bool isLatest}) {
+    final title = (row['title'] as String? ?? '').trim();
+    final body = (row['body'] as String? ?? '').trim();
+    final createdAt = row['created_at'] as String? ?? '';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: isLatest ? AppColors.primaryLight : AppColors.border,
+          width: isLatest ? 1.4 : 1,
         ),
-        actions: [
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => Navigator.pop(context, false),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.textBlack,
-                    side: const BorderSide(color: AppColors.border),
-                    minimumSize: const Size(0, 52),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  child: const Text('বাদ দিন'),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: FilledButton(
-                  onPressed: () => Navigator.pop(context, true),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(0, 52),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  child: const Text('দিন'),
-                ),
-              ),
-            ],
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0F7C2D12),
+            blurRadius: 14,
+            offset: Offset(0, 4),
           ),
         ],
       ),
-    );
-    if (ok != true || title.text.trim().isEmpty) {
-      title.dispose();
-      body.dispose();
-      return;
-    }
-    try {
-      await _db.from('mess_notices').insert({
-        'mess_id': widget.mess.id,
-        'title': title.text.trim(),
-        'body': body.text.trim(),
-        'created_by': _db.auth.currentUser!.id,
-      });
-      await _load();
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              friendlyErrorMessage(error, fallback: 'নোটিশ দেওয়া যায়নি'),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: () => showEntryDetailSheet(
+            context,
+            title: 'নোটিশের বিবরণ',
+            icon: Icons.campaign_outlined,
+            rows: [
+              (label: 'শিরোনাম', value: title),
+              (label: 'নোটিশ', value: body),
+              (label: 'সময়', value: createdAt.isEmpty ? '' : _time(createdAt)),
+            ],
+          ),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Orange pin stripe down the left edge.
+                Container(
+                  width: 5,
+                  decoration: BoxDecoration(
+                    color: isLatest
+                        ? AppColors.primary
+                        : AppColors.primaryLight,
+                    borderRadius: const BorderRadius.horizontal(
+                      left: Radius.circular(20),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 16, 16, 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 38,
+                              height: 38,
+                              decoration: BoxDecoration(
+                                color: AppColors.primarySoft,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Icon(
+                                Icons.campaign_outlined,
+                                color: AppColors.primaryDark,
+                                size: 20,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                title,
+                                style: const TextStyle(
+                                  fontSize: 16.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.textBlack,
+                                  height: 1.35,
+                                ),
+                              ),
+                            ),
+                            if (isLatest) ...[
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primary,
+                                  borderRadius: BorderRadius.circular(99),
+                                ),
+                                child: const Text(
+                                  'সর্বশেষ',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        if (body.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          Text(
+                            body,
+                            style: const TextStyle(
+                              fontSize: 14.5,
+                              color: AppColors.textBlack,
+                              height: 1.5,
+                            ),
+                          ),
+                        ],
+                        if (createdAt.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.primarySoft,
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.schedule_outlined,
+                                  size: 14,
+                                  color: AppColors.primaryDark,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  _time(createdAt),
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.primaryDark,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-        );
-      }
-    }
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final isManager = widget.mess.myRole == MessRole.manager;
+    final showEmpty = !_loading && _errorMessage == null && _rows.isEmpty;
     return Scaffold(
       appBar: AppBar(title: const Text('নোটিশ বোর্ড')),
-      floatingActionButton: isManager
+      // On the empty board the in-page button is the one clear
+      // action; the FAB takes over once notices exist.
+      floatingActionButton: isManager && !showEmpty
           ? FloatingActionButton.extended(
-              onPressed: _add,
-              icon: const Icon(Icons.add),
+              onPressed: _adding ? null : _add,
+              icon: _adding
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.add),
               label: const Text('নোটিশ দিন'),
             )
           : null,
@@ -1444,54 +2315,54 @@ class _NoticeScreenState extends State<NoticeScreen> {
                 ),
               ),
             )
-          : _rows.isEmpty
-          ? const Center(
+          : showEmpty
+          ? Center(
               child: Padding(
-                padding: EdgeInsets.all(24),
+                padding: const EdgeInsets.all(24),
                 child: EmptyState(
                   icon: Icons.campaign_outlined,
                   title: 'কোনো নোটিশ নেই',
-                  message: 'ম্যানেজার নোটিশ দিলে এখানে দেখা যাবে।',
+                  message: isManager
+                      ? 'প্রথম নোটিশ দিন — মেসের সবাই এখানে দেখতে পাবে।'
+                      : 'ম্যানেজার নোটিশ দিলে এখানে দেখা যাবে।',
+                  action: isManager
+                      ? FilledButton.icon(
+                          onPressed: _adding ? null : _add,
+                          icon: _adding
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(Icons.add),
+                          label: const Text('নোটিশ দিন'),
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 52),
+                            padding: const EdgeInsets.symmetric(horizontal: 28),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                          ),
+                        )
+                      : null,
                 ),
               ),
             )
-          : ListView.builder(
-              key: const PageStorageKey('notice'),
-              padding: const EdgeInsets.all(18),
-              itemCount: _rows.length,
-              itemBuilder: (context, i) {
-                final row = _rows[i];
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFF3E8),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        row['title'] as String,
-                        style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(row['body'] as String),
-                      const SizedBox(height: 8),
-                      Text(
-                        _time(row['created_at'] as String),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textBlack,
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
+          : RefreshIndicator(
+              color: AppColors.primaryDark,
+              onRefresh: _load,
+              child: ListView.builder(
+                key: const PageStorageKey('notice'),
+                physics: const AlwaysScrollableScrollPhysics(),
+                // Bottom room so the FAB never covers the last card.
+                padding: const EdgeInsets.fromLTRB(18, 18, 18, 96),
+                itemCount: _rows.length,
+                itemBuilder: (context, i) =>
+                    _noticeCard(_rows[i], isLatest: i == 0),
+              ),
             ),
     );
   }

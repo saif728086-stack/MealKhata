@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes/app_routes.dart';
@@ -50,28 +52,37 @@ class _JoinMessScreenState extends State<JoinMessScreen> {
       await PendingInvite.clear();
       if (!mounted) return;
       if (widget.controller.resultMess?.isPending ?? false) {
-        await showAppDialog<void>(
-          context: context,
-          builder: (context) => AlertDialog(
-            icon: const Icon(
-              Icons.hourglass_top_rounded,
-              color: Color(0xFFF97316),
-              size: 40,
-            ),
-            title: const Text('অনুরোধ পাঠানো হয়েছে'),
-            content: const Text(
-              'ম্যানেজারের অনুমোদনের অপেক্ষায়। অনুমোদন হলেই '
-              'মেসের হিসাব দেখতে পারবেন।',
-            ),
-            actions: [
-              FilledButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('ঠিক আছে'),
+        unawaited(
+          showAppDialog<void>(
+            context: context,
+            builder: (context) => AlertDialog(
+              icon: const Icon(
+                Icons.hourglass_top_rounded,
+                color: Color(0xFFF97316),
+                size: 40,
               ),
-            ],
-          ),
+              title: const Text('অনুরোধ পাঠানো হয়েছে'),
+              content: const Text(
+                'ম্যানেজারের অনুমোদনের অপেক্ষায়। অনুমোদন হলেই '
+                'মেসের হিসাব দেখতে পারবেন।',
+              ),
+              actions: [
+                FilledButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('ঠিক আছে'),
+                ),
+              ],
+            ),
+          ).then((_) {
+            if (mounted) {
+              Navigator.of(context).pushNamedAndRemoveUntil(
+                AppRoutes.myMess,
+                (route) => route.isFirst,
+              );
+            }
+          }),
         );
-        if (!mounted) return;
+        return;
       }
       Navigator.of(context)
           .pushNamedAndRemoveUntil(AppRoutes.myMess, (route) => route.isFirst);

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes/app_routes.dart';
@@ -60,34 +62,36 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final notice = widget.controller.noticeMessage;
     if (notice != null) {
       widget.controller.clearNotice();
-      await showAppDialog<void>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          icon: const Icon(
-            Icons.check_circle,
-            color: AppColors.success,
-            size: 56,
-          ),
-          title: const Text(
-            'অ্যাকাউন্ট তৈরি হয়েছে',
-            textAlign: TextAlign.center,
-          ),
-          content: const Text(
-            'আপনার Gmail-এ একটা confirm mail গেছে। '
-            'ওই mail-এর link-এ tap করে অ্যাকাউন্ট confirm করুন, '
-            'তারপর লগইন করুন।',
-            textAlign: TextAlign.center,
-          ),
-          actionsAlignment: MainAxisAlignment.center,
-          actions: [
-            FilledButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop();
-                Navigator.of(context).pushReplacementNamed(AppRoutes.login);
-              },
-              child: const Text('লগইন করুন'),
+      unawaited(
+        showAppDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            icon: const Icon(
+              Icons.check_circle,
+              color: AppColors.success,
+              size: 56,
             ),
-          ],
+            title: const Text(
+              'অ্যাকাউন্ট তৈরি হয়েছে',
+              textAlign: TextAlign.center,
+            ),
+            content: const Text(
+              'আপনার Gmail-এ একটা confirm mail গেছে। '
+              'ওই mail-এর link-এ tap করে অ্যাকাউন্ট confirm করুন, '
+              'তারপর লগইন করুন।',
+              textAlign: TextAlign.center,
+            ),
+            actionsAlignment: MainAxisAlignment.center,
+            actions: [
+              FilledButton(
+                onPressed: () {
+                  Navigator.of(dialogContext).pop();
+                  Navigator.of(context).pushReplacementNamed(AppRoutes.login);
+                },
+                child: const Text('লগইন করুন'),
+              ),
+            ],
+          ),
         ),
       );
     }

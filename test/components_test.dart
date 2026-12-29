@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mealkhata/app/theme/app_theme.dart';
@@ -25,6 +27,31 @@ void main() {
     expect(find.text('সংরক্ষণ করুন'), findsOneWidget);
     await tester.tap(find.text('সংরক্ষণ করুন'));
     expect(tapped, isTrue);
+  });
+
+  testWidgets('primary button blocks double tap while busy', (tester) async {
+    var taps = 0;
+    final gate = Completer<void>();
+    await tester.pumpWidget(
+      wrap(
+        AppPrimaryButton(
+          label: 'সংরক্ষণ করুন',
+          onPressed: () async {
+            taps++;
+            await gate.future;
+          },
+        ),
+      ),
+    );
+    await tester.tap(find.text('সংরক্ষণ করুন'));
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    await tester.tap(find.byType(FilledButton), warnIfMissed: false);
+    await tester.pump();
+    expect(taps, 1);
+    gate.complete();
+    await tester.pump();
+    expect(find.text('সংরক্ষণ করুন'), findsOneWidget);
   });
 
   testWidgets('primary button shows spinner while loading', (tester) async {

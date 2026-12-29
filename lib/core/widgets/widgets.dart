@@ -10,6 +10,7 @@ export 'app_primary_button.dart';
 export 'app_secondary_button.dart';
 export 'app_text_field.dart';
 export 'empty_state.dart';
+export 'entry_detail_sheet.dart';
 export 'error_state.dart';
 export 'form_guard.dart';
 export 'pressable_scale.dart';

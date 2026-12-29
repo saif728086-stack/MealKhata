@@ -16,8 +16,8 @@ import 'widgets/confirm_dialog.dart';
 
 /// Current app version. Keep in sync with pubspec.yaml
 /// (`version: 1.0.3+5`).
-const String appVersion = '1.0.5';
-const int appVersionCode = 7;
+const String appVersion = '1.0.6';
+const int appVersionCode = 8;
 
 const String _versionJsonUrl = 'https://miladda.rayhanabedin.tech/version.json';
 
@@ -89,7 +89,22 @@ Future<AppUpdateInfo?> _fetchLatest() async {
 /// Checks for a newer version. Automatic checks fail silently
 /// (offline, no update); a manual check from profile/drawer
 /// always tells the user the result.
+bool _updateCheckRunning = false;
+
 Future<void> checkForAppUpdate(
+  BuildContext context, {
+  bool manual = false,
+}) async {
+  if (_updateCheckRunning) return;
+  _updateCheckRunning = true;
+  try {
+    await _checkForAppUpdate(context, manual: manual);
+  } finally {
+    _updateCheckRunning = false;
+  }
+}
+
+Future<void> _checkForAppUpdate(
   BuildContext context, {
   bool manual = false,
 }) async {

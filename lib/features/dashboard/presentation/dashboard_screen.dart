@@ -369,9 +369,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                       const SizedBox(height: 12),
                     ],
                     _monthRow(mess),
-                    const SizedBox(height: 12),
-                    _summarySection(mess),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     const Text(
                       'কুইক অ্যাকশন',
                       style: TextStyle(
@@ -382,6 +380,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                     ),
                     const SizedBox(height: 10),
                     _quickActions(mess),
+                    const SizedBox(height: 16),
+                    _summarySection(mess),
                     const SizedBox(height: 18),
                     _memberCards(mess),
                   ],
@@ -691,28 +691,6 @@ class _DashboardScreenState extends State<DashboardScreen>
     final accounts = widget.accountsController;
     final isCurrent = accounts.isCurrentMonth;
     final isClosedPeriod = accounts.selectedPeriod?.isClosed ?? false;
-    Widget arrow(IconData icon, int delta, bool enabled) {
-      return InkWell(
-        onTap: enabled
-            ? () async {
-                if (accounts.changeMonth(delta)) await _refreshAll();
-              }
-            : null,
-        borderRadius: BorderRadius.circular(14),
-        child: SizedBox(
-          // Narrower than before so the bigger month label fits
-          // without shrinking; height (tap area) stays 48.
-          width: 32,
-          height: 48,
-          child: Icon(
-            icon,
-            size: 22,
-            color: enabled ? Colors.white : Colors.white38,
-          ),
-        ),
-      );
-    }
-
     return Row(
       children: [
         // No FittedBox here: the pill keeps its natural size so
@@ -721,52 +699,38 @@ class _DashboardScreenState extends State<DashboardScreen>
         // makes room; বিস্তারিত হিসাব below absorbs any squeeze.
         Material(
           color: AppColors.textPrimary,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(13),
           child: InkWell(
-            // Whole pill opens the month/period picker; the
-            // chevron arrows inside keep their own taps.
+            // Whole pill opens the month/period picker.
             onTap: () => _showMonthPeriodPicker(mess),
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(13),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  arrow(Icons.chevron_left, -1, true),
                   const Icon(
                     Icons.calendar_month,
-                    size: 18,
+                    size: 14,
                     color: Colors.white,
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 5),
                   Text(
                     _monthLabel,
                     maxLines: 1,
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 16,
+                      fontSize: 13.5,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.65),
-                        width: 1.5,
-                      ),
-                    ),
-                    child: const Icon(
-                      Icons.arrow_drop_down,
-                      size: 28,
-                      color: Colors.white,
-                    ),
+                  const SizedBox(width: 2),
+                  // Plain white dropdown arrow, no circle.
+                  const Icon(
+                    Icons.arrow_drop_down,
+                    size: 20,
+                    color: Colors.white,
                   ),
-                  arrow(Icons.chevron_right, 1, !isCurrent),
                 ],
               ),
             ),

@@ -883,17 +883,19 @@ class _MessMembersBodyState extends State<MessMembersBody> {
       icon: grant ? Icons.check_rounded : Icons.lock_outline,
       iconColor: grant ? AppColors.success : AppColors.primaryDark,
       iconBackground: grant ? const Color(0xFFDCFCE7) : AppColors.primarySoft,
-      title: grant ? 'অনুমতি দিতে চান?' : 'অনুমতি বাতিল করবেন?',
+      title: grant
+          ? 'হিসাব যোগ করার অনুমতি দিতে চান?'
+          : 'হিসাব যোগ করার অনুমতি বাতিল করবেন?',
       detail: name,
       warning: grant
-          ? 'ম্যানেজারের মতো মিল, বাজার, টাকা জমা আর অন্যান্য খরচের হিসাব যোগ করতে পারবে।'
-          : 'আর হিসাব যোগ করতে পারবে না, শুধু হিসাব দেখতে পারবে।',
+          ? 'মিল/জমা/বাজার/খরচ যোগ করতে পারবে।'
+          : 'শুধু হিসাব দেখতে পারবে, যোগ করতে পারবে না।',
       confirmLabel: grant ? 'অনুমতি দিন' : 'বাতিল করুন',
       confirmColor: grant ? AppColors.success : AppColors.primary,
     );
   }
 
-  /// বিশেষ অনুমতি: a tappable chip instead of a plain switch.
+  /// হিসাব যোগ করার অনুমতি: a tappable chip instead of a plain switch.
   /// Green + check when the member may add entries, soft orange
   /// outline + lock when they can only view.
   Widget _permissionChip(MessMember member) {
@@ -926,8 +928,8 @@ class _MessMembersBodyState extends State<MessMembersBody> {
                 _snack(
                   ok
                       ? (!on
-                            ? 'বিশেষ অনুমতি দেওয়া হয়েছে'
-                            : 'বিশেষ অনুমতি বাতিল হয়েছে')
+                            ? 'হিসাব যোগ করার অনুমতি দেওয়া হয়েছে'
+                            : 'হিসাব যোগ করার অনুমতি বাতিল হয়েছে')
                       : 'কাজটি হয়নি',
                 );
               },
@@ -994,9 +996,7 @@ class _MessMembersBodyState extends State<MessMembersBody> {
                         const Duration(milliseconds: 220),
                       ),
                       child: Text(
-                        on
-                            ? 'হিসাব যোগ করতে পারে'
-                            : 'শুধু হিসাব দেখতে পারে — অনুমতি দিন',
+                        'হিসাব যোগ করার অনুমতি',
                         key: ValueKey(on),
                         style: TextStyle(
                           fontSize: 13.5,
@@ -1007,10 +1007,11 @@ class _MessMembersBodyState extends State<MessMembersBody> {
                     ),
                     Text(
                       on
-                          ? 'বিশেষ অনুমতি চালু আছে, বন্ধ করতে চাপ দিন'
-                          : 'বিশেষ অনুমতি বন্ধ আছে',
+                          ? 'মিল/জমা/বাজার/খরচ যোগ করতে পারবে'
+                          : 'শুধু হিসাব দেখতে পারবে, যোগ করতে পারবে না',
                       style: const TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 12,
+                        height: 1.35,
                         color: AppColors.textBlack,
                       ),
                     ),

@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/network_error.dart';
+import '../../../core/utils/amount_format.dart';
 import '../domain/accounts.dart';
 import '../domain/notification_display.dart';
 
@@ -296,37 +297,78 @@ class SupabaseAccountsRepository implements AccountsRepository {
       'বাজার নিশ্চিত করার database update হয়নি। '
       'কিছুক্ষণ পরে আবার চেষ্টা করুন।';
 
-  bool _isMissingDutyStatusColumn(Object error) {
+  static const String bazarDutyAmountMissingMessage =
+      'টাকার পরিমাণ সেভ করার database update হয়নি। '
+      'পরিমাণ ছাড়া ডিউটি দিন, অথবা কিছুক্ষণ পরে আবার চেষ্টা করুন।';
+
+  bool _isMissingColumn(Object error, String column) {
     final text = error.toString();
-    return text.contains('status') &&
+    return text.contains(column) &&
         (text.contains('PGRST204') ||
             text.contains('42703') ||
             text.contains('Could not find') ||
             text.contains('does not exist'));
   }
 
+  bool _isMissingDutyStatusColumn(Object error) =>
+      _isMissingColumn(error, 'status');
+
+  /// Duty ids with a confirm/decide call already in flight.
+  /// Static because the repository is const-constructed in
+  /// several places; a double-tap must not run the transition
+  /// (and the auto bazar entry) twice.
+  static final Set<String> _dutyActionInFlight = {};
+
+  Future<T> _guardDutyAction<T>(
+    String dutyId,
+    Future<T> Function() action,
+  ) async {
+    if (!_dutyActionInFlight.add(dutyId)) {
+      throw const AccountsFailure('কাজটি হচ্ছে, একটু অপেক্ষা করুন।');
+    }
+    try {
+      return await action();
+    } finally {
+      _dutyActionInFlight.remove(dutyId);
+    }
+  }
+
+  /// Reads duty rows trying the richest column set first and
+  /// dropping `bazar_amount`, then `status`, when the database
+  /// does not have them yet. [build] runs one select with the
+  /// given column list.
+  Future<List<dynamic>> _selectDuties(
+    Future<List<dynamic>> Function(String columns) build,
+  ) async {
+    const variants = [
+      'id, mess_id, user_id, duty_date, note, status, bazar_amount',
+      'id, mess_id, user_id, duty_date, note, status',
+      'id, mess_id, user_id, duty_date, note',
+    ];
+    for (var i = 0; i < variants.length; i++) {
+      try {
+        return await build(variants[i]);
+      } catch (error) {
+        final missing =
+            _isMissingColumn(error, 'bazar_amount') ||
+            _isMissingDutyStatusColumn(error);
+        if (!missing || i == variants.length - 1) rethrow;
+      }
+    }
+    return const [];
+  }
+
   @override
   Future<List<BazarDuty>> bazarDutiesOn(String messId, DateTime date) async {
     try {
-      List<dynamic> rows;
-      try {
-        rows = await _client
+      final rows = await _selectDuties(
+        (columns) => _client
             .from('bazar_duties')
-            .select('id, user_id, duty_date, note, status')
+            .select(columns)
             .eq('mess_id', messId)
             .eq('duty_date', _date(date))
-            .order('created_at');
-      } catch (error) {
-        // Status column not live yet: the banner still shows
-        // today's duty, just without a confirm status.
-        if (!_isMissingDutyStatusColumn(error)) rethrow;
-        rows = await _client
-            .from('bazar_duties')
-            .select('id, user_id, duty_date, note')
-            .eq('mess_id', messId)
-            .eq('duty_date', _date(date))
-            .order('created_at');
-      }
+            .order('created_at'),
+      );
       final maps = [
         for (final row in rows) Map<String, dynamic>.from(row as Map),
       ];
@@ -362,9 +404,36 @@ class SupabaseAccountsRepository implements AccountsRepository {
                 ? null
                 : (map['note'] as String).trim(),
             status: (map['status'] as String?) ?? BazarDuty.statusPendingDuty,
+            bazarAmount: (map['bazar_amount'] as num?)?.toDouble(),
           ),
       ];
     } catch (error) {
+      throw _map(error);
+    }
+  }
+
+  @override
+  Future<void> assignBazarDuty({
+    required String messId,
+    required String userId,
+    required DateTime date,
+    double? amount,
+  }) async {
+    try {
+      await _client.from('bazar_duties').insert({
+        'mess_id': messId,
+        'user_id': userId,
+        'duty_date': _date(date),
+        // Only sent when set, so assigning without an amount
+        // still works before the bazar_amount column exists;
+        // with an amount a missing column fails plainly below
+        // instead of silently dropping the টাকা নিয়ে যাবে.
+        if (amount != null && amount > 0) 'bazar_amount': amount,
+      });
+    } catch (error) {
+      if (_isMissingColumn(error, 'bazar_amount')) {
+        throw const AccountsFailure(bazarDutyAmountMissingMessage);
+      }
       throw _map(error);
     }
   }
@@ -376,7 +445,8 @@ class SupabaseAccountsRepository implements AccountsRepository {
   /// timestamps/decider are stamped by the database trigger,
   /// and notifications are inserted there too (clients have
   /// no insert policy on `mess_notifications`).
-  Future<void> _transitionBazarDuty(
+  /// Returns the updated row, or null when zero rows matched.
+  Future<Map<String, dynamic>?> _transitionBazarDuty(
     String dutyId, {
     required List<String> fromStatuses,
     required String toStatus,
@@ -388,13 +458,29 @@ class SupabaseAccountsRepository implements AccountsRepository {
           .update({'status': toStatus})
           .eq('id', dutyId)
           .inFilter('status', fromStatuses)
-          .select('id');
-      if ((rows as List).isEmpty) {
-        throw AccountsFailure(notAllowedMessage);
+          .select(
+            'id, mess_id, user_id, duty_date, note, status, bazar_amount',
+          );
+      if ((rows as List).isEmpty) return null;
+      return Map<String, dynamic>.from(rows.first as Map);
+    } catch (caught) {
+      var error = caught;
+      if (_isMissingColumn(error, 'bazar_amount')) {
+        // Amount column not live yet: retry the transition
+        // without reading it back (no auto entry then).
+        try {
+          final rows = await _client
+              .from('bazar_duties')
+              .update({'status': toStatus})
+              .eq('id', dutyId)
+              .inFilter('status', fromStatuses)
+              .select('id, mess_id, user_id, duty_date, note, status');
+          if ((rows as List).isEmpty) return null;
+          return Map<String, dynamic>.from(rows.first as Map);
+        } catch (retryError) {
+          error = retryError;
+        }
       }
-    } on AccountsFailure {
-      rethrow;
-    } catch (error) {
       if (_isMissingDutyStatusColumn(error)) {
         throw const AccountsFailure(bazarDutyConfirmMissingMessage);
       }
@@ -404,32 +490,167 @@ class SupabaseAccountsRepository implements AccountsRepository {
           text.contains('42501')) {
         throw AccountsFailure(notAllowedMessage);
       }
+      // A server trigger (migration 00016) adds the bazar
+      // entry inside the approval update; if that insert is
+      // refused (e.g. no open period) the whole approval
+      // rolls back and the manager must hear why.
       throw _map(error);
     }
   }
 
+  Future<Map<String, dynamic>?> _fetchDuty(String dutyId) async {
+    final rows = await _selectDuties(
+      (columns) =>
+          _client.from('bazar_duties').select(columns).eq('id', dutyId),
+    );
+    if (rows.isEmpty) return null;
+    return Map<String, dynamic>.from(rows.first as Map);
+  }
+
+  /// Adds the duty's bazar_amount as one bazar entry for the
+  /// assignee, unless it is already there. "Already there" is
+  /// an entry carrying the [BazarDuty.entryNoteFor] marker
+  /// (added by an earlier approve, or by the migration-00016
+  /// server trigger inside the approval update), or a same
+  /// mess/buyer/date/amount entry the manager added by hand.
+  /// Only the manager who won the guarded transition calls
+  /// this, so two simultaneous approvals cannot both insert;
+  /// after migration 00016 a unique index on
+  /// `bazar_entries.bazar_duty_id` makes it atomic as well.
+  Future<void> _ensureDutyBazarEntry(Map<String, dynamic> duty) async {
+    final amount = (duty['bazar_amount'] as num?)?.toDouble() ?? 0;
+    if (amount <= 0) return;
+    final dutyId = duty['id'].toString();
+    final messId = duty['mess_id'].toString();
+    final buyerId = duty['user_id'].toString();
+    final entryDate = duty['duty_date'].toString();
+    final marker = BazarDuty.entryNoteFor(dutyId);
+    try {
+      final marked = await _client
+          .from('bazar_entries')
+          .select('id')
+          .eq('mess_id', messId)
+          .eq('note', marker)
+          .limit(1);
+      if ((marked as List).isNotEmpty) return;
+      final manual = await _client
+          .from('bazar_entries')
+          .select('id')
+          .eq('mess_id', messId)
+          .eq('buyer_id', buyerId)
+          .eq('entry_date', entryDate)
+          .eq('amount', amount)
+          .limit(1);
+      if ((manual as List).isNotEmpty) return;
+      final row = {
+        'mess_id': messId,
+        'buyer_id': buyerId,
+        'entry_date': entryDate,
+        'amount': amount,
+        'note': marker,
+        'created_by': _uid,
+      };
+      try {
+        await _client.from('bazar_entries').insert({
+          ...row,
+          'bazar_duty_id': dutyId,
+        });
+      } catch (error) {
+        if (_isMissingColumn(error, 'bazar_duty_id')) {
+          // Pre-00016 database: the note marker alone is the
+          // once-only record.
+          await _client.from('bazar_entries').insert(row);
+        } else if (error.toString().contains('23505')) {
+          // Unique bazar_duty_id: the server trigger (or a
+          // racing approval) already added it. Done, once.
+          return;
+        } else {
+          rethrow;
+        }
+      }
+    } catch (error) {
+      // The duty is already completed at this point; say so
+      // plainly with the amount so the manager can add the
+      // entry by hand instead of it vanishing silently.
+      throw AccountsFailure(
+        'অনুমোদন হয়েছে, কিন্তু ${formatAmount(amount)} টাকা '
+        'বাজার খরচে যোগ হয়নি। হিসাব থেকে যোগ করে দিন।',
+      );
+    }
+  }
+
   @override
-  Future<void> requestBazarDutyConfirm(String dutyId) => _transitionBazarDuty(
-    dutyId,
-    fromStatuses: const [BazarDuty.statusPendingDuty, BazarDuty.statusRejected],
-    toStatus: BazarDuty.statusConfirmRequested,
-    notAllowedMessage:
-        'এই ডিউটির জন্য এখন নিশ্চিতকরণ চাওয়া যাবে না। '
-        'তালিকা আবার খুলে দেখুন।',
-  );
+  Future<void> requestBazarDutyConfirm(String dutyId) =>
+      _guardDutyAction(dutyId, () async {
+        final row = await _transitionBazarDuty(
+          dutyId,
+          fromStatuses: const [
+            BazarDuty.statusPendingDuty,
+            BazarDuty.statusRejected,
+          ],
+          toStatus: BazarDuty.statusConfirmRequested,
+          notAllowedMessage:
+              'এই ডিউটির জন্য এখন নিশ্চিতকরণ চাওয়া যাবে না। '
+              'তালিকা আবার খুলে দেখুন।',
+        );
+        if (row == null) {
+          throw const AccountsFailure(
+            'এই ডিউটির জন্য এখন নিশ্চিতকরণ চাওয়া যাবে না। '
+            'তালিকা আবার খুলে দেখুন।',
+          );
+        }
+      });
 
   @override
   Future<void> decideBazarDutyConfirm(String dutyId, {required bool approve}) =>
-      _transitionBazarDuty(
-        dutyId,
-        fromStatuses: const [BazarDuty.statusConfirmRequested],
-        toStatus: approve
-            ? BazarDuty.statusCompleted
-            : BazarDuty.statusRejected,
-        notAllowedMessage:
+      _guardDutyAction(dutyId, () async {
+        const notAllowed =
             'এই অনুরোধের সিদ্ধান্ত আগেই হয়ে গেছে, '
-            'অথবা শুধু ম্যানেজার সিদ্ধান্ত দিতে পারবেন।',
-      );
+            'অথবা শুধু ম্যানেজার সিদ্ধান্ত দিতে পারবেন।';
+        if (!approve) {
+          final row = await _transitionBazarDuty(
+            dutyId,
+            fromStatuses: const [BazarDuty.statusConfirmRequested],
+            toStatus: BazarDuty.statusRejected,
+            notAllowedMessage: notAllowed,
+          );
+          if (row == null) throw const AccountsFailure(notAllowed);
+          return;
+        }
+        // Approve. An already-completed duty is a no-op success:
+        // its entry was added by whoever completed it, and adding
+        // again here is exactly the double this must avoid.
+        Map<String, dynamic>? duty;
+        try {
+          duty = await _fetchDuty(dutyId);
+        } catch (error) {
+          if (_isMissingDutyStatusColumn(error)) {
+            throw const AccountsFailure(bazarDutyConfirmMissingMessage);
+          }
+          throw _map(error);
+        }
+        if (duty == null) throw const AccountsFailure(notAllowed);
+        final status =
+            (duty['status'] as String?) ?? BazarDuty.statusPendingDuty;
+        if (status == BazarDuty.statusCompleted) return;
+        if (status != BazarDuty.statusConfirmRequested) {
+          throw const AccountsFailure(notAllowed);
+        }
+        final updated = await _transitionBazarDuty(
+          dutyId,
+          fromStatuses: const [BazarDuty.statusConfirmRequested],
+          toStatus: BazarDuty.statusCompleted,
+          notAllowedMessage: notAllowed,
+        );
+        if (updated == null) {
+          // Another manager decided first. If they approved, they
+          // own the auto entry; never add a second one here.
+          final now = await _fetchDuty(dutyId).catchError((_) => null);
+          if (now?['status'] == BazarDuty.statusCompleted) return;
+          throw const AccountsFailure(notAllowed);
+        }
+        await _ensureDutyBazarEntry(updated);
+      });
 
   @override
   Future<void> updateEntryAmount(String table, String id, double amount) async {
@@ -1000,6 +1221,32 @@ class MockAccountsRepository implements AccountsRepository {
   final List<String> bazarDutyConfirmRequests = [];
   final List<(String, bool)> bazarDutyConfirmDecisions = [];
 
+  /// Duties assigned through the mock: (messId, userId, amount).
+  final List<(String, String, double?)> bazarDutyAssignments = [];
+
+  /// Auto bazar entries added on approve: (dutyId, buyerId,
+  /// amount). Once per duty, like the real repository.
+  final List<(String, String, double)> bazarDutyEntriesAdded = [];
+
+  @override
+  Future<void> assignBazarDuty({
+    required String messId,
+    required String userId,
+    required DateTime date,
+    double? amount,
+  }) async {
+    bazarDutyAssignments.add((messId, userId, amount));
+    bazarDutyRows = [
+      ...bazarDutyRows,
+      BazarDuty(
+        id: 'duty-${bazarDutyAssignments.length}',
+        userId: userId,
+        date: date,
+        bazarAmount: amount,
+      ),
+    ];
+  }
+
   @override
   Future<void> requestBazarDutyConfirm(String dutyId) async {
     bazarDutyConfirmRequests.add(dutyId);
@@ -1017,6 +1264,16 @@ class MockAccountsRepository implements AccountsRepository {
     required bool approve,
   }) async {
     bazarDutyConfirmDecisions.add((dutyId, approve));
+    if (approve) {
+      for (final duty in bazarDutyRows) {
+        if (duty.id == dutyId &&
+            duty.hasAmount &&
+            !duty.isCompleted &&
+            !bazarDutyEntriesAdded.any((e) => e.$1 == dutyId)) {
+          bazarDutyEntriesAdded.add((dutyId, duty.userId, duty.bazarAmount!));
+        }
+      }
+    }
     bazarDutyRows = [
       for (final duty in bazarDutyRows)
         duty.id == dutyId

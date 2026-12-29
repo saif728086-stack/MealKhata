@@ -443,6 +443,8 @@ notify pgrst, 'reload schema';
 -- / bazar_duty_status_alert / বাজার হয়েছে — অনুমোদন করুন
 alter table public.bazar_duties
   add column if not exists status text not null default 'pending_duty';
+alter table public.bazar_duties drop constraint if exists bazar_duties_status_check;
+update public.bazar_duties set status='pending_duty' where status not in ('pending_duty','confirm_requested','completed','rejected');
 alter table public.bazar_duties
   drop constraint if exists bazar_duties_status_check;
 alter table public.bazar_duties

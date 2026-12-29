@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes/app_routes.dart';
@@ -57,7 +59,7 @@ class MessActionButton extends StatelessWidget {
     return AppPrimaryButton(
       label: 'মেস তৈরি করুন / মেসে যোগ দিন',
       icon: Icons.add_home_outlined,
-      onPressed: () => _showChoices(context),
+      onPressed: () => unawaited(_showChoices(context)),
     );
   }
 }
