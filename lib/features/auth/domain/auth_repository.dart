@@ -55,6 +55,13 @@ abstract interface class AuthRepository {
   /// Throws [AuthFailure] with a Bengali message on failure.
   Future<AuthUser> signIn({required String email, required String password});
 
+  /// Opens Google OAuth in the browser. Completion arrives via
+  /// [authStateChanges] after the auth-callback deep link returns.
+  Future<void> signInWithGoogle();
+
+  /// Signed-in user changes, including OAuth deep-link returns.
+  Stream<AuthUser?> get authStateChanges;
+
   /// Creates a new account.
   ///
   /// Throws [AuthFailure] with a Bengali message on failure.
@@ -68,6 +75,12 @@ abstract interface class AuthRepository {
   ///
   /// Throws [AuthFailure] with a Bengali message on failure.
   Future<void> sendPasswordReset({required String email});
+
+  /// Changes password after verifying the current one.
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  });
 
   /// Signs the current user out and clears the saved session.
   Future<void> signOut();

@@ -28,6 +28,7 @@ const TITLES: Record<string, string> = {
   month_closed: "মাস বন্ধ হয়েছে",
   month_started: "নতুন মাস শুরু হয়েছে",
   notice: "নোটিশ",
+  chat_message: "মেস চ্যাট",
 };
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}([T ].*)?$/;
@@ -177,14 +178,17 @@ Deno.serve(async (req) => {
 
   const { data: profiles, error: profileError } = await supabase
     .from("profiles")
-    .select("id, fcm_token")
+    .select("id, fcm_token, chat_notifications_muted")
     .in("id", recipientIds)
     .not("fcm_token", "is", null);
   if (profileError) {
     return Response.json({ error: profileError.message }, { status: 500 });
   }
+  const isChat = (row.kind ?? row.type) === "chat_message";
   const targets = (profiles ?? []).filter(
-    (p: any) => typeof p.fcm_token === "string" && p.fcm_token.trim() !== "",
+    (p: any) =>
+      typeof p.fcm_token === "string" && p.fcm_token.trim() !== "" &&
+      !(isChat && p.chat_notifications_muted === true),
   );
   // One push per device token, even if two profiles share it.
   const seen = new Set<string>();

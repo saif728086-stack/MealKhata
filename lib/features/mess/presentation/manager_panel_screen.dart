@@ -202,7 +202,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   Widget build(BuildContext context) {
     final isManager = mess.myRole == MessRole.manager;
     return Scaffold(
-      appBar: AppBar(title: const Text('ম্যানেজার প্যানেল')),
+      appBar: AppBar(title: const Text('মেস ম্যানেজমেন্ট')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
         children: [

@@ -31,8 +31,41 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
 
+  bool _googleStarted = false;
+  bool _navigatingAfterAuth = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_handleAuthChange);
+  }
+
+  void _handleAuthChange() {
+    if (!_googleStarted ||
+        _navigatingAfterAuth ||
+        widget.controller.currentUser == null) {
+      return;
+    }
+    _navigatingAfterAuth = true;
+    Future<void>.microtask(_navigateAfterAuth);
+  }
+
+  Future<void> _navigateAfterAuth() async {
+    final next = await PendingInvite.routeAfterLogin(AppRoutes.dashboard);
+    if (!mounted) return;
+    Navigator.of(context).pushNamedAndRemoveUntil(next, (route) => false);
+  }
+
+  Future<void> _submitGoogle() async {
+    FocusScope.of(context).unfocus();
+    _googleStarted = true;
+    final launched = await widget.controller.signInWithGoogle();
+    if (!launched) _googleStarted = false;
+  }
+
   @override
   void dispose() {
+    widget.controller.removeListener(_handleAuthChange);
     _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
@@ -206,13 +239,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         const SizedBox(height: AppSpacing.xxl),
                         AppPrimaryButton(
                           label: 'অ্যাকাউন্ট তৈরি করুন',
-                          isLoading: controller.isLoading,
+                          isLoading: controller.isGoogleLoading,
                           onPressed: _submit,
                         ),
                         const SizedBox(height: AppSpacing.xl),
                         const AuthDivider(),
                         const SizedBox(height: AppSpacing.xl),
-                        GoogleSignInButton(enabled: !controller.isLoading),
+                        GoogleSignInButton(
+                          enabled: !controller.isLoading,
+                          isLoading: controller.isGoogleLoading,
+                          onPressed: _submitGoogle,
+                        ),
                         const SizedBox(height: AppSpacing.xl),
                         Wrap(
                           alignment: WrapAlignment.center,

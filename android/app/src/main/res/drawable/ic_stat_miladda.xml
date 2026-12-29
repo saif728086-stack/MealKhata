@@ -1,0 +1,15 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="#FFFFFF">
+    <!-- White M-A roof silhouette of the মিল আড্ডা logo;
+         Android tints notification small icons itself. -->
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M2,20 L10.5,5.5 Q12,3 13.5,5.5 L22,20 L17.8,20 L12,10.2 L6.2,20 Z" />
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M12,14.2 L14.6,19 L9.4,19 Z" />
+</vector>

@@ -16,8 +16,8 @@ import 'widgets/confirm_dialog.dart';
 
 /// Current app version. Keep in sync with pubspec.yaml
 /// (`version: 1.0.3+5`).
-const String appVersion = '1.0.6';
-const int appVersionCode = 8;
+const String appVersion = '1.0.7';
+const int appVersionCode = 9;
 
 const String _versionJsonUrl = 'https://miladda.rayhanabedin.tech/version.json';
 

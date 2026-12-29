@@ -75,7 +75,7 @@ void main() {
     expect(find.text('মাস বেছে নিন'), findsOneWidget);
     expect(find.text('চলমান মাস'), findsOneWidget);
     expect(find.text(AccountsController.periodLabel(closed)), findsOneWidget);
-    expect(find.text(AccountsController.periodLabel(open)), findsOneWidget);
+    expect(find.text(AccountsController.periodLabel(open)), findsNothing);
     expect(find.text('আগের মাস'), findsWidgets);
 
     // Pick the বন্ধ মাস sharing this calendar month: only its
@@ -120,6 +120,9 @@ void main() {
       expect(find.text('বাকি আছে'), findsOneWidget);
 
       await tester.tap(find.text('বাজার হয়েছে'));
+      await tester.pumpAndSettle();
+      expect(find.text('বাজার হয়েছে?'), findsOneWidget);
+      await tester.tap(find.text('হ্যাঁ, হয়েছে'));
       await tester.pumpAndSettle();
       expect(asked?.id, 'd1');
       expect(find.text('অপেক্ষমাণ'), findsOneWidget);

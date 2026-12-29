@@ -9,6 +9,7 @@ import '../../../core/avatar_validation.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../mess/domain/mess.dart';
 import 'auth_controller.dart';
+import 'password_field.dart';
 
 /// Profile: who is signed in, their mess and role, and logout.
 /// The manager panel lives behind the dashboard menu button.
@@ -29,6 +30,7 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   bool _uploading = false;
   String _pushStatus = '…';
+  bool _chatMuted = false;
 
   AuthController get authController => widget.authController;
   Mess? get mess => widget.mess;
@@ -39,7 +41,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       authController.loadAvatarUrl();
       final status = await PushNotifications.savedStatus();
-      if (mounted) setState(() => _pushStatus = status);
+      final muted = await PushNotifications.chatMuted();
+      if (mounted) {
+        setState(() {
+          _pushStatus = status;
+          _chatMuted = muted;
+        });
+      }
     });
   }
 
@@ -82,6 +90,139 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _changePassword() async {
+    final current = TextEditingController();
+    final next = TextEditingController();
+    final confirm = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    var busy = false;
+    String? error;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheet) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            20,
+            20,
+            20 + MediaQuery.viewInsetsOf(sheetContext).bottom,
+          ),
+          child: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'পাসওয়ার্ড পরিবর্তন',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 6),
+                const Text('আগে বর্তমান পাসওয়ার্ড দিন, তারপর নতুনটা।'),
+                const SizedBox(height: 16),
+                PasswordField(
+                  label: 'বর্তমান পাসওয়ার্ড',
+                  controller: current,
+                  enabled: !busy,
+                  validator: (v) => (v == null || v.isEmpty)
+                      ? 'বর্তমান পাসওয়ার্ড দিন'
+                      : null,
+                ),
+                const SizedBox(height: 12),
+                PasswordField(
+                  label: 'নতুন পাসওয়ার্ড',
+                  controller: next,
+                  enabled: !busy,
+                  validator: (v) {
+                    if (v == null || v.length < 8) {
+                      return 'কমপক্ষে 8 অক্ষর হতে হবে';
+                    }
+                    if (v == current.text) {
+                      return 'নতুন পাসওয়ার্ড আগেরটার মতো হতে পারবে না';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 12),
+                PasswordField(
+                  label: 'নতুন পাসওয়ার্ড আবার দিন',
+                  controller: confirm,
+                  enabled: !busy,
+                  validator: (v) =>
+                      v != next.text ? 'দুটো নতুন পাসওয়ার্ড মিলছে না' : null,
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: 12),
+                  Text(error!, style: const TextStyle(color: AppColors.error)),
+                ],
+                const SizedBox(height: 18),
+                FilledButton(
+                  onPressed: busy
+                      ? null
+                      : () async {
+                          if (!formKey.currentState!.validate()) return;
+                          setSheet(() {
+                            busy = true;
+                            error = null;
+                          });
+                          final messenger = ScaffoldMessenger.of(context);
+                          final ok = await authController.changePassword(
+                            currentPassword: current.text,
+                            newPassword: next.text,
+                          );
+                          if (!sheetContext.mounted) return;
+                          if (ok) {
+                            Navigator.of(sheetContext).pop();
+                            messenger.showSnackBar(
+                              const SnackBar(
+                                content: Text('পাসওয়ার্ড বদলানো হয়েছে'),
+                              ),
+                            );
+                          } else {
+                            setSheet(() {
+                              busy = false;
+                              error =
+                                  authController.errorMessage ??
+                                  'পাসওয়ার্ড বদলানো যায়নি';
+                            });
+                          }
+                        },
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(54),
+                  ),
+                  child: busy
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Text('পাসওয়ার্ড বদলান'),
+                ),
+                TextButton(
+                  onPressed: busy
+                      ? null
+                      : () {
+                          Navigator.of(sheetContext).pop();
+                          Navigator.of(context)
+                              .pushNamed(AppRoutes.forgotPassword);
+                        },
+                  child: const Text('বর্তমান পাসওয়ার্ড মনে নেই?'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    current.dispose();
+    next.dispose();
+    confirm.dispose();
   }
 
   Future<void> _logout(BuildContext context) async {
@@ -229,8 +370,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             child: InkWell(
               borderRadius: BorderRadius.circular(20),
-              onTap: () =>
-                  Navigator.of(context).pushNamed(AppRoutes.forgotPassword),
+              onTap: _changePassword,
               child: _row(Icons.lock_outline, 'পাসওয়ার্ড পরিবর্তন', ''),
             ),
           ),
@@ -271,6 +411,44 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 'Push notification',
                 _pushStatus,
               ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: SwitchListTile(
+              secondary: Container(
+                width: 38,
+                height: 38,
+                decoration: const BoxDecoration(
+                  color: AppColors.primarySoft,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.chat_bubble_outline,
+                  size: 19,
+                  color: AppColors.primaryDark,
+                ),
+              ),
+              title: const Text(
+                'চ্যাট নোটিফিকেশন',
+                style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
+              ),
+              subtitle: Text(
+                _chatMuted
+                    ? 'বন্ধ — চ্যাটের push আসবে না'
+                    : 'চালু — চ্যাটে message এলে জানাবে',
+                style: const TextStyle(fontSize: 12.5),
+              ),
+              value: !_chatMuted,
+              onChanged: (on) async {
+                setState(() => _chatMuted = !on);
+                await PushNotifications.setChatMuted(!on);
+              },
             ),
           ),
           const SizedBox(height: 24),

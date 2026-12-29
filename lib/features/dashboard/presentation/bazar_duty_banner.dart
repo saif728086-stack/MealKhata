@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../core/network_error.dart';
+import '../../../core/widgets/widgets.dart';
 import '../../../core/utils/amount_format.dart';
 import '../../../core/utils/bangla_date.dart';
 import '../../accounts/data/supabase_accounts_repository.dart';
@@ -131,6 +132,16 @@ class _BazarDutyBannerState extends State<BazarDutyBanner> {
 
   Future<void> _confirm(BazarDuty duty) async {
     if (_sending) return;
+    final yes = await showConfirmDialog(
+      context,
+      icon: Icons.shopping_basket_outlined,
+      iconColor: AppColors.primaryDark,
+      iconBackground: AppColors.primarySoft,
+      title: 'বাজার হয়েছে?',
+      detail: 'ম্যানেজারের কাছে অনুমোদনের জন্য যাবে।',
+      confirmLabel: 'হ্যাঁ, হয়েছে',
+    );
+    if (!yes || !mounted) return;
     setState(() => _sending = true);
     try {
       final ok = widget.onConfirm != null

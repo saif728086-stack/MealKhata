@@ -1,3 +1,4 @@
+import 'dart:ui' show Color;
 import 'dart:async';
 
 import 'package:firebase_core/firebase_core.dart';
@@ -58,6 +59,38 @@ class PushNotifications {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('push_status', value);
+    } catch (_) {}
+  }
+
+  static const String chatMutedKey = 'chat_notifications_muted';
+
+  /// Per-user chat mute: local pref (foreground/background
+  /// data messages) + profiles.chat_notifications_muted
+  /// (server skips chat push entirely; migration 00018).
+  static Future<bool> chatMuted() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getBool(chatMutedKey) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> setChatMuted(bool muted) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(chatMutedKey, muted);
+    } catch (_) {}
+    // Best effort server sync; column arrives with 00018.
+    try {
+      if (!SupabaseConfig.initialized) return;
+      final client = Supabase.instance.client;
+      final user = client.auth.currentUser;
+      if (user == null) return;
+      await client
+          .from('profiles')
+          .update({'chat_notifications_muted': muted})
+          .eq('id', user.id);
     } catch (_) {}
   }
 
@@ -164,7 +197,7 @@ class PushNotifications {
   static Future<void> _initLocal() async {
     if (_localReady) return;
     const settings = InitializationSettings(
-      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+      android: AndroidInitializationSettings('@drawable/ic_stat_miladda'),
     );
     await _local.initialize(settings: settings);
     await _local
@@ -176,6 +209,9 @@ class PushNotifications {
   }
 
   static Future<void> showLocal(RemoteMessage message) async {
+    if (message.data['kind'] == 'chat_message' && await chatMuted()) {
+      return;
+    }
     final notification = message.notification;
     final title = notification?.title ?? message.data['title'] as String?;
     final body = notification?.body ?? message.data['body'] as String?;
@@ -194,7 +230,8 @@ class PushNotifications {
           channelDescription: _channel.description,
           importance: Importance.high,
           priority: Priority.high,
-          icon: '@mipmap/ic_launcher',
+          icon: '@drawable/ic_stat_miladda',
+          color: Color(0xFFF97316),
         ),
       ),
     );

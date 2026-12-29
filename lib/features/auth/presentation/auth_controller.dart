@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -11,16 +12,39 @@ import '../domain/auth_repository.dart';
 /// error state and talks to the injected [AuthRepository].
 /// Duplicate submissions while a request is running are ignored.
 class AuthController extends ChangeNotifier {
-  AuthController(this._repository);
+  AuthController(this._repository) {
+    _authStateSubscription = _repository.authStateChanges.listen(
+      (user) {
+        // OAuth returns through a deep link after the browser
+        // closes, outside the button's Future. Publish that user
+        // here so login/register screens can navigate onwards.
+        if (user != null) {
+          _currentUser = user;
+          _errorMessage = null;
+          _noticeMessage = null;
+          notifyListeners();
+        }
+      },
+      onError: (Object error) {
+        _errorMessage = error is AuthFailure
+            ? error.message
+            : 'Google login হয়নি। আবার চেষ্টা করুন।';
+        notifyListeners();
+      },
+    );
+  }
 
   final AuthRepository _repository;
+  late final StreamSubscription<AuthUser?> _authStateSubscription;
 
   bool _isLoading = false;
+  bool _isGoogleLoading = false;
   String? _errorMessage;
   String? _noticeMessage;
   AuthUser? _currentUser;
 
   bool get isLoading => _isLoading;
+  bool get isGoogleLoading => _isGoogleLoading;
   String? get errorMessage => _errorMessage;
 
   /// Good-news message (e.g. account created, confirm email).
@@ -53,6 +77,19 @@ class AuthController extends ChangeNotifier {
     });
   }
 
+  /// Opens Google OAuth; success is delivered through
+  /// [currentUser] when the deep-link callback creates a session.
+  Future<bool> signInWithGoogle() async {
+    if (_isLoading) return false;
+    _isGoogleLoading = true;
+    try {
+      return await _run(_repository.signInWithGoogle);
+    } finally {
+      _isGoogleLoading = false;
+      notifyListeners();
+    }
+  }
+
   Future<bool> signUp({
     required String name,
     required String email,
@@ -65,6 +102,18 @@ class AuthController extends ChangeNotifier {
         password: password,
       );
     });
+  }
+
+  Future<bool> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) {
+    return _run(
+      () => _repository.changePassword(
+        currentPassword: currentPassword,
+        newPassword: newPassword,
+      ),
+    );
   }
 
   Future<bool> sendPasswordReset({required String email}) {
@@ -99,6 +148,12 @@ class AuthController extends ChangeNotifier {
       await _repository.signOut();
       _currentUser = null;
     });
+  }
+
+  @override
+  void dispose() {
+    unawaited(_authStateSubscription.cancel());
+    super.dispose();
   }
 
   Future<bool> _run(Future<void> Function() action) async {

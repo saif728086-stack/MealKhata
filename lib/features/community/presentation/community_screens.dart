@@ -17,6 +17,22 @@ import '../../mess/presentation/mess_controller.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
 
+Future<Map<String, String?>> _avatarUrls(List<dynamic> rows, String key) async {
+  final ids = rows.map((r) => r[key] as String).toSet().toList();
+  if (ids.isEmpty) return {};
+  try {
+    final profiles = await _db
+        .from('profiles')
+        .select('id, avatar_url')
+        .inFilter('id', ids);
+    return {
+      for (final p in profiles) p['id'] as String: p['avatar_url'] as String?,
+    };
+  } catch (_) {
+    return {};
+  }
+}
+
 Future<Map<String, String>> _names(List<dynamic> rows, String key) async {
   final ids = rows.map((r) => r[key] as String).toSet().toList();
   if (ids.isEmpty) return {};
@@ -341,6 +357,7 @@ class _ChatScreenState extends State<ChatScreen> {
   final _input = TextEditingController();
   List<dynamic> _rows = [];
   Map<String, String> _nameMap = {};
+  Map<String, String?> _avatarMap = {};
 
   /// Reactions by message id: [{user_id, emoji}, ...].
   /// Empty until migration 00017 runs (load fails soft).
@@ -367,6 +384,7 @@ class _ChatScreenState extends State<ChatScreen> {
             .limit(100),
       );
       final names = await _names(rows, 'user_id');
+      final avatars = await _avatarUrls(rows, 'user_id');
       var reactions = <String, List<dynamic>>{};
       try {
         final reactionRows = await _db
@@ -383,6 +401,7 @@ class _ChatScreenState extends State<ChatScreen> {
         setState(() {
           _rows = rows;
           _nameMap = names;
+          _avatarMap = avatars;
           _reactions = reactions;
           _loading = false;
           _errorMessage = null;
@@ -844,7 +863,11 @@ class _ChatScreenState extends State<ChatScreen> {
                             ),
                           ],
                         ),
-                        child: UserAvatar(name: name, radius: 15),
+                        child: UserAvatar(
+                          name: name,
+                          avatarUrl: _avatarMap[row['user_id']],
+                          radius: 15,
+                        ),
                       )
                     else
                       const SizedBox(width: 34),
@@ -1330,9 +1353,24 @@ class _DutyScreenState extends State<DutyScreen> {
   Future<void> _act(
     dynamic row,
     Future<void> Function() action,
-    String doneMessage,
-  ) async {
+    String doneMessage, {
+    required String confirmTitle,
+    String? confirmDetail,
+    required String confirmLabel,
+    Color? confirmColor,
+  }) async {
     if (_actingId != null) return;
+    final yes = await showConfirmDialog(
+      context,
+      icon: Icons.shopping_basket_outlined,
+      iconColor: confirmColor ?? AppColors.primaryDark,
+      iconBackground: AppColors.primarySoft,
+      title: confirmTitle,
+      detail: confirmDetail,
+      confirmLabel: confirmLabel,
+      confirmColor: confirmColor ?? AppColors.primary,
+    );
+    if (!yes || !mounted) return;
     setState(() => _actingId = row['id'] as String);
     try {
       await action();
@@ -1720,6 +1758,12 @@ class _DutyScreenState extends State<DutyScreen> {
                                                     approve: false,
                                                   ),
                                               'বাতিল করা হয়েছে',
+                                              confirmTitle: 'বাতিল করবেন?',
+                                              confirmDetail:
+                                                  'বাজার সম্পন্ন হিসেবে '
+                                                  'ধরা হবে না।',
+                                              confirmLabel: 'বাতিল করুন',
+                                              confirmColor: AppColors.error,
                                             ),
                                       style: OutlinedButton.styleFrom(
                                         foregroundColor: AppColors.error,
@@ -1753,6 +1797,15 @@ class _DutyScreenState extends State<DutyScreen> {
                                                         '${formatAmount(amount)} '
                                                         'টাকা বাজার খরচে যোগ হয়েছে'
                                                   : 'সম্পন্ন হিসেবে অনুমোদন হয়েছে',
+                                              confirmTitle: 'অনুমোদন করবেন?',
+                                              confirmDetail:
+                                                  amount != null && amount > 0
+                                                  ? '${formatAmount(amount)} '
+                                                        'টাকা বাজার খরচে '
+                                                        'যোগ হবে।'
+                                                  : 'বাজার সম্পন্ন হিসেবে '
+                                                        'ধরা হবে।',
+                                              confirmLabel: 'অনুমোদন করুন',
                                             ),
                                       style: FilledButton.styleFrom(
                                         minimumSize: const Size(0, 48),
@@ -1791,6 +1844,11 @@ class _DutyScreenState extends State<DutyScreen> {
                                               ),
                                           'ম্যানেজারকে জানানো হয়েছে — '
                                           'অনুমোদনের অপেক্ষায়',
+                                          confirmTitle: 'বাজার হয়েছে?',
+                                          confirmDetail:
+                                              'ম্যানেজারের কাছে অনুমোদনের '
+                                              'জন্য যাবে।',
+                                          confirmLabel: 'হ্যাঁ, হয়েছে',
                                         ),
                                   icon: acting
                                       ? const SizedBox(

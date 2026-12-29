@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../core/widgets/widgets.dart';
-import '../../../core/motion.dart';
 
 /// Scenic cream/orange header for login and register: sun, layered
 /// hills, little houses and trees, with the chevron logo in a
@@ -180,91 +179,51 @@ class _ScenicPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-/// "Google দিয়ে চালিয়ে যান" button. Google login is not connected
-/// yet (Rayhan excluded it earlier; connecting needs his Google
-/// project setup), so tapping explains that elegantly instead of
-/// pretending to work.
+/// "Google দিয়ে চালিয়ে যান" button. Starts Supabase Google
+/// OAuth in the browser; the session returns through the
+/// miladda://auth-callback deep link.
 class GoogleSignInButton extends StatelessWidget {
-  const GoogleSignInButton({super.key, this.enabled = true});
+  const GoogleSignInButton({
+    super.key,
+    required this.onPressed,
+    this.enabled = true,
+    this.isLoading = false,
+  });
 
+  final VoidCallback onPressed;
   final bool enabled;
-
-  Future<void> _showComingSoon(BuildContext context) {
-    return showAppDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const _GoogleG(size: 46),
-            const SizedBox(height: 16),
-            const Text(
-              'Google login শীঘ্রই যুক্ত হচ্ছে',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: AppColors.textBlack,
-              ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'আপাতত email দিয়ে login করুন।',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 14.5,
-                height: 1.45,
-                color: AppColors.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-                child: const Text(
-                  'ঠিক আছে',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  final bool isLoading;
 
   @override
   Widget build(BuildContext context) {
+    final canPress = enabled && !isLoading;
     return PressableScale(
-      enabled: enabled,
+      enabled: canPress,
       child: OutlinedButton(
-        onPressed: enabled ? () => _showComingSoon(context) : null,
+        onPressed: canPress ? onPressed : null,
         style: OutlinedButton.styleFrom(
           backgroundColor: Colors.white,
           foregroundColor: AppColors.textBlack,
+          disabledForegroundColor: AppColors.textBlack,
           side: const BorderSide(color: AppColors.border),
           padding: const EdgeInsets.symmetric(vertical: 15),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
         ),
-        child: const Row(
+        child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            _GoogleG(size: 22),
-            SizedBox(width: 12),
-            Flexible(
+            if (isLoading)
+              const SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(strokeWidth: 2.4),
+              )
+            else
+              const _GoogleG(size: 22),
+            const SizedBox(width: 12),
+            const Flexible(
               child: Text(
                 'Google দিয়ে চালিয়ে যান',
                 maxLines: 1,

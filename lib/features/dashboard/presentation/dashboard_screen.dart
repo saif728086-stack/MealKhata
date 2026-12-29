@@ -653,7 +653,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   final periods = snapshot.data ?? const [];
                   return Column(
                     children: [
-                      for (final period in periods)
+                      for (final period in periods.where((p) => p.isClosed))
                         tile(
                           icon: period.isClosed
                               ? Icons.lock_outline

@@ -294,27 +294,29 @@ void main() {
     expect(find.text('বাজার — rafi'), findsOneWidget);
     expect(repository.addCalls, 0);
   });
-  testWidgets('login scenic header + google coming-soon dialog', (
-    tester,
-  ) async {
+  testWidgets('login scenic header + google sign-in button', (tester) async {
     tester.view.physicalSize = const Size(1080, 2600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    final repository = MockAuthRepository();
     await tester.pumpWidget(
       MaterialApp(
-        home: LoginScreen(controller: AuthController(MockAuthRepository())),
+        home: LoginScreen(controller: AuthController(repository)),
+        routes: {
+          '/dashboard': (_) =>
+              const Scaffold(body: Center(child: Text('ড্যাশবোর্ড'))),
+        },
       ),
     );
     await tester.pumpAndSettle();
     expect(find.byType(AuthScenicHeader), findsOneWidget);
     expect(find.text('Google দিয়ে চালিয়ে যান'), findsOneWidget);
     await tester.tap(find.text('Google দিয়ে চালিয়ে যান'));
-    await tester.pumpAndSettle();
-    expect(find.text('Google login শীঘ্রই যুক্ত হচ্ছে'), findsOneWidget);
-    expect(find.text('আপাতত email দিয়ে login করুন।'), findsOneWidget);
-    await tester.tap(find.text('ঠিক আছে'));
-    await tester.pumpAndSettle();
-    expect(find.text('লগইন করুন'), findsOneWidget);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(repository.googleSignInCalls, 1);
+    expect(find.text('Google login শীঘ্রই যুক্ত হচ্ছে'), findsNothing);
+    expect(find.text('ড্যাশবোর্ড'), findsOneWidget);
   });
 }
 

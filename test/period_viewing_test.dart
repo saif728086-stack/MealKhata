@@ -186,7 +186,7 @@ void main() {
     );
     expect(
       find.text(AccountsController.periodLabel(openPeriod())),
-      findsOneWidget,
+      findsNothing,
     );
 
     await tester.tap(find.text(AccountsController.periodLabel(closedPeriod())));

@@ -37,12 +37,15 @@ class SupabaseAuthRepository implements AuthRepository {
   }
 
   AuthUser _toAuthUser(User user) {
-    final name = user.userMetadata?['full_name'] as String? ?? '';
+    final metadata = user.userMetadata ?? const <String, dynamic>{};
+    final name =
+        metadata['full_name'] as String? ?? metadata['name'] as String? ?? '';
     return AuthUser(
       id: user.id,
       name: name,
       email: user.email ?? '',
-      avatarUrl: user.userMetadata?['avatar_url'] as String?,
+      avatarUrl:
+          metadata['avatar_url'] as String? ?? metadata['picture'] as String?,
     );
   }
 
@@ -103,6 +106,42 @@ class SupabaseAuthRepository implements AuthRepository {
   }
 
   @override
+  Stream<AuthUser?> get authStateChanges {
+    if (!SupabaseConfig.isConfigured) return const Stream.empty();
+    return Supabase.instance.client.auth.onAuthStateChange.map((state) {
+      final user = state.session?.user;
+      return user == null ? null : _toAuthUser(user);
+    });
+  }
+
+  @override
+  Future<void> signInWithGoogle() async {
+    if (SupabaseConfig.googleWebClientId.isEmpty) {
+      throw const AuthFailure('Google login এখনো চালু হয়নি।');
+    }
+    try {
+      final launched = await _client.auth.signInWithOAuth(
+        OAuthProvider.google,
+        redirectTo: SupabaseConfig.authCallbackUrl,
+      );
+      if (!launched) {
+        throw const AuthFailure('Google login খোলা যায়নি। আবার চেষ্টা করুন।');
+      }
+    } on AuthFailure {
+      rethrow;
+    } on AuthException catch (error) {
+      throw _mapError(error);
+    } catch (error) {
+      throw AuthFailure(
+        friendlyErrorMessage(
+          error,
+          fallback: 'Google login হয়নি। আবার চেষ্টা করুন।',
+        ),
+      );
+    }
+  }
+
+  @override
   Future<AuthUser> signUp({
     required String name,
     required String email,
@@ -113,7 +152,7 @@ class SupabaseAuthRepository implements AuthRepository {
         email: email,
         password: password,
         data: {'full_name': name},
-        emailRedirectTo: 'miladda://auth-callback',
+        emailRedirectTo: SupabaseConfig.authCallbackUrl,
       );
       final user = response.user;
       if (user == null) {
@@ -140,8 +179,42 @@ class SupabaseAuthRepository implements AuthRepository {
     try {
       await _client.auth.resetPasswordForEmail(
         email,
-        redirectTo: 'miladda://auth-callback',
+        redirectTo: SupabaseConfig.authCallbackUrl,
       );
+    } on AuthFailure {
+      rethrow;
+    } on AuthException catch (error) {
+      throw _mapError(error);
+    } catch (error) {
+      throw AuthFailure(friendlyErrorMessage(error));
+    }
+  }
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    try {
+      final user = _client.auth.currentUser;
+      final email = user?.email;
+      if (user == null || email == null || email.isEmpty) {
+        throw const AuthFailure('আগে লগইন করুন।');
+      }
+      // Verify current password by re-authenticating; a wrong
+      // one fails here and the password stays unchanged.
+      try {
+        await _client.auth.signInWithPassword(
+          email: email,
+          password: currentPassword,
+        );
+      } on AuthException catch (error) {
+        if (isNetworkError(error)) {
+          throw const AuthFailure(networkErrorMessage);
+        }
+        throw const AuthFailure('বর্তমান পাসওয়ার্ড ভুল। আবার চেষ্টা করুন।');
+      }
+      await _client.auth.updateUser(UserAttributes(password: newPassword));
     } on AuthFailure {
       rethrow;
     } on AuthException catch (error) {

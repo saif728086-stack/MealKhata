@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import '../domain/auth_repository.dart';
@@ -41,6 +42,25 @@ class MockAuthRepository implements AuthRepository {
     );
   }
 
+  final _authStateController = StreamController<AuthUser?>.broadcast();
+  int googleSignInCalls = 0;
+
+  @override
+  Stream<AuthUser?> get authStateChanges => _authStateController.stream;
+
+  @override
+  Future<void> signInWithGoogle() async {
+    await _simulate();
+    googleSignInCalls++;
+    _authStateController.add(
+      const AuthUser(
+        id: 'mock-google-user',
+        name: 'Google ব্যবহারকারী',
+        email: 'google@example.com',
+      ),
+    );
+  }
+
   @override
   Future<AuthUser> signUp({
     required String name,
@@ -58,6 +78,20 @@ class MockAuthRepository implements AuthRepository {
   @override
   Future<void> sendPasswordReset({required String email}) async {
     await _simulate();
+  }
+
+  int passwordChanges = 0;
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    await _simulate();
+    if (currentPassword.isEmpty) {
+      throw const AuthFailure('বর্তমান পাসওয়ার্ড ভুল।');
+    }
+    passwordChanges++;
   }
 
   @override
