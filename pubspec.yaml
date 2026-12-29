@@ -1,7 +1,7 @@
 name: mealkhata
 description: "মিল আড্ডা — Bengali mess management app"
 publish_to: 'none'
-version: 1.0.10+12
+version: 1.0.11+13
 
 environment:
   sdk: ^3.14.4
