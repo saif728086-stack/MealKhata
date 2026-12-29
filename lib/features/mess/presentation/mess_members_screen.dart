@@ -883,9 +883,10 @@ class _MessMembersBodyState extends State<MessMembersBody> {
     final name = member.name.isEmpty ? 'এই সদস্য' : member.name;
     return showConfirmDialog(
       context,
-      icon: grant ? Icons.check_rounded : Icons.lock_outline,
+      icon: grant ? Icons.lock_open_rounded : Icons.lock_rounded,
       iconColor: grant ? AppColors.success : AppColors.primaryDark,
       iconBackground: grant ? const Color(0xFFDCFCE7) : AppColors.primarySoft,
+      neonGlow: true,
       title: grant
           ? 'হিসাব যোগ করার অনুমতি দিতে চান?'
           : 'হিসাব যোগ করার অনুমতি বাতিল করবেন?',
@@ -898,9 +899,10 @@ class _MessMembersBodyState extends State<MessMembersBody> {
     );
   }
 
-  /// হিসাব যোগ করার অনুমতি: a tappable chip instead of a plain switch.
-  /// Green + check when the member may add entries, soft orange
-  /// outline + lock when they can only view.
+  /// হিসাব যোগ করার অনুমতি: neon lock toggle chip. Green glow +
+  /// open lock when the member may add entries, orange glow +
+  /// closed lock when they can only view. One tap never grants
+  /// directly — cream/orange confirm popup first.
   Widget _permissionChip(MessMember member) {
     final on = member.canAdd;
     final busy = _permissionBusy.contains(member.id);
@@ -944,6 +946,10 @@ class _MessMembersBodyState extends State<MessMembersBody> {
             color: bg,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: border, width: 1.2),
+            boxShadow: neonGlowShadows(
+              on ? AppColors.success : AppColors.primary,
+              strength: 0.55,
+            ),
           ),
           child: Row(
             children: [
@@ -958,6 +964,10 @@ class _MessMembersBodyState extends State<MessMembersBody> {
                 decoration: BoxDecoration(
                   color: iconBg,
                   shape: BoxShape.circle,
+                  boxShadow: neonGlowShadows(
+                    on ? AppColors.success : AppColors.primary,
+                    strength: on ? 0.9 : 0.7,
+                  ),
                 ),
                 child: busy
                     ? const Padding(
@@ -981,7 +991,7 @@ class _MessMembersBodyState extends State<MessMembersBody> {
                               ),
                             ),
                         child: Icon(
-                          on ? Icons.check_rounded : Icons.lock_outline,
+                          on ? Icons.lock_open_rounded : Icons.lock_rounded,
                           key: ValueKey(on),
                           size: 19,
                           color: iconColor,
@@ -1021,10 +1031,12 @@ class _MessMembersBodyState extends State<MessMembersBody> {
                   ],
                 ),
               ),
-              Icon(
-                on ? Icons.toggle_on_rounded : Icons.toggle_off_outlined,
-                size: 26,
-                color: on ? AppColors.success : AppColors.primaryLight,
+              NeonToggleSwitch(
+                key: Key('permission-neon-toggle-${member.id}'),
+                value: on,
+                onIcon: Icons.lock_open_rounded,
+                offIcon: Icons.lock_rounded,
+                busy: busy,
               ),
             ],
           ),

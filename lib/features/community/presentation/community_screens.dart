@@ -368,6 +368,7 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _loading = true;
   String? _errorMessage;
   bool _chatMuted = false;
+  bool _chatMuteBusy = false;
 
   @override
   void initState() {
@@ -378,8 +379,32 @@ class _ChatScreenState extends State<ChatScreen> {
     });
   }
 
+  /// Neon bell toggle: one tap never mutes directly — cream/orange
+  /// confirm popup first, same as the member permission lock.
   Future<void> _toggleChatMuted() async {
+    if (_chatMuteBusy) return;
     final muted = !_chatMuted;
+    _chatMuteBusy = true;
+    final confirmed = await showConfirmDialog(
+      context,
+      icon: muted
+          ? Icons.notifications_off_rounded
+          : Icons.notifications_active_rounded,
+      iconColor: AppColors.primaryDark,
+      iconBackground: AppColors.primarySoft,
+      neonGlow: true,
+      title: muted
+          ? 'চ্যাট নোটিফিকেশন বন্ধ করবেন?'
+          : 'চ্যাট নোটিফিকেশন চালু করবেন?',
+      detail: widget.mess.name,
+      warning: muted
+          ? 'মেস চ্যাটে message এলে ফোনে push আসবে না।'
+          : 'মেস চ্যাটে message এলে ফোনে push আসবে।',
+      confirmLabel: muted ? 'বন্ধ করুন' : 'চালু করুন',
+      confirmColor: AppColors.primary,
+    );
+    _chatMuteBusy = false;
+    if (!confirmed || !mounted) return;
     setState(() => _chatMuted = muted);
     await PushNotifications.setChatMuted(muted);
     if (!mounted) return;
@@ -1017,17 +1042,15 @@ class _ChatScreenState extends State<ChatScreen> {
         ),
         actions: [
           IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
-          IconButton(
+          NeonIconButton(
             key: const Key('chat-mute-toggle'),
             tooltip: _chatMuted
                 ? 'চ্যাট নোটিফিকেশন চালু করুন'
                 : 'চ্যাট নোটিফিকেশন বন্ধ করুন',
-            icon: Icon(
-              _chatMuted
-                  ? Icons.notifications_off_outlined
-                  : Icons.notifications_active_outlined,
-              color: _chatMuted ? AppColors.textBlack : AppColors.primaryDark,
-            ),
+            icon: _chatMuted
+                ? Icons.notifications_off_outlined
+                : Icons.notifications_active_outlined,
+            active: !_chatMuted,
             onPressed: _toggleChatMuted,
           ),
         ],

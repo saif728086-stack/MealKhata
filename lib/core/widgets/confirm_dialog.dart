@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_colors.dart';
 import '../motion.dart';
+import 'neon_toggle.dart';
 
 /// Beautiful shared confirmation popup (Rayhan): cream rounded
 /// card, soft icon circle, title, detail in a soft peach inner
@@ -22,6 +23,10 @@ Future<bool> showConfirmDialog(
   Color confirmColor = AppColors.primary,
   Color? iconColor,
   Color? iconBackground,
+
+  /// Neon lock/bell toggles: the icon circle and the confirm
+  /// button glow in the confirm colour on the cream card.
+  bool neonGlow = false,
 }) async {
   var tapped = false;
   final yes = await showAppDialog<bool>(
@@ -42,6 +47,17 @@ Future<bool> showConfirmDialog(
                 decoration: BoxDecoration(
                   color: iconBackground ?? AppColors.primarySoft,
                   shape: BoxShape.circle,
+                  border: neonGlow
+                      ? Border.all(
+                          color: (iconColor ?? confirmColor).withValues(
+                            alpha: 0.65,
+                          ),
+                          width: 1.4,
+                        )
+                      : null,
+                  boxShadow: neonGlow
+                      ? neonGlowShadows(iconColor ?? confirmColor)
+                      : const [],
                 ),
                 child: Icon(icon, color: iconColor ?? confirmColor, size: 30),
               ),
@@ -134,8 +150,14 @@ Future<bool> showConfirmDialog(
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: SizedBox(
+                        child: Container(
                           height: 52,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: neonGlow
+                                ? neonGlowShadows(confirmColor, strength: 0.8)
+                                : const [],
+                          ),
                           child: FilledButton(
                             onPressed: tapped ? null : () => choose(true),
                             style: FilledButton.styleFrom(
