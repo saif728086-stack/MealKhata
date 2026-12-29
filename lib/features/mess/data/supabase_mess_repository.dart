@@ -307,7 +307,12 @@ class SupabaseMessRepository implements MessRepository {
           .from('mess_members')
           .select('user_id, role, can_add')
           .eq('mess_id', messId)
-          .eq('status', 'active');
+          .eq('status', 'active')
+          // Stable order: without this Postgres returns an
+          // updated row (e.g. can_add toggled) last, so the
+          // member jumped to the bottom of the list.
+          .order('joined_at', ascending: true)
+          .order('user_id', ascending: true);
       final ids = [for (final row in rows) row['user_id'] as String];
       final names = <String, String>{};
       final avatars = <String, String?>{};

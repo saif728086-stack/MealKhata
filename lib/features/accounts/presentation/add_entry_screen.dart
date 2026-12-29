@@ -172,6 +172,11 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
       );
       return anyMeal ? null : 'অন্তত একজনের মিল বসান';
     }
+    // অন্যান্য খরচে কাউকে সিলেক্ট না করলে submit হবে না:
+    // খালি share server-এ সবার মধ্যে ভাগ হয়ে যেত।
+    if (_kind == EntryKind.expense && _shareIds.isEmpty) {
+      return 'কমপক্ষে একজন সদস্য সিলেক্ট করুন';
+    }
     final amount = double.tryParse(_amountController.text.trim()) ?? 0;
     if (amount <= 0) return 'পরিমাণ দিন';
     if (_kind == EntryKind.deposit && _memberId == null) {
@@ -423,6 +428,12 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
       if (_kind == EntryKind.deposit && _memberId == null) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('মেম্বারের নাম সিলেক্ট করুন')),
+        );
+        return;
+      }
+      if (_kind == EntryKind.expense && _shareIds.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('কমপক্ষে একজন সদস্য সিলেক্ট করুন')),
         );
         return;
       }
@@ -1239,13 +1250,15 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
       ),
       const SizedBox(height: 22),
       Text(
-        'সিলেক্ট করা মেম্বারদের নামে ${formatAmount(perPerson)} ৳ অন্যান্য খরচ উঠবে',
+        _shareIds.isEmpty
+            ? 'কমপক্ষে একজন সদস্য সিলেক্ট করুন'
+            : 'সিলেক্ট করা মেম্বারদের নামে ${formatAmount(perPerson)} ৳ অন্যান্য খরচ উঠবে',
         textAlign: TextAlign.center,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 17,
           fontWeight: FontWeight.w600,
           height: 1.4,
-          color: AppColors.primaryDark,
+          color: _shareIds.isEmpty ? AppColors.error : AppColors.primaryDark,
         ),
       ),
       const SizedBox(height: 18),

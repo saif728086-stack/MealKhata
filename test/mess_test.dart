@@ -179,7 +179,7 @@ void main() {
       await openMyMess(tester);
       // Load failure shows the error state with retry, never the
       // no-mess empty state or create button.
-      expect(find.text('ইন্টারনেট সংযোগ নেই'), findsOneWidget);
+      expect(find.text('তথ্য আনা যায়নি'), findsOneWidget);
       expect(
         find.text('মেসের সুবিধা এখনো চালু হয়নি। শীঘ্রই আসছে।'),
         findsOneWidget,

@@ -210,17 +210,17 @@ String _composeBody(String kind, String? amount, String? date) {
 MessNotification normalizeNotification(MessNotification row) {
   final kind = effectiveNotificationKind(row.kind, row.type);
   final rawTitle = row.title.trim();
-  final rawBody = row.body.trim();
+  final rawBody = cleanEntryNote(row.body.trim()) ?? '';
   final titleBad = _isBadText(rawTitle);
   final bodyBad = _isBadText(rawBody);
   if (!titleBad && !bodyBad && kind == row.kind) {
     final titled = emojiNotificationTitle(kind, rawTitle);
-    if (titled == row.title) return row;
+    if (titled == row.title && rawBody == row.body) return row;
     return MessNotification(
       id: row.id,
       kind: kind,
       title: titled,
-      body: row.body,
+      body: rawBody,
       createdAt: row.createdAt,
       actorId: row.actorId,
       actorName: row.actorName,

@@ -59,8 +59,9 @@ class _AppSecondaryButtonState extends State<AppSecondaryButton> {
                   Flexible(
                     child: Text(
                       widget.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      maxLines: 2,
+                      softWrap: true,
+                      textAlign: TextAlign.center,
                     ),
                   ),
                 ],

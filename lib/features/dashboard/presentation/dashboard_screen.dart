@@ -189,7 +189,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                         vertical: AppSpacing.xxxl,
                       ),
                       child: ErrorState(
-                        title: 'ইন্টারনেট সংযোগ নেই',
+                        title: controller.errorMessage!.contains('ইন্টারনেট')
+                            ? 'ইন্টারনেট সংযোগ নেই'
+                            : 'তথ্য আনা যায়নি',
                         message: controller.errorMessage!,
                         onRetry: _refreshAll,
                         secondaryLabel: 'সর্বশেষ ডিটেইলস',
@@ -389,38 +391,33 @@ class _DashboardScreenState extends State<DashboardScreen>
                     const SizedBox(height: AppSpacing.lg),
                     MessErrorBanner(message: controller.errorMessage!),
                     const SizedBox(height: AppSpacing.md),
-                    Row(
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Expanded(
-                          child: AppSecondaryButton(
-                            label: 'আবার চেষ্টা করুন',
-                            icon: Icons.refresh,
-                            onPressed: _refreshAll,
-                          ),
+                        AppSecondaryButton(
+                          label: 'আবার চেষ্টা করুন',
+                          icon: Icons.refresh,
+                          onPressed: _refreshAll,
                         ),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(
-                          child: AppSecondaryButton(
-                            label: 'সর্বশেষ ডিটেইলস',
-                            icon: Icons.history,
-                            onPressed: () async {
-                              final shown = await controller
-                                  .showLastCachedDetails();
-                              if (!context.mounted) return;
-                              if (shown) {
-                                final cachedMess = controller.myMesses.first;
-                                await _loadDashboardData(cachedMess.id);
-                              } else {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text(
-                                      'আগের কোনো তথ্য সংরক্ষিত নেই',
-                                    ),
-                                  ),
-                                );
-                              }
-                            },
-                          ),
+                        const SizedBox(height: AppSpacing.md),
+                        AppSecondaryButton(
+                          label: 'সর্বশেষ ডিটেইলস',
+                          icon: Icons.history,
+                          onPressed: () async {
+                            final shown = await controller
+                                .showLastCachedDetails();
+                            if (!context.mounted) return;
+                            if (shown) {
+                              final cachedMess = controller.myMesses.first;
+                              await _loadDashboardData(cachedMess.id);
+                            } else {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('আগের কোনো তথ্য সংরক্ষিত নেই'),
+                                ),
+                              );
+                            }
+                          },
                         ),
                       ],
                     ),

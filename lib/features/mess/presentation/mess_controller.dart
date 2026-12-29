@@ -61,12 +61,32 @@ class MessController extends ChangeNotifier {
     _errorMessage = null;
     notifyListeners();
     try {
-      _members = await withRetry(
-        () => _repository.members(messId),
-        maxAttempts: 2,
-        baseDelay: firstLoadBaseDelay,
-        attemptTimeout: firstLoadAttemptTimeout,
+      final loaded = List<MessMember>.of(
+        await withRetry(
+          () => _repository.members(messId),
+          maxAttempts: 2,
+          baseDelay: firstLoadBaseDelay,
+          attemptTimeout: firstLoadAttemptTimeout,
+          lastAttemptTimeout: firstLoadLastAttemptTimeout,
+        ),
       );
+      // Keep the on-screen order stable across reloads: a
+      // permission toggle must not move that member to the
+      // bottom. New members append at the end.
+      if (_members.isNotEmpty) {
+        final previousOrder = {
+          for (var i = 0; i < _members.length; i++) _members[i].id: i,
+        };
+        loaded.sort((a, b) {
+          final ai = previousOrder[a.id];
+          final bi = previousOrder[b.id];
+          if (ai != null && bi != null) return ai.compareTo(bi);
+          if (ai != null) return -1;
+          if (bi != null) return 1;
+          return 0;
+        });
+      }
+      _members = loaded;
       OfflineCache.save('members_$messId', [
         for (final member in _members) member.toJson(),
       ]);
@@ -194,6 +214,7 @@ class MessController extends ChangeNotifier {
         maxAttempts: 2,
         baseDelay: firstLoadBaseDelay,
         attemptTimeout: firstLoadAttemptTimeout,
+        lastAttemptTimeout: firstLoadLastAttemptTimeout,
       );
       _isOfflineCached = false;
       OfflineCache.save('my_messes', [

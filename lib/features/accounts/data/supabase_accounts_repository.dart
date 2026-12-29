@@ -307,6 +307,11 @@ class SupabaseAccountsRepository implements AccountsRepository {
     List<String> shareUserIds = const [],
     required DateTime date,
   }) async {
+    // খালি share মানে server-এ সবার মধ্যে ভাগ — কাউকে
+    // সিলেক্ট না করলে খরচ যোগই হবে না।
+    if (shareUserIds.isEmpty) {
+      throw const AccountsFailure('কমপক্ষে একজন সদস্য সিলেক্ট করুন');
+    }
     try {
       final row = await _client
           .from('expenses')
@@ -1414,7 +1419,12 @@ class MockAccountsRepository implements AccountsRepository {
     required String category,
     List<String> shareUserIds = const [],
     required DateTime date,
-  }) async => addCalls++;
+  }) async {
+    if (shareUserIds.isEmpty) {
+      throw const AccountsFailure('কমপক্ষে একজন সদস্য সিলেক্ট করুন');
+    }
+    addCalls++;
+  }
 
   List<MessNotification> notificationRows = const [];
 

@@ -529,6 +529,22 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         color: AppColors.textBlack,
                       ),
                     ),
+                    if (entry.isSharedExpense) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        '${entry.shareNames.length} জনে ভাগ • '
+                        'মাথাপিছু ${formatAmount(entry.perPersonShare)} ৳ • '
+                        '${entry.shareNames.join(', ')}',
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          height: 1.35,
+                          color: AppColors.primaryDark,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 5),
                     Wrap(
                       spacing: 8,
@@ -561,21 +577,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         ),
                       ],
                     ),
-                    if (entry.isSharedExpense) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        '${entry.shareNames.length} জনে ভাগ • '
-                        'মাথাপিছু ${formatAmount(entry.perPersonShare)} ৳ • '
-                        '${entry.shareNames.join(', ')}',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.primaryDark,
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ),

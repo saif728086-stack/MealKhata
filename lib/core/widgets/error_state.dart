@@ -53,22 +53,21 @@ class ErrorState extends StatelessWidget {
         if (onRetry != null) ...[
           const SizedBox(height: AppSpacing.xl),
           if (onSecondary != null && secondaryLabel != null)
-            Row(
+            // Stacked full-width: side by side cut the Bengali
+            // labels (আবার চেষ্টা করুন / সর্বশেষ ডিটেইলস).
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: AppSecondaryButton(
-                    label: retryLabel,
-                    icon: Icons.refresh,
-                    onPressed: onRetry,
-                  ),
+                AppSecondaryButton(
+                  label: retryLabel,
+                  icon: Icons.refresh,
+                  onPressed: onRetry,
                 ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: AppSecondaryButton(
-                    label: secondaryLabel!,
-                    icon: Icons.history,
-                    onPressed: onSecondary,
-                  ),
+                const SizedBox(height: AppSpacing.md),
+                AppSecondaryButton(
+                  label: secondaryLabel!,
+                  icon: Icons.history,
+                  onPressed: onSecondary,
                 ),
               ],
             )

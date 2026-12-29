@@ -1,3 +1,7 @@
+// Public `note:` params feed private `_note` fields whose
+// getter hides internal markers, so initializing formals
+// cannot be used for them.
+// ignore_for_file: prefer_initializing_formals
 /// Monthly dashboard figures, calculated server-side.
 ///
 /// Meal rate = total bazar / total meals (0 when no meals).
@@ -281,16 +285,16 @@ class MessNotification {
 /// carries [entryNote] so a retry/double-tap can recognise it
 /// and never add it twice.
 class BazarDuty {
-  const BazarDuty({
+  BazarDuty({
     required this.id,
     required this.userId,
     required this.date,
     this.name = '',
-    this.note,
+    String? note,
     this.status = statusPendingDuty,
     this.bazarAmount,
     this.leftoverAmount,
-  });
+  }) : _note = note;
 
   static const String statusPendingDuty = 'pending_duty';
   static const String statusConfirmRequested = 'confirm_requested';
@@ -305,7 +309,10 @@ class BazarDuty {
 
   /// Assignee name; empty when the profile lookup found none.
   final String name;
-  final String? note;
+  final String? _note;
+
+  /// Display note: internal markers hidden.
+  String? get note => cleanEntryNote(_note);
 
   /// One of the `status*` constants above.
   final String status;
@@ -430,21 +437,37 @@ class MealDayEntry {
   );
 }
 
+/// Removes internal markers (e.g. `[bazar-duty:<uuid>]`, the
+/// once-only stamp on auto-added bazar entries) from a note
+/// before it is shown anywhere — card, detail sheet, PDF,
+/// notification. The stored note keeps the marker; only the
+/// display text is cleaned.
+String? cleanEntryNote(String? note) {
+  if (note == null) return null;
+  final cleaned = note
+      .replaceAll(RegExp(r'\s*\[bazar-duty:[^\]]*\]'), '')
+      .trim();
+  return cleaned.isEmpty ? null : cleaned;
+}
+
 class DepositEntry {
-  const DepositEntry({
+  DepositEntry({
     required this.id,
     required this.userId,
     required this.name,
     required this.amount,
     required this.date,
-    this.note,
-  });
+    String? note,
+  }) : _note = note;
   final String id;
   final String userId;
   final String name;
   final double amount;
   final DateTime date;
-  final String? note;
+  final String? _note;
+
+  /// Display note: internal markers hidden.
+  String? get note => cleanEntryNote(_note);
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -466,20 +489,23 @@ class DepositEntry {
 }
 
 class BazarEntry {
-  const BazarEntry({
+  BazarEntry({
     required this.id,
     required this.buyerId,
     required this.buyerName,
     required this.amount,
     required this.date,
-    this.note,
-  });
+    String? note,
+  }) : _note = note;
   final String id;
   final String buyerId;
   final String buyerName;
   final double amount;
   final DateTime date;
-  final String? note;
+  final String? _note;
+
+  /// Display note: internal markers hidden.
+  String? get note => cleanEntryNote(_note);
 
   Map<String, dynamic> toJson() => {
     'id': id,

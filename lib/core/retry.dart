@@ -12,6 +12,14 @@ import 'dart:async';
 const Duration firstLoadAttemptTimeout = Duration(milliseconds: 700);
 const Duration firstLoadBaseDelay = Duration(milliseconds: 100);
 
+/// Last first-load attempt gets a real chance: at app start the
+/// connection is cold (DNS/TLS) and 700ms alone produced a
+/// false "ইন্টারনেট সংযোগ নেই" on a working connection (user
+/// report 2026-12-30). Offline is declared only after this
+/// longer attempt also fails; a truly dead connection usually
+/// errors fast instead of hanging to the timeout.
+const Duration firstLoadLastAttemptTimeout = Duration(seconds: 3);
+
 /// Runs a data load with exponential backoff: up to [maxAttempts]
 /// tries, waiting [baseDelay], then double, then double again
 /// (400ms, 800ms, ...). The last error is rethrown so callers can
@@ -27,12 +35,17 @@ Future<T> withRetry<T>(
   int maxAttempts = 3,
   Duration baseDelay = const Duration(milliseconds: 400),
   Duration attemptTimeout = const Duration(seconds: 5),
+  Duration? lastAttemptTimeout,
   Future<void> Function(Duration)? sleeper,
 }) async {
   var delay = baseDelay;
   for (var attempt = 1; ; attempt++) {
     try {
-      return await action().timeout(attemptTimeout);
+      return await action().timeout(
+        attempt >= maxAttempts && lastAttemptTimeout != null
+            ? lastAttemptTimeout
+            : attemptTimeout,
+      );
     } catch (_) {
       if (attempt >= maxAttempts) rethrow;
       await (sleeper ?? Future.delayed)(delay);

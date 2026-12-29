@@ -84,11 +84,14 @@ class _HangingAccountsRepository extends MockAccountsRepository {
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  test('first-load budget: two attempts fit one short stage', () {
-    final stage = firstLoadAttemptTimeout * 2 + firstLoadBaseDelay;
-    expect(stage, lessThanOrEqualTo(const Duration(milliseconds: 1600)));
-    // Mess stage + parallel dashboard stage stays around 3s.
-    expect(stage * 2, lessThanOrEqualTo(const Duration(milliseconds: 3200)));
+  test('first-load budget: short first try, longer last try', () {
+    // Cold start must not declare false offline after 700ms:
+    // the last attempt gets 3s before the error state shows.
+    final stage =
+        firstLoadAttemptTimeout +
+        firstLoadBaseDelay +
+        firstLoadLastAttemptTimeout;
+    expect(stage, const Duration(milliseconds: 3800));
   });
 
   testWidgets('hanging claim + mess load reaches error buttons fast', (
@@ -107,9 +110,13 @@ void main() {
       ),
     );
     await tester.pump();
-    // 700ms attempt + 100ms backoff + 700ms attempt = 1.5s,
-    // and the hanging claim must not add anything on top.
+    // 700ms attempt + 100ms backoff + 3s last attempt, and
+    // the hanging claim must not add anything on top. Before
+    // that budget ends there is no false offline error.
     await tester.pump(const Duration(milliseconds: 1600));
+    await tester.pump();
+    expect(find.text('ইন্টারনেট সংযোগ নেই'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 2300));
     await tester.pump();
     expect(find.text('ইন্টারনেট সংযোগ নেই'), findsOneWidget);
     expect(find.text('আবার চেষ্টা করুন'), findsOneWidget);
@@ -142,8 +149,8 @@ void main() {
       ),
     );
     await tester.pump();
-    // One parallel stage (~1.5s), not three sequential stages.
-    await tester.pump(const Duration(milliseconds: 1600));
+    // One parallel stage, not three sequential stages.
+    await tester.pump(const Duration(milliseconds: 3900));
     await tester.pump();
     expect(find.text('হিসাব আনা যায়নি'), findsOneWidget);
     expect(accountsController.summaryErrorMessage, isNotNull);

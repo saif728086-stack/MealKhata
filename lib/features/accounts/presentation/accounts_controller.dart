@@ -185,6 +185,7 @@ class AccountsController extends ChangeNotifier {
         maxAttempts: 2,
         baseDelay: firstLoadBaseDelay,
         attemptTimeout: firstLoadAttemptTimeout,
+        lastAttemptTimeout: firstLoadLastAttemptTimeout,
       );
       _summaryFromCache = false;
       _hasLoadedSummary = true;
@@ -532,6 +533,7 @@ class AccountsController extends ChangeNotifier {
         maxAttempts: 2,
         baseDelay: firstLoadBaseDelay,
         attemptTimeout: firstLoadAttemptTimeout,
+        lastAttemptTimeout: firstLoadLastAttemptTimeout,
       );
       _memberBalances = rows;
       _balancesFromCache = false;
