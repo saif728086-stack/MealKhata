@@ -440,6 +440,36 @@ class MessController extends ChangeNotifier {
     }
   }
 
+  /// Manager edits a member (name, offline email, role), then
+  /// the member list reloads so the card shows the new values.
+  Future<bool> updateMember(
+    String messId,
+    String userId, {
+    required String name,
+    String? email,
+    MessRole role = MessRole.member,
+  }) async {
+    try {
+      await _repository.updateMember(
+        messId,
+        userId,
+        name: name,
+        email: email,
+        role: role,
+      );
+      await loadMembers(messId);
+      return true;
+    } on MessFailure catch (failure) {
+      _errorMessage = failure.message;
+      notifyListeners();
+      return false;
+    } catch (error) {
+      _errorMessage = friendlyErrorMessage(error);
+      notifyListeners();
+      return false;
+    }
+  }
+
   /// মাস বন্ধ করুন: closes the current period any day; the
   /// server notifies all members. PDF share is the caller's job.
   Future<bool> closeCurrentPeriod(String messId) async {

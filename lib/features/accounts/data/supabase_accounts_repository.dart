@@ -255,7 +255,7 @@ class SupabaseAccountsRepository implements AccountsRepository {
           .order('created_at', ascending: false)
           .limit(100);
       final maps = [
-        for (final row in rows as List) Map<String, dynamic>.from(row as Map),
+        for (final row in rows) Map<String, dynamic>.from(row as Map),
       ];
       // Actor names for the detail sheet, best-effort: the feed
       // must still load if this lookup fails.
@@ -288,17 +288,47 @@ class SupabaseAccountsRepository implements AccountsRepository {
     }
   }
 
+  /// The bazar-duty confirm columns ship in their own
+  /// migration. Until it lands, reads fall back to the legacy
+  /// columns and confirm actions say so plainly instead of
+  /// failing generically.
+  static const String bazarDutyConfirmMissingMessage =
+      'বাজার নিশ্চিত করার database update হয়নি। '
+      'কিছুক্ষণ পরে আবার চেষ্টা করুন।';
+
+  bool _isMissingDutyStatusColumn(Object error) {
+    final text = error.toString();
+    return text.contains('status') &&
+        (text.contains('PGRST204') ||
+            text.contains('42703') ||
+            text.contains('Could not find') ||
+            text.contains('does not exist'));
+  }
+
   @override
   Future<List<BazarDuty>> bazarDutiesOn(String messId, DateTime date) async {
     try {
-      final rows = await _client
-          .from('bazar_duties')
-          .select('id, user_id, duty_date, note')
-          .eq('mess_id', messId)
-          .eq('duty_date', _date(date))
-          .order('created_at');
+      List<dynamic> rows;
+      try {
+        rows = await _client
+            .from('bazar_duties')
+            .select('id, user_id, duty_date, note, status')
+            .eq('mess_id', messId)
+            .eq('duty_date', _date(date))
+            .order('created_at');
+      } catch (error) {
+        // Status column not live yet: the banner still shows
+        // today's duty, just without a confirm status.
+        if (!_isMissingDutyStatusColumn(error)) rethrow;
+        rows = await _client
+            .from('bazar_duties')
+            .select('id, user_id, duty_date, note')
+            .eq('mess_id', messId)
+            .eq('duty_date', _date(date))
+            .order('created_at');
+      }
       final maps = [
-        for (final row in rows as List) Map<String, dynamic>.from(row as Map),
+        for (final row in rows) Map<String, dynamic>.from(row as Map),
       ];
       // Assignee names, best-effort like the notification feed:
       // the banner must still show if this lookup fails.
@@ -331,12 +361,75 @@ class SupabaseAccountsRepository implements AccountsRepository {
             note: (map['note'] as String?)?.trim().isEmpty ?? true
                 ? null
                 : (map['note'] as String).trim(),
+            status: (map['status'] as String?) ?? BazarDuty.statusPendingDuty,
           ),
       ];
     } catch (error) {
       throw _map(error);
     }
   }
+
+  /// One guarded status transition. The `.inFilter` on the
+  /// current status makes a double-tap / already-decided duty
+  /// update zero rows instead of flipping a decided duty;
+  /// zero rows is reported, never silently "done". The
+  /// timestamps/decider are stamped by the database trigger,
+  /// and notifications are inserted there too (clients have
+  /// no insert policy on `mess_notifications`).
+  Future<void> _transitionBazarDuty(
+    String dutyId, {
+    required List<String> fromStatuses,
+    required String toStatus,
+    required String notAllowedMessage,
+  }) async {
+    try {
+      final rows = await _client
+          .from('bazar_duties')
+          .update({'status': toStatus})
+          .eq('id', dutyId)
+          .inFilter('status', fromStatuses)
+          .select('id');
+      if ((rows as List).isEmpty) {
+        throw AccountsFailure(notAllowedMessage);
+      }
+    } on AccountsFailure {
+      rethrow;
+    } catch (error) {
+      if (_isMissingDutyStatusColumn(error)) {
+        throw const AccountsFailure(bazarDutyConfirmMissingMessage);
+      }
+      final text = error.toString();
+      if (text.contains('bazar_duty_transition') ||
+          text.contains('row-level security') ||
+          text.contains('42501')) {
+        throw AccountsFailure(notAllowedMessage);
+      }
+      throw _map(error);
+    }
+  }
+
+  @override
+  Future<void> requestBazarDutyConfirm(String dutyId) => _transitionBazarDuty(
+    dutyId,
+    fromStatuses: const [BazarDuty.statusPendingDuty, BazarDuty.statusRejected],
+    toStatus: BazarDuty.statusConfirmRequested,
+    notAllowedMessage:
+        'এই ডিউটির জন্য এখন নিশ্চিতকরণ চাওয়া যাবে না। '
+        'তালিকা আবার খুলে দেখুন।',
+  );
+
+  @override
+  Future<void> decideBazarDutyConfirm(String dutyId, {required bool approve}) =>
+      _transitionBazarDuty(
+        dutyId,
+        fromStatuses: const [BazarDuty.statusConfirmRequested],
+        toStatus: approve
+            ? BazarDuty.statusCompleted
+            : BazarDuty.statusRejected,
+        notAllowedMessage:
+            'এই অনুরোধের সিদ্ধান্ত আগেই হয়ে গেছে, '
+            'অথবা শুধু ম্যানেজার সিদ্ধান্ত দিতে পারবেন।',
+      );
 
   @override
   Future<void> updateEntryAmount(String table, String id, double amount) async {
@@ -902,5 +995,37 @@ class MockAccountsRepository implements AccountsRepository {
     lastBazarDutyMessId = messId;
     lastBazarDutyDate = date;
     return bazarDutyRows;
+  }
+
+  final List<String> bazarDutyConfirmRequests = [];
+  final List<(String, bool)> bazarDutyConfirmDecisions = [];
+
+  @override
+  Future<void> requestBazarDutyConfirm(String dutyId) async {
+    bazarDutyConfirmRequests.add(dutyId);
+    bazarDutyRows = [
+      for (final duty in bazarDutyRows)
+        duty.id == dutyId
+            ? duty.copyWith(status: BazarDuty.statusConfirmRequested)
+            : duty,
+    ];
+  }
+
+  @override
+  Future<void> decideBazarDutyConfirm(
+    String dutyId, {
+    required bool approve,
+  }) async {
+    bazarDutyConfirmDecisions.add((dutyId, approve));
+    bazarDutyRows = [
+      for (final duty in bazarDutyRows)
+        duty.id == dutyId
+            ? duty.copyWith(
+                status: approve
+                    ? BazarDuty.statusCompleted
+                    : BazarDuty.statusRejected,
+              )
+            : duty,
+    ];
   }
 }

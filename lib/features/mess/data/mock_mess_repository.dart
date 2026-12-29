@@ -227,6 +227,51 @@ class MockMessRepository implements MessRepository {
   }
 
   @override
+  Future<MessMember> updateMember(
+    String messId,
+    String userId, {
+    required String name,
+    String? email,
+    MessRole role = MessRole.member,
+  }) async {
+    if (failure != null) throw failure!;
+    if (name.trim().isEmpty) {
+      throw const MessFailure('সদস্যের নাম দিন।');
+    }
+    final index = memberList.indexWhere((m) => m.id == userId);
+    if (index < 0) {
+      throw const MessFailure('সদস্যটি এই মেসে নেই।');
+    }
+    final old = memberList[index];
+    final cleanEmail = (email == null || email.trim().isEmpty)
+        ? null
+        : email.trim();
+    if (old.isOffline &&
+        cleanEmail != null &&
+        memberList.any(
+          (m) =>
+              m.id != userId &&
+              m.email?.toLowerCase() == cleanEmail.toLowerCase(),
+        )) {
+      throw const MessFailure(
+        'এই email অন্য সদস্যের নামে আছে। অন্য email দিন।',
+      );
+    }
+    final updated = MessMember(
+      id: old.id,
+      name: name.trim(),
+      role: role,
+      canAdd: old.canAdd,
+      avatarUrl: old.avatarUrl,
+      isOffline: old.isOffline,
+      // Real account email is read-only, like the server.
+      email: old.isOffline ? cleanEmail : old.email,
+    );
+    memberList[index] = updated;
+    return updated;
+  }
+
+  @override
   Future<void> claimOfflineMemberships() async {
     if (alreadyInMess) return;
     final email = currentUserEmail?.trim().toLowerCase();

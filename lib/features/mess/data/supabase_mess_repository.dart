@@ -74,6 +74,58 @@ class SupabaseMessRepository implements MessRepository {
     if (message.contains('member_not_found')) {
       return const MessFailure('সদস্যটি এই মেসে নেই।');
     }
+    // Offline-member email problems (migration 00015): keep
+    // these distinct from the generic failure so the manager
+    // knows the email itself was rejected, and why.
+    if (message.contains('invalid_email')) {
+      return const MessFailure(
+        'এই email ঠিক নয়। সঠিক email লিখুন, অথবা নাম দিলে '
+        'যে default email বসে সেটাই রাখুন।',
+      );
+    }
+    if (message.contains('member_already_in_mess')) {
+      return const MessFailure(
+        'এই email-এর সদস্য ইতিমধ্যে একটি মেসে আছে। '
+        'একজন একটি মেসেই থাকতে পারবেন।',
+      );
+    }
+    if (message.contains('email_already_used')) {
+      return const MessFailure(
+        'এই email অন্য সদস্যের নামে আছে। অন্য email দিন।',
+      );
+    }
+    if (message.contains('email_belongs_to_account')) {
+      return const MessFailure(
+        'এই email-এর আসল account আছে। তাকে যোগ করতে হলে '
+        'সদস্য সরিয়ে নতুন মেম্বার হিসেবে এই email দিয়ে যোগ করুন।',
+      );
+    }
+    if (message.contains('last_manager_cannot_be_removed')) {
+      return const MessFailure(
+        'মেসে অন্তত একজন ম্যানেজার থাকতেই হবে। '
+        'আগে অন্য কাউকে ম্যানেজার করুন।',
+      );
+    }
+    // A foreign check constraint rejecting the placeholder
+    // email, or a unique email index: name the email as the
+    // problem instead of the generic/meal-request wording.
+    if ((error.code == '23514' || error.code == '23505') &&
+        (message.contains('email') ||
+            '${error.details ?? ''}'.contains('email'))) {
+      return const MessFailure(
+        'এই email গ্রহণ করা হয়নি। অন্য email দিয়ে চেষ্টা করুন, '
+        'সমস্যা থাকলে database update (00015) হয়েছে কিনা দেখুন।',
+      );
+    }
+    if (error.code == '23503' &&
+        (message.contains('profiles') || message.contains('mess_members'))) {
+      // Generated offline uuid blocked by a leftover FK to
+      // auth.users: migration 00015 removes it.
+      return const MessFailure(
+        'অ্যাকাউন্ট ছাড়া সদস্য যোগের জন্য database update '
+        '(00015) এখনো হয়নি।',
+      );
+    }
     if (error.code == '23505' ||
         message.contains('duplicate') ||
         message.contains('meal_requests_mess_id_user_id')) {
@@ -99,15 +151,14 @@ class SupabaseMessRepository implements MessRepository {
     if (message.contains('period_migration_missing') ||
         error.code == 'PGRST202' ||
         message.contains('Could not find the function')) {
-      return const MessFailure(
-        'মাস বন্ধ/শুরুর জন্য database update এখনো হয়নি।',
-      );
+      return const MessFailure('এই কাজের জন্য database update এখনো হয়নি।');
     }
     if (message.contains('is_offline')) {
       // profiles.is_offline missing on live DB until migration
-      // 00014: say so plainly instead of the generic error.
+      // 00014/00015: say so plainly instead of the generic error.
       return const MessFailure(
-        'অ্যাকাউন্ট ছাড়া সদস্য যোগের জন্য database update এখনো হয়নি।',
+        'অ্যাকাউন্ট ছাড়া সদস্য যোগের জন্য database update '
+        '(00015) এখনো হয়নি।',
       );
     }
     if (message.contains('member_name_required')) {
@@ -566,6 +617,45 @@ class SupabaseMessRepository implements MessRepository {
         name: map['name'] as String? ?? name.trim(),
         role: map['role'] == 'manager' ? MessRole.manager : MessRole.member,
         isOffline: map['is_offline'] as bool? ?? true,
+        email: map['email'] as String? ?? cleanEmail,
+      );
+    } on MessFailure {
+      rethrow;
+    } on PostgrestException catch (error) {
+      throw _mapError(error);
+    } catch (error) {
+      throw MessFailure(friendlyErrorMessage(error));
+    }
+  }
+
+  @override
+  Future<MessMember> updateMember(
+    String messId,
+    String userId, {
+    required String name,
+    String? email,
+    MessRole role = MessRole.member,
+  }) async {
+    try {
+      final cleanEmail = (email == null || email.trim().isEmpty)
+          ? null
+          : email.trim();
+      final result = await _client.rpc<dynamic>(
+        'update_mess_member',
+        params: {
+          'p_mess_id': messId,
+          'p_user_id': userId,
+          'p_name': name.trim(),
+          'p_email': cleanEmail,
+          'p_role': role == MessRole.manager ? 'manager' : 'member',
+        },
+      );
+      final map = Map<String, dynamic>.from(result as Map);
+      return MessMember(
+        id: map['id'] as String? ?? userId,
+        name: map['name'] as String? ?? name.trim(),
+        role: map['role'] == 'manager' ? MessRole.manager : MessRole.member,
+        isOffline: map['is_offline'] as bool? ?? false,
         email: map['email'] as String? ?? cleanEmail,
       );
     } on MessFailure {

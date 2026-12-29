@@ -85,12 +85,37 @@ class _MessMembersScreenState extends State<MessMembersScreen> {
                   ),
                 ),
                 const SizedBox(width: 14),
-                const Text(
-                  'মেস মেম্বার',
-                  style: TextStyle(
-                    fontSize: 21,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textBlack,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        'মেস মেম্বার',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 21,
+                          height: 1.3,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textBlack,
+                        ),
+                      ),
+                      // Mess name subtitle: allow 2 lines with
+                      // proper Bengali line height so it is
+                      // never clipped by the header row.
+                      Text(
+                        widget.mess.name,
+                        maxLines: 2,
+                        softWrap: true,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          height: 1.45,
+                          color: AppColors.textBlack,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -551,6 +576,32 @@ class _MessMembersBodyState extends State<MessMembersBody> {
           ? (toManager ? 'ম্যানেজার করা হয়েছে' : 'সদস্য করা হয়েছে')
           : (accounts.errorMessage ?? 'কাজটি হয়নি'),
     );
+  }
+
+  /// Edit sheet: name + email (offline) / email read-only
+  /// (real account) + role ম্যানেজার/সদস্য. Manager only; the
+  /// server enforces the same in update_mess_member.
+  Future<void> _editMember(MessMember member) async {
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.background,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (_) => _EditMemberSheet(
+        member: member,
+        onSave: (name, email, role) => widget.controller.updateMember(
+          widget.mess.id,
+          member.id,
+          name: name,
+          email: email,
+          role: role,
+        ),
+        errorMessage: () => widget.controller.errorMessage,
+      ),
+    );
+    if (saved == true) _snack('সদস্যের তথ্য আপডেট হয়েছে');
   }
 
   Widget _card({required Widget child}) {
@@ -1037,6 +1088,15 @@ class _MessMembersBodyState extends State<MessMembersBody> {
                     ),
                   ),
                 ),
+              if (_isManager)
+                IconButton(
+                  icon: const Icon(
+                    Icons.edit_outlined,
+                    color: AppColors.primaryDark,
+                  ),
+                  tooltip: 'এডিট করুন',
+                  onPressed: () => _editMember(member),
+                ),
             ],
           ),
           if (_isManager && member.role != MessRole.manager) ...[
@@ -1049,6 +1109,12 @@ class _MessMembersBodyState extends State<MessMembersBody> {
               spacing: 10,
               runSpacing: 8,
               children: [
+                _actionChip(
+                  icon: Icons.edit_outlined,
+                  label: 'এডিট',
+                  color: AppColors.primarySoft,
+                  onTap: () => _editMember(member),
+                ),
                 _actionChip(
                   icon: Icons.workspace_premium_outlined,
                   label: member.role == MessRole.manager
@@ -1067,6 +1133,278 @@ class _MessMembersBodyState extends State<MessMembersBody> {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// Bottom sheet to edit one member. Offline member: name,
+/// email and role editable. Real account: name and role only,
+/// email shown read-only with a note (it is the account's own
+/// email; the server ignores any change).
+class _EditMemberSheet extends StatefulWidget {
+  const _EditMemberSheet({
+    required this.member,
+    required this.onSave,
+    required this.errorMessage,
+  });
+
+  final MessMember member;
+  final Future<bool> Function(String name, String? email, MessRole role) onSave;
+  final String? Function() errorMessage;
+
+  @override
+  State<_EditMemberSheet> createState() => _EditMemberSheetState();
+}
+
+class _EditMemberSheetState extends State<_EditMemberSheet> {
+  late final _nameController = TextEditingController(text: widget.member.name);
+  late final _emailController = TextEditingController(
+    text: widget.member.email ?? '',
+  );
+  late MessRole _role = widget.member.role;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    super.dispose();
+  }
+
+  String? get _validationError {
+    if (_nameController.text.trim().isEmpty) return 'মেম্বারের নাম লিখুন';
+    if (widget.member.isOffline) {
+      final email = _emailController.text.trim();
+      if (email.isNotEmpty &&
+          !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+        return 'সঠিক email লিখুন';
+      }
+    }
+    return null;
+  }
+
+  Future<void> _save() async {
+    final validation = _validationError;
+    if (validation != null) {
+      setState(() => _error = validation);
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final ok = await widget.onSave(
+      _nameController.text.trim(),
+      widget.member.isOffline ? _emailController.text.trim() : null,
+      _role,
+    );
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (ok) {
+      Navigator.of(context).pop(true);
+    } else {
+      setState(() => _error = widget.errorMessage() ?? 'কাজটি হয়নি');
+    }
+  }
+
+  Widget _label(String text) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Text(
+      text,
+      style: const TextStyle(
+        fontSize: 15.5,
+        fontWeight: FontWeight.w700,
+        color: AppColors.textBlack,
+      ),
+    ),
+  );
+
+  Widget _field({
+    required TextEditingController controller,
+    required String hint,
+    TextInputType? keyboardType,
+    bool readOnly = false,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: readOnly ? AppColors.background : Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0D292524),
+            blurRadius: 12,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: TextField(
+        controller: controller,
+        keyboardType: keyboardType,
+        readOnly: readOnly,
+        onChanged: (_) => setState(() => _error = null),
+        style: const TextStyle(fontSize: 16, color: AppColors.textBlack),
+        decoration: InputDecoration(
+          hintText: hint,
+          hintStyle: const TextStyle(color: Color(0xFFA8A29E)),
+          border: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 18,
+            vertical: 18,
+          ),
+          suffixIcon: readOnly
+              ? const Icon(Icons.lock_outline, size: 19)
+              : null,
+        ),
+      ),
+    );
+  }
+
+  Widget _roleChip(MessRole role, String label) {
+    final selected = _role == role;
+    return Material(
+      color: selected ? AppColors.textBlack : Colors.white,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: () => setState(() => _role = role),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: selected ? AppColors.textBlack : const Color(0xFFD6D3D1),
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: selected ? Colors.white : AppColors.textBlack,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final member = widget.member;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        18,
+        18,
+        18,
+        18 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                UserAvatar(
+                  name: member.name,
+                  avatarUrl: member.avatarUrl,
+                  radius: 22,
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text(
+                    'সদস্য এডিট করুন',
+                    maxLines: 2,
+                    softWrap: true,
+                    style: TextStyle(
+                      fontSize: 19,
+                      height: 1.35,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textBlack,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: _saving
+                      ? null
+                      : () => Navigator.of(context).pop(false),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            _label('মেম্বারের নাম'),
+            _field(controller: _nameController, hint: 'Md Karim'),
+            const SizedBox(height: 20),
+            _label('মেম্বারের ইমেইল এড্রেস'),
+            _field(
+              controller: _emailController,
+              hint: member.isOffline ? 'apu@gmail.com' : 'account-এর email',
+              keyboardType: TextInputType.emailAddress,
+              readOnly: !member.isOffline,
+            ),
+            const SizedBox(height: 10),
+            Text(
+              member.isOffline
+                  ? 'default email কারো আসল email নয়। সদস্যের আসল '
+                        'email জানা থাকলে লিখে দিন, তিনি account খুললে '
+                        'হিসাব তার account-এ চলে যাবে।'
+                  : 'এটি তার account-এর email, এখান থেকে বদলানো যাবে না।',
+              style: const TextStyle(
+                fontSize: 13.5,
+                height: 1.45,
+                color: AppColors.textBlack,
+              ),
+            ),
+            const SizedBox(height: 24),
+            _label('ভূমিকা'),
+            Row(
+              children: [
+                _roleChip(MessRole.manager, 'ম্যানেজার'),
+                const SizedBox(width: 12),
+                _roleChip(MessRole.member, 'সদস্য'),
+              ],
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 16),
+              Text(
+                _error!,
+                style: const TextStyle(
+                  fontSize: 14,
+                  height: 1.45,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.error,
+                ),
+              ),
+            ],
+            const SizedBox(height: 28),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: _saving ? null : _save,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                  elevation: 8,
+                  shadowColor: AppColors.primary.withValues(alpha: 0.45),
+                  padding: const EdgeInsets.symmetric(vertical: 18),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                ),
+                child: Text(
+                  _saving ? 'সেভ হচ্ছে...' : 'সেভ করুন',
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

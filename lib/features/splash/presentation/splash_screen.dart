@@ -7,8 +7,9 @@ import '../../../core/motion.dart';
 import '../../../core/widgets/app_logo.dart';
 
 /// Animated splash (cream style chosen by Rayhan): the chevron
-/// logo symbol scales in inside its circle, then the tagline
-/// fades up. No app-name text under the logo.
+/// logo symbol scales in inside its circle, then the `miladda`
+/// wordmark (black `mil`, orange `adda`, orange underline) and
+/// the smaller tagline fade up under it.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key, required this.nextRoute, this.nextBuilder});
 
@@ -34,6 +35,7 @@ class _SplashScreenState extends State<SplashScreen>
   // Animations are created once for the life of the splash,
   // not rebuilt on every frame.
   late final Animation<double> _circleFade = _makeFade(0);
+  late final Animation<double> _wordmarkFade = _makeFade(0.3);
   late final Animation<double> _taglineFade = _makeFade(0.45);
   late final Animation<double> _progressFade = _makeFade(0.75);
 
@@ -99,8 +101,8 @@ class _SplashScreenState extends State<SplashScreen>
     super.didChangeDependencies();
     if (animationsDisabled(context) &&
         _controller.status != AnimationStatus.completed) {
-      // Animations OFF: jump straight to the final frame (logo
-      // and tagline fully visible) instead of sitting on a
+      // Animations OFF: jump straight to the final frame (logo,
+      // wordmark and tagline fully visible) instead of sitting on a
       // blank first frame. The completed listener then moves on
       // after its short hold, same as the animated path.
       _controller.value = 1;
@@ -176,15 +178,51 @@ class _SplashScreenState extends State<SplashScreen>
                 child: const Center(child: AppLogo(size: 138)),
               ),
             ),
-            const SizedBox(height: 34),
+            const SizedBox(height: 30),
+            _fadeUp(
+              _wordmarkFade,
+              // IntrinsicWidth so the orange underline spans
+              // exactly the wordmark, as in the demo.
+              IntrinsicWidth(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: 'mil',
+                            style: TextStyle(color: AppColors.textBlack),
+                          ),
+                          TextSpan(
+                            text: 'adda',
+                            style: TextStyle(color: AppColors.primary),
+                          ),
+                        ],
+                      ),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 38,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.5,
+                        height: 1.1,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Container(height: 4, color: AppColors.primary),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
             _fadeUp(
               _taglineFade,
               const Text(
                 'হিসাব সহজ, মেস নিশ্চিন্ত',
-                style: TextStyle(fontSize: 16, color: AppColors.textSecondary),
+                style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
               ),
             ),
-            const SizedBox(height: 90),
+            const SizedBox(height: 64),
             _fadeUp(
               _progressFade,
               SizedBox(

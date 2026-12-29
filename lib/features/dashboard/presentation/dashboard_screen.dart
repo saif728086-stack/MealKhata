@@ -700,11 +700,13 @@ class _DashboardScreenState extends State<DashboardScreen>
             : null,
         borderRadius: BorderRadius.circular(14),
         child: SizedBox(
-          width: 48,
+          // Narrower than before so the bigger month label fits
+          // without shrinking; height (tap area) stays 48.
+          width: 32,
           height: 48,
           child: Icon(
             icon,
-            size: 20,
+            size: 22,
             color: enabled ? Colors.white : Colors.white38,
           ),
         ),
@@ -713,70 +715,66 @@ class _DashboardScreenState extends State<DashboardScreen>
 
     return Row(
       children: [
-        Flexible(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Material(
-              color: AppColors.textPrimary,
-              borderRadius: BorderRadius.circular(18),
-              child: InkWell(
-                // Whole pill opens the month/period picker; the
-                // chevron arrows inside keep their own taps.
-                onTap: () => _showMonthPeriodPicker(mess),
-                borderRadius: BorderRadius.circular(18),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 4,
+        // No FittedBox here: the pill keeps its natural size so
+        // the month label stays big and readable. The short
+        // label (month name only / বন্ধ মাস / চলমান মাস) is what
+        // makes room; বিস্তারিত হিসাব below absorbs any squeeze.
+        Material(
+          color: AppColors.textPrimary,
+          borderRadius: BorderRadius.circular(18),
+          child: InkWell(
+            // Whole pill opens the month/period picker; the
+            // chevron arrows inside keep their own taps.
+            onTap: () => _showMonthPeriodPicker(mess),
+            borderRadius: BorderRadius.circular(18),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  arrow(Icons.chevron_left, -1, true),
+                  const Icon(
+                    Icons.calendar_month,
+                    size: 18,
+                    color: Colors.white,
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      arrow(Icons.chevron_left, -1, true),
-                      const Icon(
-                        Icons.calendar_month,
-                        size: 15,
-                        color: Colors.white,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        _monthLabel,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: AppColors.primary,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.65),
-                            width: 1.5,
-                          ),
-                        ),
-                        child: const Icon(
-                          Icons.arrow_drop_down,
-                          size: 22,
-                          color: Colors.white,
-                        ),
-                      ),
-                      arrow(Icons.chevron_right, 1, !isCurrent),
-                    ],
+                  const SizedBox(width: 6),
+                  Text(
+                    _monthLabel,
+                    maxLines: 1,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 6),
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.65),
+                        width: 1.5,
+                      ),
+                    ),
+                    child: const Icon(
+                      Icons.arrow_drop_down,
+                      size: 28,
+                      color: Colors.white,
+                    ),
+                  ),
+                  arrow(Icons.chevron_right, 1, !isCurrent),
+                ],
               ),
             ),
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 6),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
           decoration: BoxDecoration(
             color: isCurrent
                 ? const Color(0xFFDCFCE7)
@@ -788,32 +786,42 @@ class _DashboardScreenState extends State<DashboardScreen>
             children: [
               Icon(
                 Icons.circle,
-                size: 8,
+                size: 7,
                 color: isCurrent ? AppColors.success : AppColors.primaryDark,
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 4),
               Text(
                 isClosedPeriod
                     ? 'বন্ধ মাস'
                     : isCurrent
                     ? 'চলমান'
                     : 'আগের মাস',
+                maxLines: 1,
                 style: TextStyle(
                   color: isCurrent ? AppColors.success : AppColors.primaryDark,
-                  fontSize: 13,
+                  fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
               ),
             ],
           ),
         ),
-        const Spacer(),
-        Flexible(
-          child: TextButton(
-            onPressed: () => _pushAndRefresh(AppRoutes.detailedAccount, mess),
-            child: const FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text('বিস্তারিত হিসাব →', maxLines: 1),
+        // বিস্তারিত হিসাব takes whatever width is left and
+        // shrinks (never overflows) on narrow screens.
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: () => _pushAndRefresh(AppRoutes.detailedAccount, mess),
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                minimumSize: const Size(0, 40),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: const FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text('বিস্তারিত হিসাব →', maxLines: 1),
+              ),
             ),
           ),
         ),
@@ -1517,7 +1525,14 @@ class _DashboardScreenState extends State<DashboardScreen>
           children: [
             Container(
               padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
-              decoration: const BoxDecoration(color: Color(0xFF292524)),
+              decoration: const BoxDecoration(
+                // Cream/orange header (not black): soft orange
+                // wash, orange bottom edge, black text.
+                color: Color(0xFFFFEDD5),
+                border: Border(
+                  bottom: BorderSide(color: AppColors.primaryLight),
+                ),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1528,14 +1543,15 @@ class _DashboardScreenState extends State<DashboardScreen>
                     style: const TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
-                      color: Colors.white,
+                      color: AppColors.textBlack,
                     ),
                   ),
                   Text(
                     name,
                     style: const TextStyle(
                       fontSize: 13,
-                      color: Color(0xFFFFEDD5),
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.primaryDark,
                     ),
                   ),
                 ],

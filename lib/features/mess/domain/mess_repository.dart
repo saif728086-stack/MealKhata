@@ -82,6 +82,17 @@ abstract interface class MessRepository {
     MessRole role = MessRole.member,
   });
 
+  /// Manager edits a member: name and role always; [email]
+  /// only for offline members (a real account's email is
+  /// read-only server-side). Needs migration 00015.
+  Future<MessMember> updateMember(
+    String messId,
+    String userId, {
+    required String name,
+    String? email,
+    MessRole role = MessRole.member,
+  });
+
   /// Claims an offline membership carrying my email, if any.
   /// Silent no-op when already in a mess (one email, one mess).
   Future<void> claimOfflineMemberships();

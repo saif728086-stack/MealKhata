@@ -1,31 +1,148 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../core/network_error.dart';
 import '../../../core/utils/bangla_date.dart';
+import '../../accounts/data/supabase_accounts_repository.dart';
 import '../../accounts/domain/accounts.dart';
 
 /// Home dashboard bazar-duty banner for today.
 ///
 /// The assignee gets a big orange/peach card
-/// (`আজ আপনার বাজার আছে` + date); everyone else sees one small
-/// line (`আজ বাজার: <name>`). No duty today = no banner at all.
-class BazarDutyBanner extends StatelessWidget {
+/// (`আজ আপনার বাজার আছে` + date) with a `বাজার হয়েছে`
+/// button that sends a confirm request to the manager; once
+/// asked it shows অপেক্ষমাণ, and সম্পন্ন/বাতিল after the
+/// manager decides. Everyone else sees one small line
+/// (`আজ বাজার: <name>` + status). No duty today = no banner.
+///
+/// [onConfirm] lets the dashboard route the request through
+/// its controller (and refresh); when omitted the banner
+/// calls the repository itself so it works unwired. Either
+/// way a missing status column degrades to a plain
+/// "database update হয়নি" snackbar, never a crash.
+class BazarDutyBanner extends StatefulWidget {
   const BazarDutyBanner({
     super.key,
     required this.duties,
     required this.currentUserId,
     this.onTap,
+    this.onConfirm,
   });
 
   final List<BazarDuty> duties;
   final String? currentUserId;
   final VoidCallback? onTap;
 
+  /// Sends the confirm request for [duty]; returns true on
+  /// success. The dashboard can pass
+  /// `accountsController.requestBazarDutyConfirm` here.
+  final Future<bool> Function(BazarDuty duty)? onConfirm;
+
+  @override
+  State<BazarDutyBanner> createState() => _BazarDutyBannerState();
+}
+
+class _BazarDutyBannerState extends State<BazarDutyBanner> {
+  bool _sending = false;
+
+  /// Local status after a successful request, until the
+  /// dashboard reloads today's duties with the real one.
+  String? _localStatus;
+  String? _localStatusDutyId;
+
+  String _statusOf(BazarDuty duty) =>
+      _localStatusDutyId == duty.id && _localStatus != null
+      ? _localStatus!
+      : duty.status;
+
+  Future<void> _confirm(BazarDuty duty) async {
+    if (_sending) return;
+    setState(() => _sending = true);
+    try {
+      final ok = widget.onConfirm != null
+          ? await widget.onConfirm!(duty)
+          : await _requestDirectly(duty);
+      if (!mounted) return;
+      if (ok) {
+        setState(() {
+          _localStatusDutyId = duty.id;
+          _localStatus = BazarDuty.statusConfirmRequested;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('ম্যানেজারকে জানানো হয়েছে — অনুমোদনের অপেক্ষায়'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<bool> _requestDirectly(BazarDuty duty) async {
+    try {
+      await const SupabaseAccountsRepository().requestBazarDutyConfirm(duty.id);
+      return true;
+    } on AccountsFailure catch (failure) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(failure.message)));
+      }
+      return false;
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              friendlyErrorMessage(error, fallback: 'জানানো যায়নি'),
+            ),
+          ),
+        );
+      }
+      return false;
+    }
+  }
+
+  Widget _statusChip(String status) {
+    final (label, fg, bg) = switch (status) {
+      BazarDuty.statusConfirmRequested => (
+        'অপেক্ষমাণ',
+        AppColors.primaryDark,
+        Colors.white,
+      ),
+      BazarDuty.statusCompleted => (
+        'সম্পন্ন',
+        AppColors.success,
+        const Color(0xFFDCFCE7),
+      ),
+      BazarDuty.statusRejected => (
+        'বাতিল',
+        AppColors.error,
+        AppColors.errorSoft,
+      ),
+      _ => ('বাকি আছে', AppColors.textSecondary, Colors.white),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(99),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: fg),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final duties = widget.duties;
     if (duties.isEmpty) return const SizedBox.shrink();
-    final mine = duties.where((d) => d.userId == currentUserId).toList();
-    final others = duties.where((d) => d.userId != currentUserId).toList();
+    final mine = duties.where((d) => d.userId == widget.currentUserId).toList();
+    final others = duties
+        .where((d) => d.userId != widget.currentUserId)
+        .toList();
 
     if (mine.isEmpty) {
       // Small line for everyone who is not on duty.
@@ -34,7 +151,7 @@ class BazarDutyBanner extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
-          onTap: onTap,
+          onTap: widget.onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Row(
@@ -58,6 +175,11 @@ class BazarDutyBanner extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (others.length == 1 &&
+                    _statusOf(others.first) != BazarDuty.statusPendingDuty) ...[
+                  _statusChip(_statusOf(others.first)),
+                  const SizedBox(width: 4),
+                ],
                 const Icon(Icons.chevron_right, size: 18),
               ],
             ),
@@ -67,13 +189,17 @@ class BazarDutyBanner extends StatelessWidget {
     }
 
     final duty = mine.first;
+    final status = _statusOf(duty);
     final note = duty.note?.trim();
+    final canConfirm =
+        status == BazarDuty.statusPendingDuty ||
+        status == BazarDuty.statusRejected;
     return Material(
       color: Colors.transparent,
       borderRadius: BorderRadius.circular(20),
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
-        onTap: onTap,
+        onTap: widget.onTap,
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -85,71 +211,114 @@ class BazarDutyBanner extends StatelessWidget {
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: AppColors.primaryLight),
           ),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: const BoxDecoration(
-                  color: AppColors.primary,
-                  shape: BoxShape.circle,
-                ),
-                alignment: Alignment.center,
-                child: const Icon(
-                  Icons.shopping_basket_outlined,
-                  size: 24,
-                  color: Colors.white,
-                ),
+              Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: const BoxDecoration(
+                      color: AppColors.primary,
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: const Icon(
+                      Icons.shopping_basket_outlined,
+                      size: 24,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          status == BazarDuty.statusCompleted
+                              ? 'আজকের বাজার সম্পন্ন'
+                              : 'আজ আপনার বাজার আছে',
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textBlack,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          formatBanglaDate(duty.date),
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.primaryDark,
+                          ),
+                        ),
+                        if (note != null && note.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            note,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppColors.textBlack,
+                            ),
+                          ),
+                        ],
+                        if (others.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            'আজ বাজার: '
+                            '${others.map((d) => d.displayName).join(', ')}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              color: AppColors.textBlack,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  _statusChip(status),
+                ],
               ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'আজ আপনার বাজার আছে',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textBlack,
+              if (canConfirm) ...[
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: _sending ? null : () => _confirm(duty),
+                    icon: _sending
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.check_circle_outline),
+                    label: const Text('বাজার হয়েছে'),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 50),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      formatBanglaDate(duty.date),
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.primaryDark,
-                      ),
-                    ),
-                    if (note != null && note.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        note,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textBlack,
-                        ),
-                      ),
-                    ],
-                    if (others.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        'আজ বাজার: '
-                        '${others.map((d) => d.displayName).join(', ')}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          color: AppColors.textBlack,
-                        ),
-                      ),
-                    ],
-                  ],
+                  ),
                 ),
-              ),
-              const Icon(Icons.chevron_right, color: AppColors.primaryDark),
+              ] else if (status == BazarDuty.statusConfirmRequested) ...[
+                const SizedBox(height: 10),
+                const Text(
+                  'ম্যানেজারের অনুমোদনের অপেক্ষায় আছে।',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.primaryDark,
+                  ),
+                ),
+              ],
             ],
           ),
         ),

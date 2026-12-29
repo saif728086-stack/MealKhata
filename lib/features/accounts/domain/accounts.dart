@@ -244,6 +244,14 @@ class MessNotification {
 
 /// One bazar duty assignment (`bazar_duties` row) with the
 /// assignee's display name resolved from profiles.
+///
+/// Confirm flow: the assignee taps `বাজার হয়েছে`, which moves
+/// [status] `pending_duty`/`rejected` -> `confirm_requested`;
+/// a manager then approves (-> `completed`) or rejects
+/// (-> `rejected`, assignee may ask again). The status columns
+/// ship in a later migration; until then rows read back with
+/// the [statusPendingDuty] default and the confirm actions
+/// fail with a plain "database update হয়নি" message.
 class BazarDuty {
   const BazarDuty({
     required this.id,
@@ -251,7 +259,14 @@ class BazarDuty {
     required this.date,
     this.name = '',
     this.note,
+    this.status = statusPendingDuty,
   });
+
+  static const String statusPendingDuty = 'pending_duty';
+  static const String statusConfirmRequested = 'confirm_requested';
+  static const String statusCompleted = 'completed';
+  static const String statusRejected = 'rejected';
+
   final String id;
   final String userId;
 
@@ -262,7 +277,35 @@ class BazarDuty {
   final String name;
   final String? note;
 
+  /// One of the `status*` constants above.
+  final String status;
+
   String get displayName => name.trim().isEmpty ? 'সদস্য' : name.trim();
+
+  bool get isConfirmRequested => status == statusConfirmRequested;
+  bool get isCompleted => status == statusCompleted;
+  bool get isRejected => status == statusRejected;
+
+  /// The assignee may (re-)ask for confirmation.
+  bool get canRequestConfirm =>
+      status == statusPendingDuty || status == statusRejected;
+
+  /// Short Bangla status for chips/banners.
+  String get statusLabel => switch (status) {
+    statusConfirmRequested => 'অপেক্ষমাণ',
+    statusCompleted => 'সম্পন্ন',
+    statusRejected => 'বাতিল',
+    _ => 'বাকি আছে',
+  };
+
+  BazarDuty copyWith({String? status}) => BazarDuty(
+    id: id,
+    userId: userId,
+    date: date,
+    name: name,
+    note: note,
+    status: status ?? this.status,
+  );
 }
 
 /// One meal entry row for the বিস্তারিত হিসাব table.
@@ -538,6 +581,16 @@ abstract interface class AccountsRepository {
   /// Bazar duties scheduled on [date] (one calendar day) for
   /// the dashboard banner. Empty when nobody has duty that day.
   Future<List<BazarDuty>> bazarDutiesOn(String messId, DateTime date);
+
+  /// Assignee: `বাজার হয়েছে` — asks a manager to confirm the
+  /// duty is done (`pending_duty`/`rejected` ->
+  /// `confirm_requested`). Throws [AccountsFailure] with a
+  /// plain message when the status columns are not live yet.
+  Future<void> requestBazarDutyConfirm(String dutyId);
+
+  /// Manager: approve ([approve] true -> `completed`) or
+  /// reject (-> `rejected`) a `confirm_requested` duty.
+  Future<void> decideBazarDutyConfirm(String dutyId, {required bool approve});
 }
 
 class AccountsFailure implements Exception {

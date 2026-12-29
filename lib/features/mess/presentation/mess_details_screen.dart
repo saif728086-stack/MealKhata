@@ -34,7 +34,18 @@ class _MessDetailsScreenState extends State<MessDetailsScreen> {
     final mess = widget.mess;
     final isManager = mess.myRole == MessRole.manager;
     return Scaffold(
-      appBar: AppBar(title: Text(mess.name)),
+      // Taller bar + 2-line title: a long mess name (and its
+      // Bengali line height) was clipped in the default bar.
+      appBar: AppBar(
+        toolbarHeight: 72,
+        title: Text(
+          mess.name,
+          maxLines: 2,
+          softWrap: true,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(height: 1.35),
+        ),
+      ),
       body: SafeArea(
         child: ListenableBuilder(
           listenable: widget.controller,
@@ -88,11 +99,16 @@ class _MessDetailsScreenState extends State<MessDetailsScreen> {
                                     color: AppColors.textBlack,
                                   ),
                                 ),
+                                const SizedBox(height: 2),
                                 Text(
                                   '${mess.name} • আপনার ভূমিকা: '
                                   '${mess.myRole?.labelBn ?? 'সদস্য'}',
+                                  maxLines: 2,
+                                  softWrap: true,
+                                  overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                     fontSize: 13,
+                                    height: 1.45,
                                     color: AppColors.textBlack,
                                   ),
                                 ),

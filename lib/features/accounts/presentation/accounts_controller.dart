@@ -77,19 +77,18 @@ class AccountsController extends ChangeNotifier {
         : 'চলমান মাস: ${formatBanglaDate(period.startDate)} – এখন পর্যন্ত';
   }
 
-  /// Short form for the dashboard month pill.
-  static String periodShortLabel(AccountingPeriod period) {
-    final end = period.endDate;
-    return period.isClosed
-        ? 'বন্ধ মাস: ${formatBanglaDayMonth(period.startDate)}'
-              '${end != null ? ' – ${formatBanglaDayMonth(end)}' : ''}'
-        : 'চলমান মাস: ${formatBanglaDayMonth(period.startDate)} – এখন';
-  }
+  /// Short form for the dashboard month pill: just `বন্ধ মাস`
+  /// or `চলমান মাস`. The full date range stays in
+  /// [periodLabel] for screen/report titles.
+  static String periodShortLabel(AccountingPeriod period) =>
+      period.isClosed ? 'বন্ধ মাস' : 'চলমান মাস';
 
-  /// Label of the current view for the month pill.
+  /// Label of the current view for the month pill: month name
+  /// only (no year) for a calendar month, short period label
+  /// otherwise, so the pill text can stay big and readable.
   String get viewLabel => _selectedPeriod != null
       ? periodShortLabel(_selectedPeriod!)
-      : formatBanglaMonth(_selectedMonth);
+      : banglaMonthName(_selectedMonth);
 
   /// Label of the current view for screen/report titles.
   String get viewFullLabel => _selectedPeriod != null
@@ -377,6 +376,56 @@ class AccountsController extends ChangeNotifier {
       _todayBazarDuties = const [];
     }
     notifyListeners();
+  }
+
+  /// Assignee tapped `বাজার হয়েছে` on the banner/duty list.
+  /// Optimistically flips today's banner to অপেক্ষমাণ, then
+  /// reloads the real status; false + [errorMessage] on
+  /// failure (including the status columns not being live).
+  Future<bool> requestBazarDutyConfirm(String messId, String dutyId) async {
+    _errorMessage = null;
+    try {
+      await _repository.requestBazarDutyConfirm(dutyId);
+      _todayBazarDuties = [
+        for (final duty in _todayBazarDuties)
+          duty.id == dutyId
+              ? duty.copyWith(status: BazarDuty.statusConfirmRequested)
+              : duty,
+      ];
+      notifyListeners();
+      await loadTodayBazarDuties(messId);
+      return true;
+    } on AccountsFailure catch (failure) {
+      _errorMessage = failure.message;
+      notifyListeners();
+      return false;
+    } catch (error) {
+      _errorMessage = friendlyErrorMessage(error);
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Manager approved/rejected a pending confirm request.
+  Future<bool> decideBazarDutyConfirm(
+    String messId,
+    String dutyId, {
+    required bool approve,
+  }) async {
+    _errorMessage = null;
+    try {
+      await _repository.decideBazarDutyConfirm(dutyId, approve: approve);
+      await loadTodayBazarDuties(messId);
+      return true;
+    } on AccountsFailure catch (failure) {
+      _errorMessage = failure.message;
+      notifyListeners();
+      return false;
+    } catch (error) {
+      _errorMessage = friendlyErrorMessage(error);
+      notifyListeners();
+      return false;
+    }
   }
 
   /// History of the viewed period/month, following the same

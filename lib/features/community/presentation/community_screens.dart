@@ -7,6 +7,7 @@ import '../../../core/network_error.dart';
 import '../../../core/utils/bangla_date.dart';
 import '../../../core/retry.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../accounts/data/supabase_accounts_repository.dart';
 import '../../accounts/domain/accounts.dart';
 import '../../accounts/domain/notification_display.dart';
 import '../../accounts/presentation/accounts_controller.dart';
@@ -743,6 +744,11 @@ class _ChatScreenState extends State<ChatScreen> {
 }
 
 /// Bazar duty schedule; manager assigns, everyone reads.
+/// The assignee taps `বাজার হয়েছে` to ask for confirmation,
+/// a manager approves/rejects the pending request, and the
+/// status (অপেক্ষমাণ/সম্পন্ন/বাতিল) shows on every card.
+/// Notifications are inserted by the database trigger on the
+/// status change (clients cannot write `mess_notifications`).
 class DutyScreen extends StatefulWidget {
   const DutyScreen({
     super.key,
@@ -761,10 +767,32 @@ class _DutyScreenState extends State<DutyScreen> {
   bool _loading = true;
   String? _errorMessage;
 
+  /// False until the confirm-status migration is live: the
+  /// list still shows duties, with a plain notice instead of
+  /// confirm buttons that would only fail.
+  bool _confirmSupported = true;
+
+  /// Duty id with an action in flight (buttons disabled).
+  String? _actingId;
+
+  final _accounts = const SupabaseAccountsRepository();
+
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  String _statusOf(dynamic row) =>
+      (row['status'] as String?) ?? BazarDuty.statusPendingDuty;
+
+  bool _isMissingStatusColumn(Object error) {
+    final text = error.toString();
+    return text.contains('status') &&
+        (text.contains('PGRST204') ||
+            text.contains('42703') ||
+            text.contains('Could not find') ||
+            text.contains('does not exist'));
   }
 
   Future<void> _load() async {
@@ -775,20 +803,60 @@ class _DutyScreenState extends State<DutyScreen> {
       });
     }
     try {
-      final rows = await withRetry(
-        () => _db
-            .from('bazar_duties')
-            .select()
-            .eq('mess_id', widget.mess.id)
-            .gte('duty_date', DateTime.now().toIso8601String().substring(0, 10))
-            .order('duty_date')
-            .limit(60),
-      );
+      // From a week ago, so a still-pending confirm request
+      // for yesterday's duty stays visible to the manager;
+      // older decided duties are filtered out below.
+      final from = DateTime.now()
+          .subtract(const Duration(days: 7))
+          .toIso8601String()
+          .substring(0, 10);
+      Future<List<dynamic>> query(bool withStatus) => _db
+          .from('bazar_duties')
+          .select(
+            withStatus
+                ? 'id, mess_id, user_id, duty_date, note, status, '
+                      'confirm_requested_at, decided_at'
+                : 'id, mess_id, user_id, duty_date, note',
+          )
+          .eq('mess_id', widget.mess.id)
+          .gte('duty_date', from)
+          .order('duty_date')
+          .limit(90);
+      List<dynamic> rows;
+      var supported = true;
+      try {
+        rows = await withRetry(() => query(true));
+      } catch (error) {
+        if (!_isMissingStatusColumn(error)) rethrow;
+        supported = false;
+        rows = await withRetry(() => query(false));
+      }
+      final today = DateTime.now().toIso8601String().substring(0, 10);
+      rows = rows
+          .where(
+            (row) =>
+                (row['duty_date'] as String).compareTo(today) >= 0 ||
+                _statusOf(row) == BazarDuty.statusConfirmRequested,
+          )
+          .toList();
+      // Pending confirm requests first (manager must act),
+      // then by duty date.
+      rows.sort((a, b) {
+        final aPending = _statusOf(a) == BazarDuty.statusConfirmRequested
+            ? 0
+            : 1;
+        final bPending = _statusOf(b) == BazarDuty.statusConfirmRequested
+            ? 0
+            : 1;
+        if (aPending != bPending) return aPending - bPending;
+        return (a['duty_date'] as String).compareTo(b['duty_date'] as String);
+      });
       final names = await _names(rows, 'user_id');
       if (mounted) {
         setState(() {
           _rows = rows;
           _nameMap = names;
+          _confirmSupported = supported;
           _loading = false;
         });
       }
@@ -800,6 +868,66 @@ class _DutyScreenState extends State<DutyScreen> {
         });
       }
     }
+  }
+
+  void _snack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// Runs one confirm action through the repository, then
+  /// reloads so the chip/buttons show the real status.
+  Future<void> _act(
+    dynamic row,
+    Future<void> Function() action,
+    String doneMessage,
+  ) async {
+    if (_actingId != null) return;
+    setState(() => _actingId = row['id'] as String);
+    try {
+      await action();
+      _snack(doneMessage);
+      await _load();
+    } on AccountsFailure catch (failure) {
+      _snack(failure.message);
+    } catch (error) {
+      _snack(friendlyErrorMessage(error, fallback: 'কাজটি করা যায়নি'));
+    } finally {
+      if (mounted) setState(() => _actingId = null);
+    }
+  }
+
+  Widget _statusChip(String status) {
+    final (label, fg, bg) = switch (status) {
+      BazarDuty.statusConfirmRequested => (
+        'অপেক্ষমাণ',
+        AppColors.primaryDark,
+        AppColors.primarySoft,
+      ),
+      BazarDuty.statusCompleted => (
+        'সম্পন্ন',
+        AppColors.success,
+        const Color(0xFFDCFCE7),
+      ),
+      BazarDuty.statusRejected => (
+        'বাতিল',
+        AppColors.error,
+        AppColors.errorSoft,
+      ),
+      _ => ('বাকি আছে', AppColors.textSecondary, AppColors.background),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(99),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: fg),
+      ),
+    );
   }
 
   Future<void> _add() async {
@@ -916,57 +1044,237 @@ class _DutyScreenState extends State<DutyScreen> {
           : ListView.builder(
               key: const PageStorageKey('duty'),
               padding: const EdgeInsets.all(18),
-              itemCount: _rows.length,
+              itemCount: _rows.length + (_confirmSupported ? 0 : 1),
               itemBuilder: (context, i) {
-                final row = _rows[i];
+                if (!_confirmSupported && i == 0) {
+                  // Graceful degrade: duties still list, only
+                  // the confirm flow waits for its migration.
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: AppColors.primarySoft,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: const Text(
+                      'বাজার হয়েছে নিশ্চিত করার সুবিধা এখনো চালু '
+                      'হয়নি (database update বাকি)। ডিউটির '
+                      'তালিকা আগের মতোই দেখা যাবে।',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textBlack,
+                      ),
+                    ),
+                  );
+                }
+                final row = _rows[_confirmSupported ? i : i - 1];
+                final status = _statusOf(row);
+                final myId = _db.auth.currentUser?.id;
+                final isMine = row['user_id'] == myId;
+                final today = DateTime.now().toIso8601String().substring(0, 10);
+                final dutyDue =
+                    (row['duty_date'] as String).compareTo(today) <= 0;
+                final acting = _actingId == row['id'];
+                final canRequest =
+                    _confirmSupported &&
+                    isMine &&
+                    dutyDue &&
+                    (status == BazarDuty.statusPendingDuty ||
+                        status == BazarDuty.statusRejected);
+                final canDecide =
+                    _confirmSupported &&
+                    isManager &&
+                    status == BazarDuty.statusConfirmRequested;
                 return Container(
                   margin: const EdgeInsets.only(bottom: 12),
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: AppColors.border),
+                    border: Border.all(
+                      color: canDecide ? AppColors.primary : AppColors.border,
+                      width: canDecide ? 1.4 : 1,
+                    ),
                   ),
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(
-                        Icons.shopping_basket_outlined,
-                        color: AppColors.primaryDark,
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.shopping_basket_outlined,
+                            color: AppColors.primaryDark,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  isMine
+                                      ? '${_nameMap[row['user_id']] ?? 'সদস্য'} (আপনি)'
+                                      : _nameMap[row['user_id']] ?? 'সদস্য',
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                Text(
+                                  formatBanglaDateText(
+                                    row['duty_date'] as String,
+                                  ),
+                                  style: const TextStyle(
+                                    color: AppColors.textBlack,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (_confirmSupported) _statusChip(status),
+                          if (isManager)
+                            IconButton(
+                              icon: const Icon(Icons.delete_outline),
+                              onPressed: () async {
+                                final yes = await showConfirmDialog(
+                                  context,
+                                  icon: Icons.delete_outline,
+                                  iconColor: AppColors.error,
+                                  iconBackground: AppColors.errorSoft,
+                                  title: 'ডিউটি মুছবেন?',
+                                  detail:
+                                      '${_nameMap[row['user_id']] ?? 'সদস্য'} — ${formatBanglaDateText(row['duty_date'] as String)}',
+                                  confirmLabel: 'মুছে ফেলুন',
+                                  confirmColor: AppColors.error,
+                                );
+                                if (!yes) return;
+                                await _db
+                                    .from('bazar_duties')
+                                    .delete()
+                                    .eq('id', row['id']);
+                                await _load();
+                              },
+                            ),
+                        ],
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          _nameMap[row['user_id']] ?? 'সদস্য',
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
+                      if (canDecide) ...[
+                        const SizedBox(height: 10),
+                        const Text(
+                          'বাজার হয়েছে বলে জানিয়েছেন। অনুমোদন করবেন?',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textBlack,
                           ),
                         ),
-                      ),
-                      Text(formatBanglaDateText(row['duty_date'] as String)),
-                      if (isManager)
-                        IconButton(
-                          icon: const Icon(Icons.delete_outline),
-                          onPressed: () async {
-                            final yes = await showConfirmDialog(
-                              context,
-                              icon: Icons.delete_outline,
-                              iconColor: AppColors.error,
-                              iconBackground: AppColors.errorSoft,
-                              title: 'ডিউটি মুছবেন?',
-                              detail:
-                                  '${_nameMap[row['user_id']] ?? 'সদস্য'} — ${formatBanglaDateText(row['duty_date'] as String)}',
-                              confirmLabel: 'মুছে ফেলুন',
-                              confirmColor: AppColors.error,
-                            );
-                            if (!yes) return;
-                            await _db
-                                .from('bazar_duties')
-                                .delete()
-                                .eq('id', row['id']);
-                            await _load();
-                          },
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: acting
+                                    ? null
+                                    : () => _act(
+                                        row,
+                                        () => _accounts.decideBazarDutyConfirm(
+                                          row['id'] as String,
+                                          approve: false,
+                                        ),
+                                        'বাতিল করা হয়েছে',
+                                      ),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.error,
+                                  side: const BorderSide(
+                                    color: AppColors.error,
+                                  ),
+                                  minimumSize: const Size(0, 48),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                ),
+                                child: const Text('বাতিল করুন'),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: FilledButton(
+                                onPressed: acting
+                                    ? null
+                                    : () => _act(
+                                        row,
+                                        () => _accounts.decideBazarDutyConfirm(
+                                          row['id'] as String,
+                                          approve: true,
+                                        ),
+                                        'সম্পন্ন হিসেবে অনুমোদন হয়েছে',
+                                      ),
+                                style: FilledButton.styleFrom(
+                                  minimumSize: const Size(0, 48),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                ),
+                                child: acting
+                                    ? const SizedBox(
+                                        width: 20,
+                                        height: 20,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.2,
+                                          color: Colors.white,
+                                        ),
+                                      )
+                                    : const Text('অনুমোদন করুন'),
+                              ),
+                            ),
+                          ],
                         ),
+                      ] else if (canRequest) ...[
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            onPressed: acting
+                                ? null
+                                : () => _act(
+                                    row,
+                                    () => _accounts.requestBazarDutyConfirm(
+                                      row['id'] as String,
+                                    ),
+                                    'ম্যানেজারকে জানানো হয়েছে — '
+                                    'অনুমোদনের অপেক্ষায়',
+                                  ),
+                            icon: acting
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Icon(Icons.check_circle_outline),
+                            label: const Text('বাজার হয়েছে'),
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(0, 50),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ] else if (_confirmSupported &&
+                          isMine &&
+                          status == BazarDuty.statusConfirmRequested) ...[
+                        const SizedBox(height: 8),
+                        const Text(
+                          'ম্যানেজারের অনুমোদনের অপেক্ষায় আছে।',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.primaryDark,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 );

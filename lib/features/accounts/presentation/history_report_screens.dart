@@ -8,6 +8,7 @@ import 'package:printing/printing.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../core/motion.dart';
 import '../../../core/network_error.dart';
 import '../../../core/utils/amount_format.dart';
 import '../../../core/utils/bangla_date.dart';
@@ -74,6 +75,167 @@ class _HistoryScreenState extends State<HistoryScreen> {
   /// closed period in the current month lands on চলমান.
   void _changeMonth(int delta) {
     if (widget.accountsController.changeMonth(delta)) _reload();
+  }
+
+  /// Month/period picker, same as the dashboard's: চলমান মাস,
+  /// every accounting period (বন্ধ মাস ones included — 2-3
+  /// periods can share one calendar month, so the arrows alone
+  /// cannot reach each of them), then the previous calendar
+  /// months. Picking a period filters history by that
+  /// period_id through the shared controller selection.
+  Future<void> _showPeriodPicker() async {
+    final accounts = widget.accountsController;
+    final periodsFuture = accounts.periods(widget.mess.id);
+    final now = DateTime.now();
+    final currentMonth = DateTime(now.year, now.month);
+
+    void pick(VoidCallback select) {
+      select();
+      Navigator.of(context).pop();
+      _reload();
+    }
+
+    Widget tile({
+      required IconData icon,
+      required String title,
+      String? subtitle,
+      required bool selected,
+      required VoidCallback onTap,
+    }) {
+      return ListTile(
+        leading: Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            color: AppColors.primarySoft,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Icon(icon, color: AppColors.primaryDark, size: 21),
+        ),
+        title: Text(
+          title,
+          style: const TextStyle(
+            fontSize: 15.5,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textBlack,
+          ),
+        ),
+        subtitle: subtitle == null
+            ? null
+            : Text(
+                subtitle,
+                style: const TextStyle(color: AppColors.textBlack),
+              ),
+        trailing: selected
+            ? const Icon(Icons.check_circle, color: AppColors.primary)
+            : null,
+        onTap: onTap,
+      );
+    }
+
+    await showModalBottomSheet<void>(
+      context: context,
+      sheetAnimationStyle: instantSheetAnimationStyle(context),
+      backgroundColor: AppColors.background,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (context) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+          ),
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(12, 18, 12, 18),
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(8, 0, 8, 10),
+                child: Text(
+                  'মাস বেছে নিন',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textBlack,
+                  ),
+                ),
+              ),
+              tile(
+                icon: Icons.calendar_month,
+                title: 'চলমান মাস',
+                subtitle: formatBanglaMonth(currentMonth),
+                selected:
+                    !accounts.hasSelectedPeriod && accounts.isCurrentMonth,
+                onTap: () => pick(() => accounts.selectMonth(currentMonth)),
+              ),
+              FutureBuilder<List<AccountingPeriod>>(
+                future: periodsFuture,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const ListTile(
+                      leading: SizedBox(
+                        width: 42,
+                        height: 42,
+                        child: Center(
+                          child: SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        ),
+                      ),
+                      title: Text('বন্ধ মাসের তালিকা আনা হচ্ছে…'),
+                    );
+                  }
+                  if (snapshot.hasError) {
+                    return ListTile(
+                      leading: const Icon(
+                        Icons.error_outline,
+                        color: AppColors.error,
+                      ),
+                      title: const Text('বন্ধ মাসের তালিকা আনা যায়নি'),
+                      subtitle: Text(
+                        snapshot.error is AccountsFailure
+                            ? (snapshot.error! as AccountsFailure).message
+                            : 'আবার চেষ্টা করুন।',
+                      ),
+                    );
+                  }
+                  final periods = snapshot.data ?? const [];
+                  return Column(
+                    children: [
+                      for (final period in periods)
+                        tile(
+                          icon: period.isClosed
+                              ? Icons.lock_outline
+                              : Icons.play_circle_outline,
+                          title: AccountsController.periodLabel(period),
+                          selected: accounts.selectedPeriod?.id == period.id,
+                          onTap: () =>
+                              pick(() => accounts.selectPeriod(period)),
+                        ),
+                    ],
+                  );
+                },
+              ),
+              for (var i = 1; i <= 6; i++)
+                () {
+                  final month = DateTime(now.year, now.month - i);
+                  return tile(
+                    icon: Icons.history,
+                    title: formatBanglaMonth(month),
+                    subtitle: 'আগের মাস',
+                    selected:
+                        !accounts.hasSelectedPeriod &&
+                        accounts.selectedMonth == month,
+                    onTap: () => pick(() => accounts.selectMonth(month)),
+                  );
+                }(),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -144,19 +306,42 @@ class _HistoryScreenState extends State<HistoryScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Text('হিসাবের ইতিহাস'),
-            Text(
-              accounts.viewFullLabel,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textSecondary,
+            // Tapping the viewed month/period label opens the
+            // picker (চলমান + every বন্ধ মাস + আগের মাস).
+            InkWell(
+              onTap: _showPeriodPicker,
+              borderRadius: BorderRadius.circular(8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      accounts.viewFullLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                  const Icon(
+                    Icons.arrow_drop_down,
+                    size: 18,
+                    color: AppColors.textSecondary,
+                  ),
+                ],
               ),
             ),
           ],
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.calendar_month_outlined),
+            tooltip: 'মাস বেছে নিন',
+            onPressed: _showPeriodPicker,
+          ),
           IconButton(
             icon: const Icon(Icons.chevron_left),
             tooltip: 'আগের মাস',
