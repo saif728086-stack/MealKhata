@@ -54,6 +54,16 @@ class SupabaseAccountsRepository implements AccountsRepository {
         'এডিট করুন।',
       );
     }
+    if (text.contains('month_closed')) {
+      return const AccountsFailure('বন্ধ মাসের হিসাব বদলানো যাবে না।');
+    }
+    if ((pgCode == '23505' || pgText.contains('duplicate key')) &&
+        pgText.contains('bazar_duties')) {
+      return const AccountsFailure(
+        'এই তারিখে এই সদস্যের বাজার ডিউটি ইতোমধ্যে আছে। '
+        'একই দিনে একজনের দুইবার ডিউটি হবে না।',
+      );
+    }
     if (text.contains('manager_only')) {
       return const AccountsFailure('শুধু ম্যানেজার এই কাজ করতে পারবেন।');
     }
@@ -63,7 +73,12 @@ class SupabaseAccountsRepository implements AccountsRepository {
     if (text.contains('row-level security') || text.contains('42501')) {
       return const AccountsFailure('শুধু ম্যানেজার হিসাব যোগ করতে পারবেন।');
     }
-    return const AccountsFailure('কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।');
+    final detail = pgText.trim();
+    return AccountsFailure(
+      detail.isEmpty
+          ? 'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।'
+          : 'কিছু একটা সমস্যা হয়েছে: $detail',
+    );
   }
 
   /// The per-period RPCs ship in their own migration. Until it
@@ -500,6 +515,19 @@ class SupabaseAccountsRepository implements AccountsRepository {
     double? amount,
   }) async {
     try {
+      final existing = await _client
+          .from('bazar_duties')
+          .select('id')
+          .eq('mess_id', messId)
+          .eq('user_id', userId)
+          .eq('duty_date', _date(date))
+          .limit(1);
+      if ((existing as List).isNotEmpty) {
+        throw const AccountsFailure(
+          'এই তারিখে এই সদস্যের বাজার ডিউটি ইতোমধ্যে আছে। '
+          'একই দিনে একজনের দুইবার ডিউটি হবে না।',
+        );
+      }
       await _client.from('bazar_duties').insert({
         'mess_id': messId,
         'user_id': userId,
@@ -510,6 +538,8 @@ class SupabaseAccountsRepository implements AccountsRepository {
         // instead of silently dropping the টাকা নিয়ে যাবে.
         if (amount != null && amount > 0) 'bazar_amount': amount,
       });
+    } on AccountsFailure {
+      rethrow;
     } catch (error) {
       if (_isMissingColumn(error, 'bazar_amount')) {
         throw const AccountsFailure(bazarDutyAmountMissingMessage);

@@ -121,6 +121,24 @@ Color _chatNameColor(String name) {
 }
 
 /// Faint dot pattern over the cream chat background.
+
+/// Open accounting period start (created_at), so a new month
+/// shows no previous-month duty/notice rows. Null = no open
+/// period / lookup failed: caller keeps its old behaviour.
+Future<String?> _openPeriodCreatedAt(String messId) async {
+  try {
+    final row = await _db
+        .from('accounting_periods')
+        .select('created_at')
+        .eq('mess_id', messId)
+        .eq('status', 'open')
+        .maybeSingle();
+    return row?['created_at'] as String?;
+  } catch (_) {
+    return null;
+  }
+}
+
 class _ChatDotsPainter extends CustomPainter {
   const _ChatDotsPainter();
 
@@ -1340,7 +1358,7 @@ class _DutyScreenState extends State<DutyScreen> {
         rows = await withRetry(
           () => query(
             'id, mess_id, user_id, duty_date, note, status, '
-            'confirm_requested_at, decided_at, bazar_amount, leftover_amount',
+            'confirm_requested_at, decided_at, bazar_amount, leftover_amount, created_at',
           ),
         );
       } catch (error) {
@@ -1363,11 +1381,16 @@ class _DutyScreenState extends State<DutyScreen> {
         }
       }
       final today = DateTime.now().toIso8601String().substring(0, 10);
+      final periodStart = await _openPeriodCreatedAt(widget.mess.id);
       rows = rows
           .where(
             (row) =>
-                (row['duty_date'] as String).compareTo(today) >= 0 ||
-                _statusOf(row) == BazarDuty.statusConfirmRequested,
+                ((row['duty_date'] as String).compareTo(today) >= 0 ||
+                    _statusOf(row) == BazarDuty.statusConfirmRequested) &&
+                // New month: no previous-month duty rows.
+                (periodStart == null ||
+                    row['created_at'] == null ||
+                    (row['created_at'] as String).compareTo(periodStart) >= 0),
           )
           .toList();
       // Pending confirm requests first (manager must act),
@@ -1817,13 +1840,18 @@ class _DutyScreenState extends State<DutyScreen> {
                                                   },
                                                 );
                                                 deletedOk = rpc == true;
-                                              } catch (_) {
-                                                final deleted = await _db
-                                                    .from('bazar_duties')
-                                                    .delete()
-                                                    .eq('id', row['id'])
-                                                    .select('id');
-                                                deletedOk = deleted.isNotEmpty;
+                                              } catch (rpcError) {
+                                                try {
+                                                  final deleted = await _db
+                                                      .from('bazar_duties')
+                                                      .delete()
+                                                      .eq('id', row['id'])
+                                                      .select('id');
+                                                  deletedOk =
+                                                      deleted.isNotEmpty;
+                                                } catch (_) {
+                                                  throw rpcError;
+                                                }
                                               }
                                               if (!deletedOk) {
                                                 throw StateError(
@@ -1837,14 +1865,27 @@ class _DutyScreenState extends State<DutyScreen> {
                                                       'ডিউটি মুছে ফেলা হয়েছে',
                                                 );
                                               }
-                                            } catch (_) {
+                                            } catch (error) {
                                               if (mounted) {
+                                                final text = error.toString();
                                                 showCompactSnackBar(
                                                   this.context,
                                                   message:
-                                                      'ডিউটি মোছা যায়নি। '
-                                                      'শুধু ম্যানেজার মুছতে '
-                                                      'পারবেন, আবার চেষ্টা করুন।',
+                                                      text.contains(
+                                                        'month_closed',
+                                                      )
+                                                      ? 'বন্ধ মাসের ডিউটি এখনো '
+                                                            'মোছা যাচ্ছে না। '
+                                                            'database update '
+                                                            'লাগবে।'
+                                                      : text.contains(
+                                                          'duty_delete_blocked',
+                                                        )
+                                                      ? 'ডিউটি মোছা যায়নি। '
+                                                            'শুধু ম্যানেজার '
+                                                            'মুছতে পারবেন।'
+                                                      : 'ডিউটি মোছা যায়নি: '
+                                                            '$error',
                                                 );
                                               }
                                             } finally {
@@ -2076,13 +2117,17 @@ class _NoticeScreenState extends State<NoticeScreen> {
       });
     }
     try {
+      final periodStart = await _openPeriodCreatedAt(widget.mess.id);
+      var noticeQuery = _db
+          .from('mess_notices')
+          .select()
+          .eq('mess_id', widget.mess.id);
+      if (periodStart != null) {
+        // New month: no previous-month notices.
+        noticeQuery = noticeQuery.gte('created_at', periodStart);
+      }
       final rows = await withRetry(
-        () => _db
-            .from('mess_notices')
-            .select()
-            .eq('mess_id', widget.mess.id)
-            .order('created_at', ascending: false)
-            .limit(50),
+        () => noticeQuery.order('created_at', ascending: false).limit(50),
       );
       if (mounted) {
         setState(() {
