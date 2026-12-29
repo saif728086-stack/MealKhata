@@ -857,18 +857,25 @@ class _MessMembersBodyState extends State<MessMembersBody> {
         borderRadius: BorderRadius.circular(999),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
           child: Row(
-            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 17, color: AppColors.textBlack),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textBlack,
+              Icon(icon, size: 16, color: AppColors.textBlack),
+              const SizedBox(width: 5),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textBlack,
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -1120,30 +1127,36 @@ class _MessMembersBodyState extends State<MessMembersBody> {
             _permissionChip(member),
           ],
           if (_isManager) ...[
-            const SizedBox(height: 4),
-            Wrap(
-              spacing: 10,
-              runSpacing: 8,
+            const SizedBox(height: 10),
+            Row(
               children: [
-                _actionChip(
-                  icon: Icons.edit_outlined,
-                  label: 'এডিট',
-                  color: AppColors.primarySoft,
-                  onTap: () => _editMember(member),
+                Expanded(
+                  child: _actionChip(
+                    icon: Icons.edit_outlined,
+                    label: 'এডিট',
+                    color: AppColors.primarySoft,
+                    onTap: () => _editMember(member),
+                  ),
                 ),
-                _actionChip(
-                  icon: Icons.workspace_premium_outlined,
-                  label: member.role == MessRole.manager
-                      ? 'সদস্য করুন'
-                      : 'ম্যানেজার করুন',
-                  color: const Color(0xFFEDE9FF),
-                  onTap: () => _toggleRole(member),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _actionChip(
+                    icon: Icons.workspace_premium_outlined,
+                    label: member.role == MessRole.manager
+                        ? 'সদস্য করুন'
+                        : 'ম্যানেজার করুন',
+                    color: const Color(0xFFEDE9FF),
+                    onTap: () => _toggleRole(member),
+                  ),
                 ),
-                _actionChip(
-                  icon: Icons.person_remove_outlined,
-                  label: 'সরান',
-                  color: const Color(0xFFFFE4E6),
-                  onTap: () => _removeMember(member),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _actionChip(
+                    icon: Icons.person_remove_outlined,
+                    label: 'সরান',
+                    color: const Color(0xFFFFE4E6),
+                    onTap: () => _removeMember(member),
+                  ),
                 ),
               ],
             ),

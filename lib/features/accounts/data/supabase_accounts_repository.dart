@@ -323,6 +323,7 @@ class SupabaseAccountsRepository implements AccountsRepository {
           .select()
           .eq('mess_id', messId)
           .order('created_at', ascending: false)
+          .order('id', ascending: false)
           .limit(100);
       final maps = [
         for (final row in rows) Map<String, dynamic>.from(row as Map),
@@ -352,7 +353,14 @@ class SupabaseAccountsRepository implements AccountsRepository {
       }
       // Repairs legacy rows whose title is a raw date/amount
       // and whose kind never left the 'notice' default.
-      return [for (final map in maps) normalizeNotificationRow(map)];
+      final rows2 = [for (final map in maps) normalizeNotificationRow(map)];
+      // Latest on top, always: rows inserted in the same
+      // second share created_at, so id breaks the tie.
+      rows2.sort((a, b) {
+        final byTime = b.createdAt.compareTo(a.createdAt);
+        return byTime != 0 ? byTime : b.id.compareTo(a.id);
+      });
+      return rows2;
     } catch (error) {
       throw _map(error);
     }
@@ -983,9 +991,35 @@ class SupabaseAccountsRepository implements AccountsRepository {
                   : map['user_id'])
               as String?;
 
+      // Shared অন্যান্য খরচ: who the expense is split between,
+      // so history shows everyone's share, not only the
+      // creator's name.
+      final shareUserIds = <String, List<String>>{};
+      final expenseIds = [
+        for (final (table, _, _, map) in raw)
+          if (table == 'expenses') map['id'] as String,
+      ];
+      if (expenseIds.isNotEmpty) {
+        try {
+          final shareRows = await _client
+              .from('expense_shares')
+              .select('expense_id, user_id')
+              .inFilter('expense_id', expenseIds);
+          for (final row in shareRows as List) {
+            final map = Map<String, dynamic>.from(row as Map);
+            shareUserIds
+                .putIfAbsent(map['expense_id'] as String, () => [])
+                .add(map['user_id'] as String);
+          }
+        } catch (_) {
+          // Shares are decoration here; history still loads.
+        }
+      }
+
       final ids = <String>{
         for (final (table, _, _, map) in raw)
           if (ownerOf(table, map) != null) ownerOf(table, map)!,
+        for (final userIds in shareUserIds.values) ...userIds,
       };
       final names = <String, String>{};
       if (ids.isNotEmpty) {
@@ -1011,6 +1045,11 @@ class SupabaseAccountsRepository implements AccountsRepository {
             breakfast: (map['breakfast'] as num?)?.toDouble(),
             lunch: (map['lunch'] as num?)?.toDouble(),
             dinner: (map['dinner'] as num?)?.toDouble(),
+            shareNames: [
+              for (final userId
+                  in shareUserIds[map['id'] as String] ?? const <String>[])
+                names[userId] ?? 'সদস্য',
+            ],
           ),
       ];
       entries.sort((a, b) => b.date.compareTo(a.date));

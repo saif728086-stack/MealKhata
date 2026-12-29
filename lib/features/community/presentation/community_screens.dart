@@ -1518,9 +1518,21 @@ class _DutyScreenState extends State<DutyScreen> {
                 for (final member in members)
                   ListTile(
                     leading: UserAvatar(name: member.name, radius: 20),
-                    title: Text(member.name),
+                    title: Text(
+                      member.name,
+                      style: const TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textBlack,
+                      ),
+                    ),
                     subtitle: Text(
                       member.role == MessRole.manager ? 'ম্যানেজার' : 'সদস্য',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.textBlack,
+                      ),
                     ),
                     onTap: () => Navigator.pop(context, member),
                   ),

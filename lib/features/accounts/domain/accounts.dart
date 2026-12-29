@@ -101,6 +101,7 @@ class AccountEntry {
     this.breakfast,
     this.lunch,
     this.dinner,
+    this.shareNames = const [],
   });
   final String id;
   final String table;
@@ -117,6 +118,17 @@ class AccountEntry {
   final double? breakfast;
   final double? lunch;
   final double? dinner;
+
+  /// Shared অন্যান্য খরচ only: names of everyone the expense
+  /// is split between. Empty for other entry kinds and for
+  /// a single-person expense.
+  final List<String> shareNames;
+
+  bool get isSharedExpense => shareNames.length > 1;
+
+  /// Per-person share of a shared expense.
+  double get perPersonShare =>
+      shareNames.isEmpty ? amount : amount / shareNames.length;
 }
 
 class MemberBalance {

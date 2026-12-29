@@ -471,6 +471,18 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   ? '${formatAmount(entry.amount)} মিল'
                   : '${formatAmount(entry.amount)} ৳',
             ),
+            if (entry.isSharedExpense) ...[
+              (
+                label: 'যাদের ভাগে',
+                value:
+                    '${entry.shareNames.join(', ')} '
+                    '(${entry.shareNames.length} জনে ভাগ)',
+              ),
+              (
+                label: 'মাথাপিছু',
+                value: '${formatAmount(entry.perPersonShare)} ৳',
+              ),
+            ],
             if (kind == _EntryKind.meal) ...[
               (label: 'সকাল', value: formatAmount(entry.breakfast ?? 0)),
               (label: 'দুপুর', value: formatAmount(entry.lunch ?? 0)),
@@ -546,6 +558,21 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         ),
                       ],
                     ),
+                    if (entry.isSharedExpense) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        '${entry.shareNames.length} জনে ভাগ • '
+                        'মাথাপিছু ${formatAmount(entry.perPersonShare)} ৳ • '
+                        '${entry.shareNames.join(', ')}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.primaryDark,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
