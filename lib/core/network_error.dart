@@ -5,6 +5,40 @@ import 'dart:async';
 const String networkErrorMessage =
     'ইন্টারনেট সংযোগ নেই। নেট চালু করে আবার চেষ্টা করুন।';
 
+/// Shown when the saved login session is no longer valid
+/// (refresh token expired/revoked, signed out elsewhere):
+/// retrying the same screen can never succeed, only a fresh
+/// login can.
+const String sessionExpiredMessage = 'সেশন শেষ হয়ে গেছে। আবার login করুন।';
+
+/// Shown when a write hangs past its timeout on a slow
+/// connection. The server may still have saved it, so the
+/// user must check before entering the same thing again —
+/// blindly re-adding is how duplicate হিসাব happens.
+const String slowWriteMessage =
+    'নেট ধীর, সেভ হয়েছে কিনা নিশ্চিত না। ইতিহাসে দেখে '
+    'তারপর আবার চেষ্টা করুন।';
+
+/// True when [error] means the auth session is dead:
+/// PostgREST 401 / PGRST301 (JWT expired), GoTrue
+/// refresh-token failures. Distinct from a permission
+/// error (RLS 403), which a fresh login would not fix.
+bool isSessionExpiredError(Object error) {
+  final text = '${error.runtimeType} $error'.toLowerCase();
+  const markers = [
+    'pgrst301',
+    'jwt expired',
+    'invalid jwt',
+    'invalid refresh token',
+    'refresh token not found',
+    'refresh_token_not_found',
+    'session_not_found',
+    'session expired',
+    'সেশন শেষ হয়ে গেছে',
+  ];
+  return markers.any(text.contains);
+}
+
 /// True when [error] looks like a connectivity failure: no internet,
 /// DNS lookup failure, unreachable/refused/reset connection, TLS
 /// handshake failure, or a request timeout.
@@ -52,5 +86,6 @@ String friendlyErrorMessage(
   Object error, {
   String fallback = 'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।',
 }) {
+  if (isSessionExpiredError(error)) return sessionExpiredMessage;
   return isNetworkError(error) ? networkErrorMessage : fallback;
 }

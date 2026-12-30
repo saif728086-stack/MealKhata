@@ -86,6 +86,7 @@ class _MilAddaAppState extends State<MilAddaApp> {
     if (initialRoute.startsWith('/join/')) {
       _initialJoinCode = initialRoute.substring('/join/'.length);
     }
+    _authController.addListener(_onAuthChanged);
     _listenForInviteLinks();
     PushNotifications.onTap = _handleNotificationTap;
     // Silent update check shortly after launch (real app only,
@@ -212,8 +213,24 @@ class _MilAddaAppState extends State<MilAddaApp> {
     }
   }
 
+  /// Session expired under the user: leave whatever screen
+  /// is open and return to login (the login screen shows
+  /// the সেশন শেষ message from the controller).
+  void _onAuthChanged() {
+    if (!_authController.sessionExpired || !mounted) return;
+    if (_routeObserver.currentRouteName == AppRoutes.login) {
+      _authController.consumeSessionExpired();
+      return;
+    }
+    final navigator = _navigatorKey.currentState;
+    if (navigator == null) return;
+    _authController.consumeSessionExpired();
+    navigator.pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);
+  }
+
   @override
   void dispose() {
+    _authController.removeListener(_onAuthChanged);
     PushNotifications.onTap = null;
     _linkSubscription?.cancel();
     _authController.dispose();

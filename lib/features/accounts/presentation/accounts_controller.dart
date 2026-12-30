@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/network_error.dart';
@@ -227,14 +229,28 @@ class AccountsController extends ChangeNotifier {
     }
   }
 
-  Future<bool> _save(Future<void> Function() action, String messId) async {
+  /// One write at a time: a double-tap (or a second tap
+  /// during the meal screen's pre-save re-check, before the
+  /// button disables) must never insert the same হিসাব
+  /// twice. [allowConcurrent] is only for the delete-undo
+  /// commit on screen exit, where several hidden rows are
+  /// deleted in one loop.
+  Future<bool> _save(
+    Future<void> Function() action,
+    String messId, {
+    bool allowConcurrent = false,
+  }) async {
+    if (_isSaving && !allowConcurrent) return false;
     _isSaving = true;
     _errorMessage = null;
     notifyListeners();
     try {
-      await action();
+      await action().timeout(writeTimeout);
       await loadSummary(messId);
       return true;
+    } on TimeoutException {
+      _errorMessage = slowWriteMessage;
+      return false;
     } on AccountsFailure catch (failure) {
       _errorMessage = failure.message;
       return false;
@@ -271,6 +287,7 @@ class AccountsController extends ChangeNotifier {
     DateTime date,
     Future<void> Function() insert,
   ) async {
+    if (_isSaving) return false;
     _isSaving = true;
     _errorMessage = null;
     notifyListeners();
@@ -428,17 +445,19 @@ class AccountsController extends ChangeNotifier {
   /// Optimistically flips today's banner to অপেক্ষমাণ, then
   /// reloads the real status; false + [errorMessage] on
   /// failure (including the status columns not being live).
+  final Set<String> _dutyActionsInFlight = {};
+
   Future<bool> requestBazarDutyConfirm(
     String messId,
     String dutyId, {
     double? leftoverAmount,
   }) async {
+    if (!_dutyActionsInFlight.add('confirm:$dutyId')) return false;
     _errorMessage = null;
     try {
-      await _repository.requestBazarDutyConfirm(
-        dutyId,
-        leftoverAmount: leftoverAmount,
-      );
+      await _repository
+          .requestBazarDutyConfirm(dutyId, leftoverAmount: leftoverAmount)
+          .timeout(writeTimeout);
       _todayBazarDuties = [
         for (final duty in _todayBazarDuties)
           duty.id == dutyId
@@ -448,6 +467,10 @@ class AccountsController extends ChangeNotifier {
       notifyListeners();
       await loadTodayBazarDuties(messId);
       return true;
+    } on TimeoutException {
+      _errorMessage = slowWriteMessage;
+      notifyListeners();
+      return false;
     } on AccountsFailure catch (failure) {
       _errorMessage = failure.message;
       notifyListeners();
@@ -456,6 +479,8 @@ class AccountsController extends ChangeNotifier {
       _errorMessage = friendlyErrorMessage(error);
       notifyListeners();
       return false;
+    } finally {
+      _dutyActionsInFlight.remove('confirm:$dutyId');
     }
   }
 
@@ -465,11 +490,18 @@ class AccountsController extends ChangeNotifier {
     String dutyId, {
     required bool approve,
   }) async {
+    if (!_dutyActionsInFlight.add('decide:$dutyId')) return false;
     _errorMessage = null;
     try {
-      await _repository.decideBazarDutyConfirm(dutyId, approve: approve);
+      await _repository
+          .decideBazarDutyConfirm(dutyId, approve: approve)
+          .timeout(writeTimeout);
       await loadTodayBazarDuties(messId);
       return true;
+    } on TimeoutException {
+      _errorMessage = slowWriteMessage;
+      notifyListeners();
+      return false;
     } on AccountsFailure catch (failure) {
       _errorMessage = failure.message;
       notifyListeners();
@@ -478,6 +510,8 @@ class AccountsController extends ChangeNotifier {
       _errorMessage = friendlyErrorMessage(error);
       notifyListeners();
       return false;
+    } finally {
+      _dutyActionsInFlight.remove('decide:$dutyId');
     }
   }
 
@@ -518,8 +552,11 @@ class AccountsController extends ChangeNotifier {
     }
   }
 
-  Future<bool> deleteEntryById(String messId, String table, String id) =>
-      _save(() => _repository.deleteEntry(table, id), messId);
+  Future<bool> deleteEntryById(String messId, String table, String id) => _save(
+    () => _repository.deleteEntry(table, id),
+    messId,
+    allowConcurrent: true,
+  );
 
   Future<bool> updateEntryAmount(
     String messId,

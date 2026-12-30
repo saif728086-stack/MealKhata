@@ -317,41 +317,27 @@ class MessController extends ChangeNotifier {
   }
 
   Future<bool> approveMember(String messId, String userId) async {
-    try {
-      await _repository.approveMember(messId, userId);
-      // Refresh pending (dashboard banner count) and the
-      // member list, so an approved member shows at once.
-      await loadPendingMembers(messId);
-      await loadMembers(messId);
-      return true;
-    } on MessFailure catch (failure) {
-      _errorMessage = failure.message;
-      notifyListeners();
-      return false;
-    } catch (error) {
-      _errorMessage = friendlyErrorMessage(error);
-      notifyListeners();
-      return false;
-    }
+    final ok = await _mutate(
+      'approve:$userId',
+      () => _repository.approveMember(messId, userId),
+    );
+    if (!ok) return false;
+    // Refresh pending (dashboard banner count) and the
+    // member list, so an approved member shows at once.
+    await loadPendingMembers(messId);
+    await loadMembers(messId);
+    return true;
   }
 
   Future<bool> rejectMember(String messId, String userId) async {
-    try {
-      await _repository.rejectMember(messId, userId);
-      // Refresh pending (dashboard banner count) and the
-      // member list, so an approved member shows at once.
-      await loadPendingMembers(messId);
-      await loadMembers(messId);
-      return true;
-    } on MessFailure catch (failure) {
-      _errorMessage = failure.message;
-      notifyListeners();
-      return false;
-    } catch (error) {
-      _errorMessage = friendlyErrorMessage(error);
-      notifyListeners();
-      return false;
-    }
+    final ok = await _mutate(
+      'reject:$userId',
+      () => _repository.rejectMember(messId, userId),
+    );
+    if (!ok) return false;
+    await loadPendingMembers(messId);
+    await loadMembers(messId);
+    return true;
   }
 
   Future<void> loadPendingMealRequests(String messId) async {
@@ -368,19 +354,13 @@ class MessController extends ChangeNotifier {
     String requestId,
     bool approve,
   ) async {
-    try {
-      await _repository.decideMealRequest(requestId, approve);
-      await loadPendingMealRequests(messId);
-      return true;
-    } on MessFailure catch (failure) {
-      _errorMessage = failure.message;
-      notifyListeners();
-      return false;
-    } catch (error) {
-      _errorMessage = friendlyErrorMessage(error);
-      notifyListeners();
-      return false;
-    }
+    final ok = await _mutate(
+      'mealRequest:$requestId',
+      () => _repository.decideMealRequest(requestId, approve),
+    );
+    if (!ok) return false;
+    await loadPendingMealRequests(messId);
+    return true;
   }
 
   Future<bool> createMealRequest({
@@ -389,25 +369,17 @@ class MessController extends ChangeNotifier {
     required bool mealOn,
     double quantity = 1,
     String? note,
-  }) async {
-    try {
-      await _repository.createMealRequest(
+  }) {
+    return _mutate(
+      'createMealRequest:$messId:${date.toIso8601String()}:$mealOn',
+      () => _repository.createMealRequest(
         messId: messId,
         date: date,
         mealOn: mealOn,
         quantity: quantity,
         note: note,
-      );
-      return true;
-    } on MessFailure catch (failure) {
-      _errorMessage = failure.message;
-      notifyListeners();
-      return false;
-    } catch (error) {
-      _errorMessage = friendlyErrorMessage(error);
-      notifyListeners();
-      return false;
-    }
+      ),
+    );
   }
 
   Future<List<MealRequest>> myMealRequests(String messId) async {
@@ -427,19 +399,13 @@ class MessController extends ChangeNotifier {
     String userId,
     bool canAdd,
   ) async {
-    try {
-      await _repository.setMemberCanAdd(messId, userId, canAdd);
-      await loadMembers(messId);
-      return true;
-    } on MessFailure catch (failure) {
-      _errorMessage = failure.message;
-      notifyListeners();
-      return false;
-    } catch (error) {
-      _errorMessage = friendlyErrorMessage(error);
-      notifyListeners();
-      return false;
-    }
+    final ok = await _mutate(
+      'canAdd:$userId',
+      () => _repository.setMemberCanAdd(messId, userId, canAdd),
+    );
+    if (!ok) return false;
+    await loadMembers(messId);
+    return true;
   }
 
   /// Manager adds a member without a phone, by name only.
@@ -449,24 +415,14 @@ class MessController extends ChangeNotifier {
     String? email,
     MessRole role = MessRole.member,
   }) async {
-    try {
-      await _repository.addOfflineMember(
-        messId,
-        name,
-        email: email,
-        role: role,
-      );
-      await loadMembers(messId);
-      return true;
-    } on MessFailure catch (failure) {
-      _errorMessage = failure.message;
-      notifyListeners();
-      return false;
-    } catch (error) {
-      _errorMessage = friendlyErrorMessage(error);
-      notifyListeners();
-      return false;
-    }
+    final ok = await _mutate(
+      'addOffline:$messId:${name.trim().toLowerCase()}',
+      () =>
+          _repository.addOfflineMember(messId, name, email: email, role: role),
+    );
+    if (!ok) return false;
+    await loadMembers(messId);
+    return true;
   }
 
   /// Manager edits a member (name, offline email, role), then
@@ -478,64 +434,37 @@ class MessController extends ChangeNotifier {
     String? email,
     MessRole role = MessRole.member,
   }) async {
-    try {
-      await _repository.updateMember(
+    final ok = await _mutate(
+      'updateMember:$userId',
+      () => _repository.updateMember(
         messId,
         userId,
         name: name,
         email: email,
         role: role,
-      );
-      await loadMembers(messId);
-      return true;
-    } on MessFailure catch (failure) {
-      _errorMessage = failure.message;
-      notifyListeners();
-      return false;
-    } catch (error) {
-      _errorMessage = friendlyErrorMessage(error);
-      notifyListeners();
-      return false;
-    }
+      ),
+    );
+    if (!ok) return false;
+    await loadMembers(messId);
+    return true;
   }
 
   /// মাস বন্ধ করুন: closes the current period any day; the
   /// server notifies all members. PDF share is the caller's job.
-  Future<bool> closeCurrentPeriod(String messId) async {
-    try {
-      await _repository.closeCurrentPeriod(messId);
-      return true;
-    } on MessFailure catch (failure) {
-      _errorMessage = failure.message;
-      notifyListeners();
-      return false;
-    } catch (error) {
-      _errorMessage = friendlyErrorMessage(error);
-      notifyListeners();
-      return false;
-    }
+  Future<bool> closeCurrentPeriod(String messId) {
+    return _mutate(
+      'closePeriod:$messId',
+      () => _repository.closeCurrentPeriod(messId),
+    );
   }
 
   /// নতুন মাস শুরু: same members, fresh period.
-  Future<bool> startNewPeriod(
-    String messId, {
-    bool transferBalance = false,
-  }) async {
-    try {
-      await _repository.startNewPeriod(
-        messId,
-        transferBalance: transferBalance,
-      );
-      return true;
-    } on MessFailure catch (failure) {
-      _errorMessage = failure.message;
-      notifyListeners();
-      return false;
-    } catch (error) {
-      _errorMessage = friendlyErrorMessage(error);
-      notifyListeners();
-      return false;
-    }
+  Future<bool> startNewPeriod(String messId, {bool transferBalance = false}) {
+    return _mutate(
+      'startPeriod:$messId',
+      () =>
+          _repository.startNewPeriod(messId, transferBalance: transferBalance),
+    );
   }
 
   Future<bool> updateMessSettings(
@@ -543,23 +472,17 @@ class MessController extends ChangeNotifier {
     required String name,
     required String currency,
   }) async {
-    try {
-      await _repository.updateMessSettings(
+    final ok = await _mutate(
+      'settings:$messId',
+      () => _repository.updateMessSettings(
         messId,
         name: name,
         currency: currency,
-      );
-      await loadMyMesses(claim: false);
-      return true;
-    } on MessFailure catch (failure) {
-      _errorMessage = failure.message;
-      notifyListeners();
-      return false;
-    } catch (error) {
-      _errorMessage = friendlyErrorMessage(error);
-      notifyListeners();
-      return false;
-    }
+      ),
+    );
+    if (!ok) return false;
+    await loadMyMesses(claim: false);
+    return true;
   }
 
   Future<bool> postChatMessage(String messId, String body) async {
@@ -578,11 +501,32 @@ class MessController extends ChangeNotifier {
   }
 
   Future<bool> cancelJoinRequest() async {
+    final ok = await _mutate(
+      'cancelJoin',
+      () => _repository.cancelJoinRequest(),
+    );
+    if (!ok) return false;
+    _pendingRequest = null;
+    notifyListeners();
+    return true;
+  }
+
+  /// In-flight mutation keys: double-tapping approve /
+  /// add-member / মাস বন্ধ must run the write once, while a
+  /// different member's approve stays tappable. Each write
+  /// is also capped at [writeTimeout] so a dead connection
+  /// cannot spin the button forever.
+  final Set<String> _mutationsInFlight = {};
+
+  Future<bool> _mutate(String key, Future<void> Function() action) async {
+    if (!_mutationsInFlight.add(key)) return false;
     try {
-      await _repository.cancelJoinRequest();
-      _pendingRequest = null;
-      notifyListeners();
+      await action().timeout(writeTimeout);
       return true;
+    } on TimeoutException {
+      _errorMessage = slowWriteMessage;
+      notifyListeners();
+      return false;
     } on MessFailure catch (failure) {
       _errorMessage = failure.message;
       notifyListeners();
@@ -591,6 +535,8 @@ class MessController extends ChangeNotifier {
       _errorMessage = friendlyErrorMessage(error);
       notifyListeners();
       return false;
+    } finally {
+      _mutationsInFlight.remove(key);
     }
   }
 
@@ -603,7 +549,7 @@ class MessController extends ChangeNotifier {
     _resultMess = null;
     notifyListeners();
     try {
-      _resultMess = await action();
+      _resultMess = await action().timeout(writeTimeout);
       // Keep the shared mess list fresh so the dashboard and
       // আমার মেস show the new mess without a manual reload.
       try {
@@ -614,6 +560,9 @@ class MessController extends ChangeNotifier {
         // failure must not turn it into an error.
       }
       return true;
+    } on TimeoutException {
+      _errorMessage = slowWriteMessage;
+      return false;
     } on MessFailure catch (failure) {
       _errorMessage = failure.message;
       return false;

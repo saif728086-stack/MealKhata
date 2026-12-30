@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/network_error.dart';
+import '../../../core/retry.dart';
 import '../domain/auth_repository.dart';
 
 /// State layer for authentication screens.
@@ -13,15 +14,29 @@ import '../domain/auth_repository.dart';
 /// Duplicate submissions while a request is running are ignored.
 class AuthController extends ChangeNotifier {
   AuthController(this._repository) {
+    _hadUser = _repository.restoredUser != null;
     _authStateSubscription = _repository.authStateChanges.listen(
       (user) {
         // OAuth returns through a deep link after the browser
         // closes, outside the button's Future. Publish that user
         // here so login/register screens can navigate onwards.
         if (user != null) {
+          _hadUser = true;
+          _sessionExpired = false;
           _currentUser = user;
           _errorMessage = null;
           _noticeMessage = null;
+          notifyListeners();
+        } else if (_hadUser && !_signingOut) {
+          // Session died under a signed-in user (refresh token
+          // expired/revoked, signed out on another phone).
+          // Without this the app stayed on the dashboard and
+          // every request failed with a generic error forever;
+          // the root widget now sends the user back to login.
+          _hadUser = false;
+          _currentUser = null;
+          _sessionExpired = true;
+          _errorMessage = sessionExpiredMessage;
           notifyListeners();
         }
       },
@@ -42,6 +57,15 @@ class AuthController extends ChangeNotifier {
   String? _errorMessage;
   String? _noticeMessage;
   AuthUser? _currentUser;
+  bool _hadUser = false;
+  bool _signingOut = false;
+  bool _sessionExpired = false;
+
+  /// True once a live session ends without the user tapping
+  /// logout. The root widget consumes it to return to login.
+  bool get sessionExpired => _sessionExpired;
+
+  void consumeSessionExpired() => _sessionExpired = false;
 
   bool get isLoading => _isLoading;
   bool get isGoogleLoading => _isGoogleLoading;
@@ -50,7 +74,8 @@ class AuthController extends ChangeNotifier {
   /// Good-news message (e.g. account created, confirm email).
   /// Shown as a green popup, never as a red error.
   String? get noticeMessage => _noticeMessage;
-  AuthUser? get currentUser => _currentUser ?? _repository.restoredUser;
+  AuthUser? get currentUser =>
+      _sessionExpired ? null : (_currentUser ?? _repository.restoredUser);
 
   void clearError() {
     if (_errorMessage != null) {
@@ -123,13 +148,15 @@ class AuthController extends ChangeNotifier {
   /// Uploads a profile picture; on success [currentUser]
   /// carries the new avatar URL.
   Future<bool> uploadAvatar(Uint8List bytes, String extension) {
+    // A 5MB photo on a slow connection needs more than the
+    // normal write budget.
     return _run(() async {
       final url = await _repository.uploadAvatar(bytes, extension);
       final user = currentUser;
       if (user != null) {
         _currentUser = user.copyWith(avatarUrl: url);
       }
-    });
+    }, timeout: const Duration(seconds: 60));
   }
 
   /// Refreshes the avatar URL from the profile row (restored
@@ -143,11 +170,17 @@ class AuthController extends ChangeNotifier {
     }
   }
 
-  Future<bool> signOut() {
-    return _run(() async {
-      await _repository.signOut();
-      _currentUser = null;
-    });
+  Future<bool> signOut() async {
+    _signingOut = true;
+    try {
+      return await _run(() async {
+        await _repository.signOut();
+        _currentUser = null;
+        _hadUser = false;
+      });
+    } finally {
+      _signingOut = false;
+    }
   }
 
   @override
@@ -156,7 +189,10 @@ class AuthController extends ChangeNotifier {
     super.dispose();
   }
 
-  Future<bool> _run(Future<void> Function() action) async {
+  Future<bool> _run(
+    Future<void> Function() action, {
+    Duration timeout = writeTimeout,
+  }) async {
     if (_isLoading) {
       return false;
     }
@@ -165,8 +201,11 @@ class AuthController extends ChangeNotifier {
     _noticeMessage = null;
     notifyListeners();
     try {
-      await action();
+      await action().timeout(timeout);
       return true;
+    } on TimeoutException {
+      _errorMessage = 'নেট ধীর, হচ্ছে না। নেট ঠিক করে আবার চেষ্টা করুন।';
+      return false;
     } on AuthFailure catch (failure) {
       if (failure.isNotice) {
         _noticeMessage = failure.message;

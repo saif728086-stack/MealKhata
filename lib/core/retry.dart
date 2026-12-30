@@ -59,6 +59,17 @@ Future<T> withRetry<T>(
   }
 }
 
+/// Budget for a single write (add হিসাব, approve, settings)
+/// on a slow connection. Writes previously had no cap at
+/// all: on a dead connection the save button spun for
+/// minutes, the user killed the app not knowing whether it
+/// saved, then entered it again — a duplicate. 20s is
+/// generous for BD -> eu-west; past it the UI reports
+/// the slow-write message instead of spinning forever. Writes
+/// are never auto-retried: a timed-out insert may already
+/// have committed on the server.
+const Duration writeTimeout = Duration(seconds: 20);
+
 /// Caps a single best-effort call (avatar, claim, pending lists)
 /// so it can never block the main load behind it.
 Future<T> withTimeout<T>(

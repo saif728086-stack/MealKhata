@@ -576,6 +576,11 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Future<void> _pollNew() async {
     if (!mounted || _loading) return;
+    // No polling while the app is in the background.
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (lifecycle != null && lifecycle != AppLifecycleState.resumed) {
+      return;
+    }
     try {
       final rows = await _db
           .from('mess_messages')
@@ -1513,7 +1518,7 @@ class DutyScreen extends StatefulWidget {
   State<DutyScreen> createState() => _DutyScreenState();
 }
 
-class _DutyScreenState extends State<DutyScreen> {
+class _DutyScreenState extends State<DutyScreen> with WidgetsBindingObserver {
   List<dynamic> _rows = [];
   Map<String, String> _nameMap = {};
 
@@ -1559,6 +1564,7 @@ class _DutyScreenState extends State<DutyScreen> {
     }
     _load(silent: cached != null);
     _subscribeRealtime();
+    WidgetsBinding.instance.addObserver(this);
     _pollTimer = Timer.periodic(
       const Duration(seconds: 4),
       (_) => _refreshSilently(),
@@ -1590,6 +1596,10 @@ class _DutyScreenState extends State<DutyScreen> {
   /// current list stays until fresh rows land.
   Future<void> _refreshSilently() async {
     if (!mounted || _loading || _refreshing || _actingId != null) return;
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (lifecycle != null && lifecycle != AppLifecycleState.resumed) {
+      return;
+    }
     _refreshing = true;
     try {
       await _load(silent: true);
@@ -1598,8 +1608,27 @@ class _DutyScreenState extends State<DutyScreen> {
     }
   }
 
+  /// Backgrounded during the undo window: commit the
+  /// delete now instead of losing it with the process.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.paused &&
+        state != AppLifecycleState.detached) {
+      return;
+    }
+    for (final timer in _dutyDeleteTimers.values) {
+      timer.cancel();
+    }
+    _dutyDeleteTimers.clear();
+    for (final id in _hiddenDutyIds.toList()) {
+      _commitDutyDelete(id);
+    }
+    _hiddenDutyIds.clear();
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _pollTimer?.cancel();
     final channel = _channel;
     if (channel != null) _db.removeChannel(channel);

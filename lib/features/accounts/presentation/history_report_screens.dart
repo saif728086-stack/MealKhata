@@ -134,7 +134,8 @@ class HistoryScreen extends StatefulWidget {
   State<HistoryScreen> createState() => _HistoryScreenState();
 }
 
-class _HistoryScreenState extends State<HistoryScreen> {
+class _HistoryScreenState extends State<HistoryScreen>
+    with WidgetsBindingObserver {
   late Future<List<AccountEntry>> _future;
 
   /// Selected type tab; kept while stepping months/periods so
@@ -155,6 +156,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _future = widget.accountsController.history(widget.mess.id);
     _live.start(_refreshSilently);
   }
@@ -352,7 +354,34 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   @override
+  /// App backgrounded during the undo window: commit now,
+  /// like leaving the screen. Otherwise the timer is
+  /// throttled/killed with the process and the "deleted"
+  /// row silently comes back on next launch.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.paused &&
+        state != AppLifecycleState.detached) {
+      return;
+    }
+    for (final timer in _deleteTimers.values) {
+      timer.cancel();
+    }
+    _deleteTimers.clear();
+    for (final key in _hiddenIds.toList()) {
+      final parts = key.split(':');
+      widget.accountsController.deleteEntryById(
+        widget.mess.id,
+        parts[0],
+        parts[1],
+      );
+    }
+    _hiddenIds.clear();
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _live.dispose();
     _pageController.dispose();
     // Leaving the screen commits pending deletes immediately.

@@ -44,7 +44,8 @@ class DetailedAccountScreen extends StatefulWidget {
   State<DetailedAccountScreen> createState() => _DetailedAccountScreenState();
 }
 
-class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
+class _DetailedAccountScreenState extends State<DetailedAccountScreen>
+    with WidgetsBindingObserver {
   int _tab = 0;
 
   /// Entries hidden while their undo window runs (table:id).
@@ -54,7 +55,34 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
   String _signature = '';
 
   @override
+  /// App backgrounded during the undo window: commit now,
+  /// like leaving the screen. Otherwise the timer is
+  /// throttled/killed with the process and the "deleted"
+  /// row silently comes back on next launch.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.paused &&
+        state != AppLifecycleState.detached) {
+      return;
+    }
+    for (final timer in _deleteTimers.values) {
+      timer.cancel();
+    }
+    _deleteTimers.clear();
+    for (final key in _hiddenIds.toList()) {
+      final parts = key.split(':');
+      widget.accountsController.deleteEntryById(
+        widget.mess.id,
+        parts[0],
+        parts[1],
+      );
+    }
+    _hiddenIds.clear();
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _live.dispose();
     for (final timer in _deleteTimers.values) {
       timer.cancel();
@@ -89,6 +117,7 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       widget.messController.loadMembers(widget.mess.id);
     });
+    WidgetsBinding.instance.addObserver(this);
     _live.start(_refreshSilently);
   }
 
