@@ -2,6 +2,7 @@
 -- start_new_period-এর balance-transfer note/category ঠিক বানানে,
 -- আর আগের তৈরি হওয়া deposit/expense row-এর note/category-ও ঠিক করা হয়।
 drop function if exists public.start_new_period(uuid);
+drop function if exists public.start_new_period(uuid, boolean);
 
 create function public.start_new_period(
   p_mess_id uuid,
