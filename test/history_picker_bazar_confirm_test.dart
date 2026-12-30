@@ -97,36 +97,29 @@ void main() {
       status: status,
     );
 
-    testWidgets('assignee banner button sends request, shows অপেক্ষমাণ', (
+    testWidgets('home banner has no বাজার হয়েছে button, tap opens duty', (
       tester,
     ) async {
-      BazarDuty? asked;
+      var taps = 0;
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
             body: BazarDutyBanner(
               duties: [duty()],
               currentUserId: 'me',
-              onConfirm: (d, leftover) async {
-                asked = d;
-                return true;
-              },
+              onTap: () => taps++,
             ),
           ),
         ),
       );
       await tester.pump();
-      expect(find.text('বাজার হয়েছে'), findsOneWidget);
-      expect(find.text('বাকি আছে'), findsOneWidget);
-
-      await tester.tap(find.text('বাজার হয়েছে'));
-      await tester.pumpAndSettle();
-      expect(find.text('বাজার হয়েছে?'), findsOneWidget);
-      await tester.tap(find.text('হ্যাঁ, হয়েছে'));
-      await tester.pumpAndSettle();
-      expect(asked?.id, 'd1');
-      expect(find.text('অপেক্ষমাণ'), findsOneWidget);
+      // Button lives inside the duty screen only, so an
+      // accidental home tap sends nothing.
       expect(find.text('বাজার হয়েছে'), findsNothing);
+      expect(find.text('বাকি আছে'), findsOneWidget);
+      await tester.tap(find.text('আজ আপনার বাজার আছে'));
+      await tester.pump();
+      expect(taps, 1);
     });
 
     testWidgets('completed duty shows সম্পন্ন and no button', (tester) async {

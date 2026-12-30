@@ -1,24 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/widgets/compact_snackbar.dart';
-
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../app/theme/app_colors.dart';
-import '../../../core/network_error.dart';
-import '../../../core/widgets/bazar_confirm_dialog.dart';
 import '../../../core/utils/amount_format.dart';
 import '../../../core/utils/bangla_date.dart';
-import '../../accounts/data/supabase_accounts_repository.dart';
 import '../../accounts/domain/accounts.dart';
 
 /// Home dashboard bazar-duty banner for today.
 ///
 /// The assignee gets a big orange/peach card
 /// (`আজ আপনার বাজার আছে` + date + টাকা নিয়ে যাবে amount when
-/// the manager set one) with a `বাজার হয়েছে` button that
-/// sends a confirm request to the manager; once asked it shows
-/// অপেক্ষমাণ, and সম্পন্ন/বাতিল after the manager decides.
+/// the manager set one). No `বাজার হয়েছে` button here — an
+/// accidental tap on home must not send anything; tapping the
+/// banner opens the duty screen, where that button lives.
+/// Once asked it shows অপেক্ষমাণ, and সম্পন্ন/বাতিল after the
+/// manager decides.
 /// Everyone else sees one small line
 /// (`আজ বাজার: <name>` + status). No duty today = no banner.
 ///
@@ -26,37 +23,23 @@ import '../../accounts/domain/accounts.dart';
 /// dismissed duty ids persist in SharedPreferences, so it
 /// stays gone on reopen. A pending/rejected banner never
 /// swipes away — the duty still needs action.
-///
-/// [onConfirm] lets the dashboard route the request through
-/// its controller (and refresh); when omitted the banner
-/// calls the repository itself so it works unwired. Either
-/// way a missing status column degrades to a plain
-/// "database update হয়নি" snackbar, never a crash.
 class BazarDutyBanner extends StatefulWidget {
   const BazarDutyBanner({
     super.key,
     required this.duties,
     required this.currentUserId,
     this.onTap,
-    this.onConfirm,
   });
 
   final List<BazarDuty> duties;
   final String? currentUserId;
   final VoidCallback? onTap;
 
-  /// Sends the confirm request for [duty]; returns true on
-  /// success. The dashboard can pass
-  /// `accountsController.requestBazarDutyConfirm` here.
-  final Future<bool> Function(BazarDuty duty, double leftover)? onConfirm;
-
   @override
   State<BazarDutyBanner> createState() => _BazarDutyBannerState();
 }
 
 class _BazarDutyBannerState extends State<BazarDutyBanner> {
-  bool _sending = false;
-
   /// Completed duty ids this phone swiped away.
   final Set<String> _dismissedIds = {};
 
@@ -123,67 +106,6 @@ class _BazarDutyBannerState extends State<BazarDutyBanner> {
     );
   }
 
-  /// Local status after a successful request, until the
-  /// dashboard reloads today's duties with the real one.
-  String? _localStatus;
-  String? _localStatusDutyId;
-
-  String _statusOf(BazarDuty duty) =>
-      _localStatusDutyId == duty.id && _localStatus != null
-      ? _localStatus!
-      : duty.status;
-
-  Future<void> _confirm(BazarDuty duty) async {
-    if (_sending) return;
-    final leftover = await showBazarConfirmDialog(
-      context,
-      bazarAmount: duty.bazarAmount,
-    );
-    if (leftover == null || !mounted) return;
-    setState(() => _sending = true);
-    try {
-      final ok = widget.onConfirm != null
-          ? await widget.onConfirm!(duty, leftover)
-          : await _requestDirectly(duty, leftover);
-      if (!mounted) return;
-      if (ok) {
-        setState(() {
-          _localStatusDutyId = duty.id;
-          _localStatus = BazarDuty.statusConfirmRequested;
-        });
-        showCompactSnackBar(
-          context,
-          message: 'ম্যানেজারকে জানানো হয়েছে — অনুমোদনের অপেক্ষায়',
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _sending = false);
-    }
-  }
-
-  Future<bool> _requestDirectly(BazarDuty duty, double leftover) async {
-    try {
-      await const SupabaseAccountsRepository().requestBazarDutyConfirm(
-        duty.id,
-        leftoverAmount: leftover,
-      );
-      return true;
-    } on AccountsFailure catch (failure) {
-      if (mounted) {
-        showCompactSnackBar(context, message: failure.message);
-      }
-      return false;
-    } catch (error) {
-      if (mounted) {
-        showCompactSnackBar(
-          context,
-          message: friendlyErrorMessage(error, fallback: 'জানানো যায়নি'),
-        );
-      }
-      return false;
-    }
-  }
-
   Widget _statusChip(String status) {
     final (label, fg, bg) = switch (status) {
       BazarDuty.statusConfirmRequested => (
@@ -220,7 +142,7 @@ class _BazarDutyBannerState extends State<BazarDutyBanner> {
   Widget build(BuildContext context) {
     final duties = [
       for (final duty in widget.duties)
-        if (!(_statusOf(duty) == BazarDuty.statusCompleted &&
+        if (!(duty.status == BazarDuty.statusCompleted &&
             _dismissedIds.contains(duty.id)))
           duty,
     ];
@@ -264,8 +186,8 @@ class _BazarDutyBannerState extends State<BazarDutyBanner> {
                   ),
                 ),
                 if (others.length == 1 &&
-                    _statusOf(others.first) != BazarDuty.statusPendingDuty) ...[
-                  _statusChip(_statusOf(others.first)),
+                    others.first.status != BazarDuty.statusPendingDuty) ...[
+                  _statusChip(others.first.status),
                   const SizedBox(width: 4),
                 ],
                 const Icon(Icons.chevron_right, size: 18),
@@ -277,7 +199,7 @@ class _BazarDutyBannerState extends State<BazarDutyBanner> {
       // Once every duty shown here is completed the line is
       // just noise: let it swipe away like the big card.
       final allCompleted = others.every(
-        (d) => _statusOf(d) == BazarDuty.statusCompleted,
+        (d) => d.status == BazarDuty.statusCompleted,
       );
       if (!allCompleted) return line;
       return _swipeAway(
@@ -289,11 +211,8 @@ class _BazarDutyBannerState extends State<BazarDutyBanner> {
     }
 
     final duty = mine.first;
-    final status = _statusOf(duty);
+    final status = duty.status;
     final note = duty.note?.trim();
-    final canConfirm =
-        status == BazarDuty.statusPendingDuty ||
-        status == BazarDuty.statusRejected;
     final card = Material(
       color: Colors.transparent,
       borderRadius: BorderRadius.circular(20),
@@ -396,34 +315,11 @@ class _BazarDutyBannerState extends State<BazarDutyBanner> {
                     ),
                   ),
                   _statusChip(status),
+                  const SizedBox(width: 2),
+                  const Icon(Icons.chevron_right, size: 20),
                 ],
               ),
-              if (canConfirm) ...[
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: _sending ? null : () => _confirm(duty),
-                    icon: _sending
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Icon(Icons.check_circle_outline),
-                    label: const Text('বাজার হয়েছে'),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 50),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                  ),
-                ),
-              ] else if (status == BazarDuty.statusConfirmRequested) ...[
+              if (status == BazarDuty.statusConfirmRequested) ...[
                 const SizedBox(height: 10),
                 const Text(
                   'ম্যানেজারের অনুমোদনের অপেক্ষায় আছে।',
