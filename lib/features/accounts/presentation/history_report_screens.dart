@@ -907,7 +907,7 @@ class _ReportScreenState extends State<ReportScreen> {
                                 '${row.name}, মিল ${formatAmount(row.meals)}, '
                                     'জমা ${formatAmount(row.deposits)}, '
                                     'খরচ ${formatAmount(row.cost)}, '
-                                    'ব্যালান্স ${formatAmount(row.balance)}',
+                                    'ব্যালেন্স ${formatAmount(row.balance)}',
                             ].join('\n');
                             await Clipboard.setData(ClipboardData(text: text));
                             if (context.mounted) {
@@ -1150,7 +1150,7 @@ class _ReportMemberCard extends StatelessWidget {
               (label: 'মোট খরচ', value: '${formatAmount(row.cost)} ৳'),
               (
                 label: settled
-                    ? 'ব্যালান্স'
+                    ? 'ব্যালেন্স'
                     : due
                     ? 'পাবে'
                     : 'দেবে',
@@ -1446,7 +1446,7 @@ Future<Uint8List> renderMonthlyReportPng(
     }
   }
 
-  const headers = ['সদস্য', 'মিল', 'জমা', 'খরচ', 'ব্যালান্স'];
+  const headers = ['সদস্য', 'মিল', 'জমা', 'খরচ', 'ব্যালেন্স'];
   for (var c = 0; c < headers.length; c++) {
     drawText(
       headers[c],

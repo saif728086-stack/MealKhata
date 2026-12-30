@@ -731,7 +731,7 @@ class SupabaseMessRepository implements MessRepository {
       }
       if (missing) {
         throw const MessFailure(
-          'ব্যালান্স ট্রান্সফারের database update বাকি আছে। '
+          'ব্যালেন্স ট্রান্সফারের database update বাকি আছে। '
           'কিছুক্ষণ পরে আবার চেষ্টা করুন।',
         );
       }

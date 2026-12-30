@@ -332,7 +332,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                   ),
                   const SizedBox(height: 20),
                   const Text(
-                    'ব্যালান্স ট্রান্সফার',
+                    'ব্যালেন্স ট্রান্সফার',
                     style: TextStyle(
                       fontSize: 15.5,
                       fontWeight: FontWeight.w700,
@@ -343,7 +343,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                   option(
                     value: true,
                     icon: Icons.swap_horiz_outlined,
-                    title: 'ব্যালান্স ট্রান্সফার করুন',
+                    title: 'ব্যালেন্স ট্রান্সফার করুন',
                     subtitle:
                         'আগের মাসে যার পাবে/দেবে আছে, তা নতুন '
                         'মাসের হিসাবেও থাকবে।',
@@ -352,9 +352,9 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
                   option(
                     value: false,
                     icon: Icons.restart_alt_outlined,
-                    title: 'ব্যালান্স ছাড়া শুরু করুন',
+                    title: 'ব্যালেন্স ছাড়া শুরু করুন',
                     subtitle:
-                        'সবার ব্যালান্স 0 থেকে নতুন মাস শুরু হবে। '
+                        'সবার ব্যালেন্স 0 থেকে নতুন মাস শুরু হবে। '
                         'আগের মাসের হিসাব আগের মতোই থাকবে।',
                   ),
                   const SizedBox(height: 18),
@@ -464,7 +464,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
       context,
       message: ok
           ? (transferBalance
-                ? 'নতুন মাস শুরু হয়েছে, আগের ব্যালান্স ট্রান্সফার হয়েছে।'
+                ? 'নতুন মাস শুরু হয়েছে, আগের ব্যালেন্স ট্রান্সফার হয়েছে।'
                 : 'নতুন মাস শুরু হয়েছে। আগের সদস্যরাই আছে।')
           : (messController.errorMessage ?? 'নতুন মাস শুরু করা যায়নি'),
     );
@@ -573,7 +573,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
             (
               Icons.summarize_outlined,
               'মাসিক রিপোর্ট',
-              'সবার ব্যালান্স একসাথে',
+              'সবার ব্যালেন্স একসাথে',
               () =>
                   Navigator.of(context)
                       .pushNamed(AppRoutes.report, arguments: mess),

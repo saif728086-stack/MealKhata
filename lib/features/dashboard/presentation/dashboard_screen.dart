@@ -941,7 +941,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                           const SizedBox(height: 6),
                           GestureDetector(
                             onTap: () => _showFormula(
-                              'মেস ব্যালান্স = মোট জমা − মোট খরচ',
+                              'মেস ব্যালেন্স = মোট জমা − মোট খরচ',
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -962,7 +962,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                 ),
                                 const SizedBox(height: 2),
                                 const Text(
-                                  'মেস ব্যালান্স',
+                                  'মেস ব্যালেন্স',
                                   style: TextStyle(
                                     fontSize: 11.5,
                                     color: AppColors.textBlack,
@@ -1192,7 +1192,7 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   Widget _myAccountCard() {
     return GestureDetector(
-      onTap: () => _showFormula('আমার ব্যালান্স = আমার জমা − আমার খরচ'),
+      onTap: () => _showFormula('আমার ব্যালেন্স = আমার জমা − আমার খরচ'),
       child: _myAccountCardBody(),
     );
   }
@@ -1238,7 +1238,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   ),
                 ),
                 const Text(
-                  'আমার ব্যালান্স',
+                  'আমার ব্যালেন্স',
                   style: TextStyle(fontSize: 11.5, color: Color(0xFFFFEDD5)),
                 ),
                 const SizedBox(height: 7),
@@ -1733,7 +1733,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         const Text(
-                          'ব্যালান্স',
+                          'ব্যালেন্স',
                           style: TextStyle(
                             fontSize: 10.5,
                             color: AppColors.textBlack,

@@ -45,7 +45,7 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isNull);
 
-    for (final label in ['কুইক অ্যাকশন', 'মেস ব্যালান্স', 'আমার ব্যালান্স']) {
+    for (final label in ['কুইক অ্যাকশন', 'মেস ব্যালেন্স', 'আমার ব্যালেন্স']) {
       final finder = find.text(label);
       expect(finder, findsWidgets, reason: label);
       final bottom = tester.getBottomRight(finder.first).dy;

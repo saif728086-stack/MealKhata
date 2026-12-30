@@ -131,9 +131,9 @@ void main() {
     await tester.tap(find.text('নতুন মাস শুরু করুন'));
     await tester.pumpAndSettle();
 
-    expect(find.text('ব্যালান্স ট্রান্সফার'), findsOneWidget);
-    expect(find.text('ব্যালান্স ট্রান্সফার করুন'), findsOneWidget);
-    expect(find.text('ব্যালান্স ছাড়া শুরু করুন'), findsOneWidget);
+    expect(find.text('ব্যালেন্স ট্রান্সফার'), findsOneWidget);
+    expect(find.text('ব্যালেন্স ট্রান্সফার করুন'), findsOneWidget);
+    expect(find.text('ব্যালেন্স ছাড়া শুরু করুন'), findsOneWidget);
 
     // Default = transfer; confirm with the orange button.
     await tester.tap(find.text('নতুন মাস শুরু করুন').last);

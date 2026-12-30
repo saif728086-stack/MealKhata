@@ -73,7 +73,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('হিসাব আনা যায়নি'), findsOneWidget);
-    expect(find.text('মেস ব্যালান্স'), findsNothing);
+    expect(find.text('মেস ব্যালেন্স'), findsNothing);
     expect(find.text('0৳'), findsNothing);
     expect(find.text('0.00৳'), findsNothing);
 
