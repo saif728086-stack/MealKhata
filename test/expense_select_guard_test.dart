@@ -47,7 +47,8 @@ void main() {
     final button = tester.widget<FilledButton>(
       find.widgetWithText(FilledButton, 'খরচ যুক্ত করুন'),
     );
-    expect(button.onPressed, isNull);
+    // Tappable: tap shows the reason, saves nothing.
+    expect(button.onPressed, isNotNull);
     await tester.ensureVisible(find.text('খরচ যুক্ত করুন'));
     await tester.tap(find.text('খরচ যুক্ত করুন'));
     await tester.pumpAndSettle();

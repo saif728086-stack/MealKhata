@@ -1000,7 +1000,14 @@ class _ReportScreenState extends State<ReportScreen> {
                         child: FilledButton.icon(
                           icon: const Icon(Icons.picture_as_pdf),
                           label: const Text('PDF রিপোর্ট'),
-                          onPressed: () => shareMonthlyPdf(widget.mess, rows),
+                          onPressed: () => shareMonthlyPdf(
+                            widget.mess,
+                            rows,
+                            closedAt: widget
+                                .accountsController
+                                .selectedPeriod
+                                ?.closedAt,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -1398,10 +1405,18 @@ class _ReportMemberCard extends StatelessWidget {
 /// as মলি), so each page is drawn with Flutter's Canvas/TextPainter
 /// — which shapes Hind Siliguri correctly — rendered to a PNG and
 /// embedded into the PDF as a full-page image.
-Future<void> shareMonthlyPdf(Mess mess, List<MemberBalance> rows) async {
+Future<void> shareMonthlyPdf(
+  Mess mess,
+  List<MemberBalance> rows, {
+  DateTime? closedAt,
+}) async {
   final doc = pw.Document();
   for (final pageRows in _reportPages(rows)) {
-    final png = await renderMonthlyReportPng(mess, pageRows);
+    final png = await renderMonthlyReportPng(
+      mess,
+      pageRows,
+      closedAt: closedAt,
+    );
     doc.addPage(
       pw.Page(
         pageFormat: PdfPageFormat.a4,
@@ -1439,8 +1454,9 @@ List<List<MemberBalance>> _reportPages(List<MemberBalance> rows) {
 /// bytes. Exposed for tests so the shaping can be verified.
 Future<Uint8List> renderMonthlyReportPng(
   Mess mess,
-  List<MemberBalance> rows,
-) async {
+  List<MemberBalance> rows, {
+  DateTime? closedAt,
+}) async {
   const pageW = 595.0;
   const pageH = 842.0;
   const scale = 3.0;
@@ -1521,8 +1537,20 @@ Future<Uint8List> renderMonthlyReportPng(
     color: AppColors.primaryDark,
   );
 
+  if (closedAt != null) {
+    drawText(
+      'মাস বন্ধ হয়েছে: ${formatBanglaDateTime(closedAt)}',
+      x: margin,
+      y: 116,
+      width: contentW,
+      fontSize: 13,
+      weight: FontWeight.w600,
+      color: AppColors.textPrimary,
+    );
+  }
+
   // Table.
-  const tableTop = 132.0;
+  final tableTop = closedAt != null ? 148.0 : 132.0;
   const headerH = 36.0;
   const rowH = 34.0;
   const colFractions = [0.24, 0.12, 0.18, 0.18, 0.28];

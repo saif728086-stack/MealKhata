@@ -50,6 +50,7 @@ class PushNotifications {
   static StreamSubscription<AuthState>? _authSub;
   static String? _lastToken;
   static bool _started = false;
+  static bool _saveSuppressed = false;
 
   /// Human-readable last push step, shown on the profile
   /// screen so a silent token failure is visible on-device.
@@ -135,7 +136,10 @@ class PushNotifications {
       _authSub ??= Supabase.instance.client.auth.onAuthStateChange.listen((
         state,
       ) async {
-        if (state.session != null) await ensureTokenSaved();
+        if (state.session != null) {
+          _saveSuppressed = false;
+          await ensureTokenSaved();
+        }
       });
     }
     try {
@@ -192,6 +196,7 @@ class PushNotifications {
 
   /// Fetch + save now (app start, login, profile retry).
   static Future<void> ensureTokenSaved() async {
+    if (_saveSuppressed) return;
     for (var attempt = 0; attempt < 8; attempt++) {
       try {
         // ignore: deprecated_member_use
@@ -279,6 +284,10 @@ class PushNotifications {
   /// verifies the row actually carries it. Returns success.
   static Future<bool> saveToken(String token) async {
     _lastToken = token;
+    if (_saveSuppressed) {
+      await _setStatus('Logout — notification বন্ধ');
+      return false;
+    }
     if (!SupabaseConfig.initialized) {
       await _setStatus('Database তৈরি নয়');
       return false;
@@ -290,6 +299,21 @@ class PushNotifications {
         await _setStatus('Login-এর পর token save হবে');
         return false;
       }
+      // One phone, one account: claim_fcm_token (migration
+      // 00031) also removes this token from any previous
+      // account on this phone, so both accounts' push never
+      // lands here. Falls back to a plain own-profile update
+      // until that migration is live.
+      try {
+        final claimed = await client.rpc(
+          'claim_fcm_token',
+          params: {'p_token': token},
+        );
+        if (claimed == true) {
+          await _setStatus('চালু আছে ✓');
+          return true;
+        }
+      } catch (_) {}
       var updated = await client
           .from('profiles')
           .update({'fcm_token': token})
@@ -311,6 +335,47 @@ class PushNotifications {
       ErrorLog.record(e, s);
       return false;
     }
+  }
+
+  /// Logout: this device must stop receiving the account's
+  /// push. Clear profiles.fcm_token (only if it is this
+  /// device's token, so another logged-in phone keeps its
+  /// push), invalidate the device token, and suppress any
+  /// in-flight token save until the next login. Best effort:
+  /// logout itself must never be blocked by this.
+  static Future<void> clearTokenOnLogout() async {
+    _saveSuppressed = true;
+    String? token = _lastToken;
+    try {
+      // ignore: deprecated_member_use
+      token ??= await FirebaseMessaging.instance.getToken().timeout(
+        const Duration(seconds: 5),
+      );
+    } catch (_) {}
+    try {
+      if (SupabaseConfig.initialized) {
+        final client = Supabase.instance.client;
+        final user = client.auth.currentUser;
+        if (user != null) {
+          var query = client
+              .from('profiles')
+              .update({'fcm_token': null})
+              .eq('id', user.id);
+          if (token != null && token.isNotEmpty) {
+            query = query.eq('fcm_token', token);
+          }
+          await query;
+        }
+      }
+    } catch (e, s) {
+      ErrorLog.record(e, s);
+    }
+    try {
+      // ignore: deprecated_member_use
+      await FirebaseMessaging.instance.deleteToken();
+    } catch (_) {}
+    _lastToken = null;
+    await _setStatus('Logout — notification বন্ধ');
   }
 
   /// Last token seen this run, if any (diagnostics/tests).

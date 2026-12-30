@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' hide AuthUser;
 import '../../../core/avatar_validation.dart';
 import '../../../core/config/supabase_config.dart';
 import '../../../core/network_error.dart';
+import '../../../core/push_notifications.dart';
 import '../domain/auth_repository.dart';
 
 /// Supabase Auth implementation.
@@ -383,6 +384,10 @@ class SupabaseAuthRepository implements AuthRepository {
     if (!SupabaseConfig.isConfigured) {
       return;
     }
+    // Clear this device's push token while still signed in
+    // (RLS needs the session); after logout no notification
+    // for this account may reach this phone.
+    await PushNotifications.clearTokenOnLogout();
     await _client.auth.signOut();
     // Best effort: clear the native Google session too, so the
     // next Google login shows the account picker again instead

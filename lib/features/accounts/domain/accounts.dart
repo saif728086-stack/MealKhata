@@ -199,6 +199,7 @@ class AccountingPeriod {
     required this.startDate,
     this.messId = '',
     this.endDate,
+    this.closedAt,
     this.status = 'open',
   });
 
@@ -208,6 +209,9 @@ class AccountingPeriod {
 
   /// Null while the period is still open.
   final DateTime? endDate;
+
+  /// Exact close moment (date + time), null while open.
+  final DateTime? closedAt;
 
   /// `open` or `closed`.
   final String status;
@@ -223,6 +227,7 @@ class AccountingPeriod {
             DateTime.tryParse(json['start_date'] as String? ?? '') ??
             DateTime.now(),
         endDate: DateTime.tryParse(json['end_date'] as String? ?? ''),
+        closedAt: DateTime.tryParse(json['closed_at'] as String? ?? ''),
         status: json['status'] as String? ?? 'open',
       );
 
@@ -231,6 +236,7 @@ class AccountingPeriod {
     'mess_id': messId,
     'start_date': startDate.toIso8601String(),
     'end_date': endDate?.toIso8601String(),
+    'closed_at': closedAt?.toIso8601String(),
     'status': status,
   };
 }

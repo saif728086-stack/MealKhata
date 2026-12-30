@@ -195,8 +195,9 @@ void main() {
       ),
     );
 
-    // Disabled, but solid orange with white text, reason below.
-    expect(submitButton().onPressed, isNull);
+    // Solid orange with white text, reason below; tap shows
+    // the reason instead of doing nothing.
+    expect(submitButton().onPressed, isNotNull);
     expect(
       submitButton().style?.backgroundColor?.resolve({WidgetState.disabled}),
       AppColors.primary,
@@ -230,7 +231,7 @@ void main() {
           ?.text,
       '',
     );
-    expect(submitButton().onPressed, isNull);
+    expect(submitButton().onPressed, isNotNull);
     expect(find.text('পরিমাণ দিন'), findsWidgets);
 
     // Validation returns as soon as the user types again.

@@ -107,7 +107,7 @@ class SupabaseAccountsRepository implements AccountsRepository {
     try {
       final rows = await _client
           .from('accounting_periods')
-          .select('id, mess_id, start_date, end_date, status')
+          .select('id, mess_id, start_date, end_date, closed_at, status')
           .eq('mess_id', messId)
           .order('start_date', ascending: false);
       return [

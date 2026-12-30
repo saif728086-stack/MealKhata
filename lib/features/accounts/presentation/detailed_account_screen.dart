@@ -123,7 +123,11 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
 
   Future<void> _sharePdf() async {
     final rows = await widget.accountsController.memberBalances(widget.mess.id);
-    await shareMonthlyPdf(widget.mess, rows);
+    await shareMonthlyPdf(
+      widget.mess,
+      rows,
+      closedAt: widget.accountsController.selectedPeriod?.closedAt,
+    );
   }
 
   Future<void> _editAmount(String table, String id, double current) async {

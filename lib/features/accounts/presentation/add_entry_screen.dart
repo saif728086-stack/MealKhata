@@ -179,7 +179,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
       final anyMeal = _meals.entries.any(
         (e) => !_mealLocked(e.key) && e.value.any((v) => v > 0),
       );
-      return anyMeal ? null : 'অন্তত একজনের মিল বসান';
+      return anyMeal ? null : 'অন্তত একজনের মিল বসিয়ে তারপর যোগ করুন';
     }
     // অন্যান্য খরচে কাউকে সিলেক্ট না করলে submit হবে না:
     // খালি share server-এ সবার মধ্যে ভাগ হয়ে যেত।
@@ -408,7 +408,10 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
           setState(() => _mealDuplicateMessage = mealAlreadyMessage);
           showCompactSnackBar(context, message: mealAlreadyMessage);
         } else {
-          showCompactSnackBar(context, message: 'অন্তত একজনের মিল বসান');
+          showCompactSnackBar(
+            context,
+            message: 'অন্তত একজনের মিল বসিয়ে তারপর যোগ করুন',
+          );
         }
         return;
       }
@@ -807,7 +810,16 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
         width: double.infinity,
         height: 62,
         child: FilledButton(
-          onPressed: _disabledReason == null ? _submit : null,
+          onPressed: widget.accountsController.isSaving
+              ? null
+              : () {
+                  final reason = _disabledReason;
+                  if (reason != null) {
+                    showCompactSnackBar(context, message: reason);
+                  } else {
+                    _submit();
+                  }
+                },
           style: FilledButton.styleFrom(
             backgroundColor: AppColors.primary,
             foregroundColor: Colors.white,

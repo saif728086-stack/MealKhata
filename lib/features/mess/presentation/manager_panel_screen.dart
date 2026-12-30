@@ -144,7 +144,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
         ? false
         : await messController.postChatMessage(
             mess.id,
-            _monthCloseSummary(rows),
+            _monthCloseSummary(rows, closedAt: DateTime.now()),
           );
     if (!context.mounted) return;
     showCompactSnackBar(
@@ -159,7 +159,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     await _startMonth(context, transferBalance: transfer);
   }
 
-  String _monthCloseSummary(List<MemberBalance> rows) {
+  String _monthCloseSummary(List<MemberBalance> rows, {DateTime? closedAt}) {
     double total(double Function(MemberBalance row) pick) =>
         rows.fold(0, (sum, row) => sum + pick(row));
     final totalMeals = total((r) => r.meals);
@@ -173,6 +173,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     final lines = <String>[
       '📋 মাস বন্ধ হয়েছে',
       '🏠 ${mess.name}',
+      if (closedAt != null) '🕐 বন্ধ হয়েছে: ${formatBanglaDateTime(closedAt)}',
       '━━━━━━━━━━━━',
       '🍚 মোট মিল: ${formatAmount(totalMeals)}',
       '💰 মোট জমা: ${formatAmount(totalDeposits)} টাকা',
@@ -198,6 +199,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     if (text.length <= 1000) return text;
     final compact = <String>[
       '📋 মাস বন্ধ হয়েছে — ${mess.name}',
+      if (closedAt != null) '🕐 বন্ধ হয়েছে: ${formatBanglaDateTime(closedAt)}',
       '🍚 মোট মিল: ${formatAmount(totalMeals)} | '
           '💰 জমা: ${formatAmount(totalDeposits)} | '
           '🛒 খরচ: ${formatAmount(totalCost)} টাকা',
