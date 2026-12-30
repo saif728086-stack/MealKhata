@@ -42,9 +42,10 @@ void main() {
     final source = File(
       'lib/features/community/presentation/community_screens.dart',
     ).readAsStringSync();
+    final headerStart = source.indexOf('widget.mess.name');
     final header = source.substring(
-      source.indexOf("const Text('মেস চ্যাট')"),
-      source.indexOf('bottomNavigationBar:', source.indexOf('মেস চ্যাট')),
+      headerStart,
+      source.indexOf('bottomNavigationBar:', headerStart),
     );
     expect(header, contains("Key('chat-mute-toggle')"));
     expect(header, contains('Icons.notifications_off_outlined'));

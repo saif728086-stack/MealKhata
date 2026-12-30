@@ -219,7 +219,7 @@ void main() {
     });
   });
 
-  testWidgets('tap on a notification card opens the detail sheet', (
+  testWidgets('tap on a notification card deep-links to its place', (
     tester,
   ) async {
     final repo = MockAccountsRepository()
@@ -238,6 +238,10 @@ void main() {
           mess: const Mess(id: 'm1', name: 'টেস্ট মেস'),
           accountsController: AccountsController(repo),
         ),
+        onGenerateRoute: (settings) => MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => Scaffold(body: Text('route:${settings.name}')),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -247,16 +251,10 @@ void main() {
     expect(find.text('2026-12-28'), findsNothing);
     expect(find.text('জমা'), findsOneWidget);
 
+    // Deposit notification lands on হিসাবের ইতিহাস.
     await tester.tap(find.text('💰 টাকা জমা করা হয়েছে'));
     await tester.pumpAndSettle();
 
-    expect(find.text('ধরন'), findsOneWidget);
-    expect(find.text('কে'), findsOneWidget);
-    expect(find.text('রায়হান'), findsOneWidget);
-    expect(find.text('পরিমাণ'), findsOneWidget);
-    expect(find.text('3000 টাকা'), findsOneWidget);
-    expect(find.text('তারিখ'), findsOneWidget);
-    expect(find.text('28 ডিসেম্বর 2026'), findsOneWidget);
-    expect(find.text('বিবরণ'), findsOneWidget);
+    expect(find.text('route:/history'), findsOneWidget);
   });
 }

@@ -8,7 +8,9 @@ import '../core/app_update.dart';
 import '../core/config/supabase_config.dart';
 import '../core/constants/app_constants.dart';
 import '../core/invite_link.dart';
+import '../core/notification_deep_link.dart';
 import '../core/pending_invite.dart';
+import '../core/push_notifications.dart';
 import '../features/accounts/data/supabase_accounts_repository.dart';
 import '../features/accounts/domain/accounts.dart';
 import '../features/accounts/presentation/accounts_controller.dart';
@@ -85,6 +87,7 @@ class _MilAddaAppState extends State<MilAddaApp> {
       _initialJoinCode = initialRoute.substring('/join/'.length);
     }
     _listenForInviteLinks();
+    PushNotifications.onTap = _handleNotificationTap;
     // Silent update check shortly after launch (real app only,
     // not tests). Shows a dialog only when a newer version exists.
     if (SupabaseConfig.initialized) {
@@ -168,8 +171,50 @@ class _MilAddaAppState extends State<MilAddaApp> {
     }
   }
 
+  /// Push tap deep link: land on the place the notification
+  /// is about (notice/duty/chat/meal request/...).
+  Future<void> _handleNotificationTap(Map<String, dynamic> data) async {
+    final kind = data['kind'] as String? ?? '';
+    final messId = data['mess_id'] as String? ?? '';
+    // Cold start: splash/session may still be settling.
+    for (var attempt = 0; attempt < 20; attempt++) {
+      if (!mounted) return;
+      final navigator = _navigatorKey.currentState;
+      final signedIn =
+          SupabaseConfig.initialized &&
+          Supabase.instance.client.auth.currentSession != null;
+      if (navigator != null && signedIn) {
+        if (_messController.myMesses.isEmpty) {
+          await _messController.loadMyMesses(claim: false);
+        }
+        final messes = _messController.myMesses;
+        if (messes.isEmpty) return;
+        final mess = messes.firstWhere(
+          (m) => m.id == messId,
+          orElse: () => messes.first,
+        );
+        final route = notificationRouteForKind(kind);
+        if (route == AppRoutes.dashboard) {
+          navigator.pushNamedAndRemoveUntil(AppRoutes.dashboard, (_) => false);
+        } else if (route == AppRoutes.notice) {
+          // Notice body starts with its title line.
+          final body = data['body'] as String? ?? '';
+          navigator.pushNamed(
+            route,
+            arguments: (mess, body.split('\n').first.trim()),
+          );
+        } else {
+          navigator.pushNamed(route, arguments: mess);
+        }
+        return;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+  }
+
   @override
   void dispose() {
+    PushNotifications.onTap = null;
     _linkSubscription?.cancel();
     _authController.dispose();
     _messController.dispose();

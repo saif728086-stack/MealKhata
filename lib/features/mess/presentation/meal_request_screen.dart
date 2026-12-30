@@ -85,14 +85,11 @@ class _MealRequestScreenState extends State<MealRequestScreen> {
     );
     if (!mounted) return;
     setState(() => _sending = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          ok
-              ? 'রিকুয়েস্ট পাঠানো হয়েছে। ম্যানেজার অনুমোদন করলেই হিসাব হবে।'
-              : (widget.controller.errorMessage ?? 'রিকুয়েস্ট পাঠানো যায়নি।'),
-        ),
-      ),
+    showCompactSnackBar(
+      context,
+      message: ok
+          ? 'রিকুয়েস্ট পাঠানো হয়েছে। ম্যানেজার অনুমোদন করলেই হিসাব হবে।'
+          : (widget.controller.errorMessage ?? 'রিকুয়েস্ট পাঠানো যায়নি।'),
     );
     if (ok) {
       _noteController.clear();

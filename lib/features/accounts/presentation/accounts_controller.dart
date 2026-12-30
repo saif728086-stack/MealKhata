@@ -126,6 +126,13 @@ class AccountsController extends ChangeNotifier {
   String? _summaryErrorMessage;
   String? _summaryKey;
 
+  /// Load generations: rapid month/tab switching plus the
+  /// live poll can run several loads at once; only the
+  /// newest may write state, so a slow old load can never
+  /// overwrite fresh amounts (zero/stale flash, 2026-12-30).
+  int _summaryGeneration = 0;
+  int _balancesGeneration = 0;
+
   bool get hasLoadedSummary => _hasLoadedSummary;
   String? get summaryErrorMessage => _summaryErrorMessage;
   bool get isLoadingSummary => _isLoading;
@@ -166,34 +173,39 @@ class AccountsController extends ChangeNotifier {
 
   Future<void> loadSummary(String messId) async {
     final key = '${messId}_$_viewKey';
+    final month = _selectedMonth;
+    final periodId = _selectedPeriod?.id;
+    final generation = ++_summaryGeneration;
+    bool current() => generation == _summaryGeneration && _summaryKey == key;
     if (_summaryKey != key) {
       _summaryKey = key;
-      _summary = const DashboardSummary();
-      _hasLoadedSummary = false;
+      // Keep the previous amounts on screen until the new
+      // view lands — resetting to zero flashed 0 everywhere
+      // while switching around (user glitch, 2026-12-30).
       _summaryFromCache = false;
       _summaryErrorMessage = null;
     }
     _isLoading = true;
     notifyListeners();
     try {
-      _summary = await withRetry(
-        () => _repository.summary(
-          messId,
-          _selectedMonth,
-          periodId: _selectedPeriod?.id,
-        ),
+      final loaded = await withRetry(
+        () => _repository.summary(messId, month, periodId: periodId),
         maxAttempts: 2,
         baseDelay: firstLoadBaseDelay,
         attemptTimeout: firstLoadAttemptTimeout,
         lastAttemptTimeout: firstLoadLastAttemptTimeout,
       );
+      if (!current()) return;
+      _summary = loaded;
       _summaryFromCache = false;
       _hasLoadedSummary = true;
       _summaryErrorMessage = null;
       _errorMessage = null;
-      OfflineCache.save('summary_${messId}_$_viewKey', _summary.toJson());
+      OfflineCache.save('summary_$key', _summary.toJson());
     } catch (error) {
-      final cached = await OfflineCache.read('summary_${messId}_$_viewKey');
+      if (!current()) return;
+      final cached = await OfflineCache.read('summary_$key');
+      if (!current()) return;
       if (cached is Map) {
         _summary = DashboardSummary.fromJson(Map<String, dynamic>.from(cached));
         _summaryFromCache = true;
@@ -208,8 +220,10 @@ class AccountsController extends ChangeNotifier {
         _errorMessage = _summaryErrorMessage;
       }
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (generation == _summaryGeneration) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -519,10 +533,14 @@ class AccountsController extends ChangeNotifier {
 
   Future<List<MemberBalance>> memberBalances(String messId) async {
     final key = '${messId}_$_viewKey';
+    final month = _selectedMonth;
+    final periodId = _selectedPeriod?.id;
+    final generation = ++_balancesGeneration;
+    bool current() => generation == _balancesGeneration && _balancesKey == key;
     if (_balancesKey != key) {
       _balancesKey = key;
-      _memberBalances = const [];
-      _hasLoadedBalances = false;
+      // Keep previous balances until the new view lands;
+      // no zero/empty flash while switching.
       _balancesFromCache = false;
       _balancesErrorMessage = null;
     }
@@ -530,26 +548,26 @@ class AccountsController extends ChangeNotifier {
     notifyListeners();
     try {
       final rows = await withRetry(
-        () => _repository.memberBalances(
-          messId,
-          _selectedMonth,
-          periodId: _selectedPeriod?.id,
-        ),
+        () => _repository.memberBalances(messId, month, periodId: periodId),
         maxAttempts: 2,
         baseDelay: firstLoadBaseDelay,
         attemptTimeout: firstLoadAttemptTimeout,
         lastAttemptTimeout: firstLoadLastAttemptTimeout,
       );
-      _memberBalances = rows;
-      _balancesFromCache = false;
-      _hasLoadedBalances = true;
-      _balancesErrorMessage = null;
-      OfflineCache.save('balances_${messId}_$_viewKey', [
-        for (final row in rows) row.toJson(),
-      ]);
+      if (current()) {
+        _memberBalances = rows;
+        _balancesFromCache = false;
+        _hasLoadedBalances = true;
+        _balancesErrorMessage = null;
+        OfflineCache.save('balances_$key', [
+          for (final row in rows) row.toJson(),
+        ]);
+      }
       return rows;
     } catch (error) {
-      final cached = await OfflineCache.read('balances_${messId}_$_viewKey');
+      if (!current()) return _memberBalances;
+      final cached = await OfflineCache.read('balances_$key');
+      if (!current()) return _memberBalances;
       if (cached is List) {
         final rows = [
           for (final v in cached)
@@ -567,8 +585,10 @@ class AccountsController extends ChangeNotifier {
           : friendlyErrorMessage(error);
       rethrow;
     } finally {
-      _isLoadingBalances = false;
-      notifyListeners();
+      if (generation == _balancesGeneration) {
+        _isLoadingBalances = false;
+        notifyListeners();
+      }
     }
   }
 

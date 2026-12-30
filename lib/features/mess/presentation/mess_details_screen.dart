@@ -162,10 +162,9 @@ class _MessDetailsScreenState extends State<MessDetailsScreen> {
                                 ),
                               );
                               if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('লিংক কপি হয়েছে'),
-                                  ),
+                                showCompactSnackBar(
+                                  context,
+                                  message: 'লিংক কপি হয়েছে',
                                 );
                               }
                             },

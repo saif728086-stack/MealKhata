@@ -203,6 +203,7 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
       );
       if (!mounted) return;
       if (ok) {
+        _hiddenIds.remove(key);
         _reload();
       } else {
         setState(() => _hiddenIds.remove(key));
@@ -223,7 +224,7 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
   }
 
   void _snack(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    showCompactSnackBar(context, message: text);
   }
 
   @override
@@ -312,24 +313,9 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
                       ),
                     );
                   }
-                  final raw = snapshot.data ?? const DetailedMonth();
-                  bool visible(String table, String id) =>
-                      !_hiddenIds.contains('$table:$id');
-                  final data = DetailedMonth(
-                    meals: raw.meals,
-                    deposits: [
-                      for (final e in raw.deposits)
-                        if (visible('deposits', e.id)) e,
-                    ],
-                    bazars: [
-                      for (final e in raw.bazars)
-                        if (visible('bazar_entries', e.id)) e,
-                    ],
-                    expenses: [
-                      for (final e in raw.expenses)
-                        if (visible('expenses', e.id)) e,
-                    ],
-                  );
+                  // Deleted rows stay in the list while the
+                  // jelly melt runs (and regrow on undo).
+                  final data = snapshot.data ?? const DetailedMonth();
                   return switch (_tab) {
                     0 => _mealTable(data),
                     1 => _depositList(data),
@@ -762,6 +748,7 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
   }
 
   Widget _card({
+    required String jellyKey,
     required DateTime date,
     required List<Widget> lines,
     required VoidCallback onTap,
@@ -769,69 +756,73 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
     VoidCallback? onDelete,
     VoidCallback? onEye,
   }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.08),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(20),
-        child: InkWell(
+    return JellyDelete(
+      key: ValueKey('jelly-$jellyKey'),
+      gone: _hiddenIds.contains(jellyKey),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        decoration: BoxDecoration(
+          color: Colors.white,
           borderRadius: BorderRadius.circular(20),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _dateCircle(date),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: lines,
+          border: Border.all(color: AppColors.border),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.primary.withValues(alpha: 0.08),
+              blurRadius: 14,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(20),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _dateCircle(date),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: lines,
+                    ),
                   ),
-                ),
-                if (_canEdit || onEye != null)
-                  Column(
-                    children: [
-                      if (_canEdit && onEdit != null)
-                        IconButton(
-                          icon: const Icon(
-                            Icons.edit_outlined,
-                            color: AppColors.primaryDark,
+                  if (_canEdit || onEye != null)
+                    Column(
+                      children: [
+                        if (_canEdit && onEdit != null)
+                          IconButton(
+                            icon: const Icon(
+                              Icons.edit_outlined,
+                              color: AppColors.primaryDark,
+                            ),
+                            onPressed: onEdit,
                           ),
-                          onPressed: onEdit,
-                        ),
-                      if (onEye != null)
-                        IconButton(
-                          icon: const Icon(
-                            Icons.visibility_outlined,
-                            color: AppColors.primaryDark,
+                        if (onEye != null)
+                          IconButton(
+                            icon: const Icon(
+                              Icons.visibility_outlined,
+                              color: AppColors.primaryDark,
+                            ),
+                            onPressed: onEye,
                           ),
-                          onPressed: onEye,
-                        ),
-                      if (_canEdit && onDelete != null)
-                        IconButton(
-                          icon: const Icon(
-                            Icons.delete_outline,
-                            color: AppColors.error,
+                        if (_canEdit && onDelete != null)
+                          IconButton(
+                            icon: const Icon(
+                              Icons.delete_outline,
+                              color: AppColors.error,
+                            ),
+                            onPressed: onDelete,
                           ),
-                          onPressed: onDelete,
-                        ),
-                    ],
-                  ),
-              ],
+                      ],
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -862,6 +853,7 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
       children: [
         for (final entry in data.deposits)
           _card(
+            jellyKey: 'deposits:${entry.id}',
             date: entry.date,
             lines: [
               _line('নাম: ${entry.name}', bold: true),
@@ -909,6 +901,7 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
       children: [
         for (final entry in data.bazars)
           _card(
+            jellyKey: 'bazar_entries:${entry.id}',
             date: entry.date,
             lines: [
               _line('খরচের পরিমাণ: ${formatAmount(entry.amount)}', bold: true),
@@ -957,6 +950,7 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
       children: [
         for (final entry in rows)
           _card(
+            jellyKey: 'expenses:${entry.id}',
             date: entry.date,
             lines: [
               _line('সর্বমোট খরচ: ${formatAmount(entry.amount)}', bold: true),

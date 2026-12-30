@@ -229,17 +229,21 @@ abstract final class AppTheme {
         ),
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: AppColors.textBlack,
+        backgroundColor: AppColors.background,
         contentTextStyle: const TextStyle(
           fontFamily: fontFamily,
-          color: Colors.white,
+          color: AppColors.textBlack,
           fontSize: 14.5,
+          fontWeight: FontWeight.w600,
           height: 1.4,
         ),
         behavior: SnackBarBehavior.floating,
         insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         actionOverflowThreshold: 1.0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: AppColors.primary, width: 1.4),
+        ),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: AppColors.background,

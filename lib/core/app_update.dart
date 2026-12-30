@@ -1,4 +1,7 @@
 import 'dart:async';
+
+import 'widgets/compact_snackbar.dart';
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -16,8 +19,8 @@ import 'widgets/confirm_dialog.dart';
 
 /// Current app version. Keep in sync with pubspec.yaml
 /// (`version: 1.0.3+5`).
-const String appVersion = '1.0.22';
-const int appVersionCode = 24;
+const String appVersion = '1.0.23';
+const int appVersionCode = 25;
 
 const String _versionJsonUrl = 'https://miladda.rayhanabedin.tech/version.json';
 
@@ -113,14 +116,11 @@ Future<void> _checkForAppUpdate(
     info = await _fetchLatest();
   } catch (e) {
     if (manual && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            isNetworkError(e)
-                ? networkErrorMessage
-                : 'আপডেট চেক করা যায়নি। আবার চেষ্টা করুন।',
-          ),
-        ),
+      showCompactSnackBar(
+        context,
+        message: isNetworkError(e)
+            ? networkErrorMessage
+            : 'আপডেট চেক করা যায়নি। আবার চেষ্টা করুন।',
       );
     }
     return;
@@ -128,8 +128,7 @@ Future<void> _checkForAppUpdate(
   if (!context.mounted) return;
   if (info == null || !info.isNewer) {
     if (manual) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('সর্বশেষ version-ই আছে')));
+      showCompactSnackBar(context, message: 'সর্বশেষ version-ই আছে');
     }
     return;
   }
@@ -300,8 +299,7 @@ Future<void> _downloadAndInstall(
   if (!context.mounted) return;
   Navigator.of(context, rootNavigator: true).pop(); // progress dialog
   if (error != null || apkFile == null) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(error ?? 'আপডেট হয়নি')));
+    showCompactSnackBar(context, message: error ?? 'আপডেট হয়নি');
     return;
   }
 
@@ -311,14 +309,12 @@ Future<void> _downloadAndInstall(
   );
   if (!context.mounted) return;
   if (result.type != ResultType.done) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
+    showCompactSnackBar(
+      context,
+      message:
           'Install শুরু করা যায়নি। Phone-এর Settings থেকে '
           'মিল আড্ডা app-কে "অজানা app install" অনুমতি দিয়ে আবার চেষ্টা করুন।',
-        ),
-        duration: Duration(seconds: 6),
-      ),
+      duration: const Duration(seconds: 6),
     );
   }
 }

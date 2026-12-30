@@ -77,10 +77,9 @@ class _MyMessScreenState extends State<MyMessScreen> {
                         final shown = await controller.showLastCachedDetails();
                         if (!context.mounted) return;
                         if (!shown) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('আগের কোনো তথ্য সংরক্ষিত নেই'),
-                            ),
+                          showCompactSnackBar(
+                            context,
+                            message: 'আগের কোনো তথ্য সংরক্ষিত নেই',
                           );
                         }
                       },

@@ -88,8 +88,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
     if (problem != null) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(problem)));
+        showCompactSnackBar(context, message: problem);
       }
       return;
     }
@@ -98,14 +97,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final ok = await authController.uploadAvatar(bytes, extension);
     if (!mounted) return;
     setState(() => _uploading = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          ok
-              ? 'ছবি বসানো হয়েছে'
-              : (authController.errorMessage ?? 'ছবি বসানো যায়নি'),
-        ),
-      ),
+    showCompactSnackBar(
+      context,
+      message: ok
+          ? 'ছবি বসানো হয়েছে'
+          : (authController.errorMessage ?? 'ছবি বসানো যায়নি'),
     );
   }
 
@@ -194,8 +190,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           if (ok) {
                             Navigator.of(sheetContext).pop();
                             messenger.showSnackBar(
-                              const SnackBar(
-                                content: Text('পাসওয়ার্ড বদলানো হয়েছে'),
+                              buildCompactSnackBar(
+                                messenger,
+                                message: 'পাসওয়ার্ড বদলানো হয়েছে',
                               ),
                             );
                           } else {

@@ -1053,14 +1053,11 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
     );
     if (mounted) setState(() => _deciding.remove(request.id));
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            ok
-                ? (approve ? 'অনুমোদন হয়েছে' : 'রিকুয়েস্ট বাতিল হয়েছে')
-                : 'কাজটি হয়নি',
-          ),
-        ),
+      showCompactSnackBar(
+        context,
+        message: ok
+            ? (approve ? 'অনুমোদন হয়েছে' : 'রিকুয়েস্ট বাতিল হয়েছে')
+            : 'কাজটি হয়নি',
       );
     }
   }

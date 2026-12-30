@@ -1,4 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+
+import '../../../core/widgets/compact_snackbar.dart';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../app/theme/app_colors.dart';
@@ -148,10 +151,9 @@ class _BazarDutyBannerState extends State<BazarDutyBanner> {
           _localStatusDutyId = duty.id;
           _localStatus = BazarDuty.statusConfirmRequested;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('ম্যানেজারকে জানানো হয়েছে — অনুমোদনের অপেক্ষায়'),
-          ),
+        showCompactSnackBar(
+          context,
+          message: 'ম্যানেজারকে জানানো হয়েছে — অনুমোদনের অপেক্ষায়',
         );
       }
     } finally {
@@ -168,18 +170,14 @@ class _BazarDutyBannerState extends State<BazarDutyBanner> {
       return true;
     } on AccountsFailure catch (failure) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(failure.message)));
+        showCompactSnackBar(context, message: failure.message);
       }
       return false;
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              friendlyErrorMessage(error, fallback: 'জানানো যায়নি'),
-            ),
-          ),
+        showCompactSnackBar(
+          context,
+          message: friendlyErrorMessage(error, fallback: 'জানানো যায়নি'),
         );
       }
       return false;

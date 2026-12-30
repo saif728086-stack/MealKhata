@@ -11,6 +11,7 @@ import 'package:mealkhata/core/avatar_validation.dart';
 import 'package:mealkhata/core/error_log.dart';
 import 'package:mealkhata/core/retry.dart';
 import 'package:mealkhata/features/accounts/presentation/history_report_screens.dart';
+import 'package:mealkhata/core/widgets/jelly_delete.dart';
 import 'package:mealkhata/features/auth/data/mock_auth_repository.dart';
 import 'package:mealkhata/features/auth/presentation/auth_controller.dart';
 import 'package:mealkhata/features/auth/presentation/auth_header.dart';
@@ -285,13 +286,19 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 400));
-    // Hidden immediately, but not deleted yet; undo restores it.
-    expect(find.text('বাজার — rafi'), findsNothing);
+    // Jelly melt collapses it (still in tree, height ~0),
+    // but not deleted yet; undo regrows it.
+    expect(tester.getSize(find.byType(JellyDelete).first).height, lessThan(2));
     expect(find.text('ফিরিয়ে আনুন'), findsOneWidget);
     expect(repository.addCalls, 0);
     await tester.tap(find.text('ফিরিয়ে আনুন'));
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 900));
     expect(find.text('বাজার — rafi'), findsOneWidget);
+    expect(
+      tester.getSize(find.byType(JellyDelete).first).height,
+      greaterThan(40),
+    );
     expect(repository.addCalls, 0);
   });
   testWidgets('login scenic header + google sign-in button', (tester) async {

@@ -91,7 +91,7 @@ void main() {
         firstLoadAttemptTimeout +
         firstLoadBaseDelay +
         firstLoadLastAttemptTimeout;
-    expect(stage, const Duration(milliseconds: 3800));
+    expect(stage, const Duration(milliseconds: 12300));
   });
 
   testWidgets('hanging claim + mess load reaches error buttons fast', (
@@ -113,18 +113,18 @@ void main() {
     // 700ms attempt + 100ms backoff + 3s last attempt, and
     // the hanging claim must not add anything on top. Before
     // that budget ends there is no false offline error.
-    await tester.pump(const Duration(milliseconds: 1600));
+    await tester.pump(const Duration(milliseconds: 5000));
     await tester.pump();
     expect(find.text('ইন্টারনেট সংযোগ নেই'), findsNothing);
-    await tester.pump(const Duration(milliseconds: 2300));
+    expect(find.text('তথ্য আনা যায়নি'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 7600));
     await tester.pump();
-    expect(find.text('ইন্টারনেট সংযোগ নেই'), findsOneWidget);
+    // A hang/timeout is not "no network": generic title.
+    expect(find.text('তথ্য আনা যায়নি'), findsOneWidget);
     expect(find.text('আবার চেষ্টা করুন'), findsOneWidget);
     expect(find.text('সর্বশেষ ডিটেইলস'), findsOneWidget);
     expect(controller.hasLoadedMesses, isTrue);
     expect(repository.myMessesCalls, 2);
-    // Drain the background claim timeout (4s from start;
-    // stay under the 6s live-refresh tick).
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump();
     // Unmount so the live-refresh timer is disposed.
@@ -153,7 +153,7 @@ void main() {
     );
     await tester.pump();
     // One parallel stage, not three sequential stages.
-    await tester.pump(const Duration(milliseconds: 3900));
+    await tester.pump(const Duration(milliseconds: 12400));
     await tester.pump();
     expect(find.text('হিসাব আনা যায়নি'), findsOneWidget);
     expect(accountsController.summaryErrorMessage, isNotNull);

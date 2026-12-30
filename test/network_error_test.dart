@@ -42,7 +42,7 @@ void main() {
         isNetworkError(Exception('Failed host lookup: example.supabase.co')),
         isTrue,
       );
-      expect(isNetworkError(TimeoutException('slow')), isTrue);
+      expect(isNetworkError(TimeoutException('slow')), isFalse);
       expect(
         isNetworkError(AuthRetryableFetchException(message: 'ClientException')),
         isTrue,

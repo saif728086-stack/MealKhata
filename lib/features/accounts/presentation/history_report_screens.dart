@@ -386,14 +386,18 @@ class _HistoryScreenState extends State<HistoryScreen> {
         entry,
       );
       if (!mounted) return;
-      if (!ok) {
+      if (ok) {
+        // Row is gone on the server; reload so the melted
+        // card leaves the list for good.
+        _hiddenIds.remove(key);
+        setState(
+          () => _future = widget.accountsController.history(widget.mess.id),
+        );
+      } else {
         setState(() => _hiddenIds.remove(key));
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              widget.accountsController.errorMessage ?? 'মোছা যায়নি',
-            ),
-          ),
+        showCompactSnackBar(
+          context,
+          message: widget.accountsController.errorMessage ?? 'মোছা যায়নি',
         );
       }
     });
@@ -670,7 +674,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
     ];
     // A single-kind tab can total its entries (মিল count
     // or ৳); সব mixes units, so it shows the count only.
-    final visibleTotal = visible.fold<double>(
+    final counted = [
+      for (final entry in visible)
+        if (!_hiddenIds.contains('${entry.table}:${entry.id}')) entry,
+    ];
+    final visibleTotal = counted.fold<double>(
       0,
       (sum, entry) => sum + entry.amount,
     );
@@ -694,8 +702,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
               ),
               Text(
                 filter == _HistoryFilter.all
-                    ? '${formatAmount(visible.length)}টি'
-                    : '${formatAmount(visible.length)}টি  •  '
+                    ? '${formatAmount(counted.length)}টি'
+                    : '${formatAmount(counted.length)}টি  •  '
                           'মোট ${formatAmount(visibleTotal)}'
                           '${filter.kind == _EntryKind.meal ? ' মিল' : ' ৳'}',
                 style: const TextStyle(
@@ -734,7 +742,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       ),
                     ],
                   )
-                : ListView.separated(
+                : ListView.builder(
                     physics: const AlwaysScrollableScrollPhysics(),
                     // Per-view scroll position: stepping months
                     // or switching tabs must not inherit the
@@ -750,9 +758,17 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         : null,
                     padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
                     itemCount: visible.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 10),
-                    itemBuilder: (context, index) =>
-                        _entryCard(visible[index], isManager),
+                    itemBuilder: (context, index) {
+                      final entry = visible[index];
+                      return JellyDelete(
+                        key: ValueKey('jelly-${entry.table}:${entry.id}'),
+                        gone: _hiddenIds.contains('${entry.table}:${entry.id}'),
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: _entryCard(entry, isManager),
+                        ),
+                      );
+                    },
                   ),
           ),
         ),
@@ -840,12 +856,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
               ),
             );
           }
-          final entries = (snapshot.data ?? const [])
+          final entries = snapshot.data ?? const <AccountEntry>[];
+          final counted = entries
               .where((e) => !_hiddenIds.contains('${e.table}:${e.id}'))
               .toList();
           return Column(
             children: [
-              _filterTabs(entries),
+              _filterTabs(counted),
               Expanded(
                 child: PageView.builder(
                   controller: _pageController,
@@ -1002,10 +1019,9 @@ class _ReportScreenState extends State<ReportScreen> {
                             ].join('\n');
                             await Clipboard.setData(ClipboardData(text: text));
                             if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('রিপোর্ট কপি হয়েছে'),
-                                ),
+                              showCompactSnackBar(
+                                context,
+                                message: 'রিপোর্ট কপি হয়েছে',
                               );
                             }
                           },

@@ -207,9 +207,12 @@ abstract final class AppRoutes {
             ),
           );
         case notice:
+          final args = settings.arguments;
           return MaterialPageRoute<void>(
             settings: settings,
-            builder: (_) => NoticeScreen(mess: settings.arguments! as Mess),
+            builder: (_) => args is (Mess, String)
+                ? NoticeScreen(mess: args.$1, highlightTitle: args.$2)
+                : NoticeScreen(mess: args! as Mess),
           );
         case notifications:
           return MaterialPageRoute<void>(

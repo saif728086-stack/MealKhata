@@ -339,10 +339,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                           final cachedMess = controller.myMesses.first;
                           await _loadDashboardData(cachedMess.id);
                         } else {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('আগের কোনো তথ্য সংরক্ষিত নেই'),
-                            ),
+                          showCompactSnackBar(
+                            context,
+                            message: 'আগের কোনো তথ্য সংরক্ষিত নেই',
                           );
                         }
                       },
@@ -548,10 +547,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                             final cachedMess = controller.myMesses.first;
                             await _loadDashboardData(cachedMess.id);
                           } else {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('আগের কোনো তথ্য সংরক্ষিত নেই'),
-                              ),
+                            showCompactSnackBar(
+                              context,
+                              message: 'আগের কোনো তথ্য সংরক্ষিত নেই',
                             );
                           }
                         },
@@ -1084,35 +1082,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   /// Dark floating tooltip explaining one summary figure, with the
   /// মিল আড্ডা chevron mini logo.
   void _showFormula(String text) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: const Color(0xFF292524),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-          margin: const EdgeInsets.fromLTRB(16, 0, 16, 18),
-          duration: const Duration(seconds: 4),
-          content: Row(
-            children: [
-              const AppLogo(size: 38),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  text,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 14.5,
-                    height: 1.35,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
+    showCompactSnackBar(context, message: text);
   }
 
   /// Summary figures only render after a successful (or cached)

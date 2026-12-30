@@ -14,7 +14,10 @@ const String networkErrorMessage =
 /// `SocketException` message), so this checks the error text as well
 /// as the type, and works for auth, Postgrest and storage errors.
 bool isNetworkError(Object error) {
-  if (error is TimeoutException) return true;
+  // A timeout alone is not proof the network is gone (slow
+  // server / weak signal): only real connectivity failures
+  // below earn the "ইন্টারনেট সংযোগ নেই" message.
+  if (error is TimeoutException) return false;
   final text = '${error.runtimeType} $error'.toLowerCase();
   const markers = [
     'socketexception',
@@ -39,7 +42,6 @@ bool isNetworkError(Object error) {
     'network request failed',
     'timed out',
     'ইন্টারনেট সংযোগ নেই',
-    'timeoutexception',
   ];
   return markers.any(text.contains);
 }

@@ -362,9 +362,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
     if (_kind == EntryKind.meal && _isMealEdit) {
       final values = _meals[widget.initialMemberId] ?? const [0, 0, 0];
       if (values.every((v) => v == 0)) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('অন্তত একবেলার মিল বসান')));
+        showCompactSnackBar(context, message: 'অন্তত একবেলার মিল বসান');
         return;
       }
       ok = await controller.updateMealEntry(
@@ -410,9 +408,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
           setState(() => _mealDuplicateMessage = mealAlreadyMessage);
           showCompactSnackBar(context, message: mealAlreadyMessage);
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('অন্তত একজনের মিল বসান')),
-          );
+          showCompactSnackBar(context, message: 'অন্তত একজনের মিল বসান');
         }
         return;
       }
@@ -436,14 +432,13 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
         return;
       }
       if (_kind == EntryKind.deposit && _memberId == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('মেম্বারের নাম সিলেক্ট করুন')),
-        );
+        showCompactSnackBar(context, message: 'মেম্বারের নাম সিলেক্ট করুন');
         return;
       }
       if (_kind == EntryKind.expense && _shareIds.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('কমপক্ষে একজন সদস্য সিলেক্ট করুন')),
+        showCompactSnackBar(
+          context,
+          message: 'কমপক্ষে একজন সদস্য সিলেক্ট করুন',
         );
         return;
       }
@@ -643,17 +638,10 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
     ],
   );
 
-  Widget _avatar(MessMember member, {double radius = 22}) => CircleAvatar(
+  Widget _avatar(MessMember member, {double radius = 22}) => UserAvatar(
+    name: member.name,
+    avatarUrl: member.avatarUrl,
     radius: radius,
-    backgroundColor: AppColors.primarySoft,
-    child: Text(
-      (member.name.isEmpty ? 'স' : member.name[0]).toUpperCase(),
-      style: TextStyle(
-        fontSize: radius * 0.75,
-        color: AppColors.primaryDark,
-        fontWeight: FontWeight.w700,
-      ),
-    ),
   );
 
   Future<void> _pickMember(

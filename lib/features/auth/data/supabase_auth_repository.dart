@@ -111,8 +111,51 @@ class SupabaseAuthRepository implements AuthRepository {
     if (!SupabaseConfig.isConfigured) return const Stream.empty();
     return Supabase.instance.client.auth.onAuthStateChange.map((state) {
       final user = state.session?.user;
+      if (user != null) {
+        // Google profile pic becomes the app avatar directly
+        // (browser flow lands here; native syncs below too).
+        final metadata = user.userMetadata ?? const <String, dynamic>{};
+        final picture =
+            metadata['picture'] as String? ?? metadata['avatar_url'] as String?;
+        if (picture != null && picture.contains('googleusercontent')) {
+          _syncGoogleAvatar(user.id, picture);
+        }
+      }
       return user == null ? null : _toAuthUser(user);
     });
+  }
+
+  static String? _syncedGoogleAvatar;
+
+  /// Writes the Google picture to profiles.avatar_url so
+  /// member lists and chat show it everywhere. A custom
+  /// uploaded picture is never overwritten.
+  void _syncGoogleAvatar(String userId, String picture) {
+    final marker = '$userId|$picture';
+    if (_syncedGoogleAvatar == marker) return;
+    _syncedGoogleAvatar = marker;
+    () async {
+      try {
+        final row = await _client
+            .from('profiles')
+            .select('avatar_url')
+            .eq('id', userId)
+            .maybeSingle();
+        final current = row?['avatar_url'] as String?;
+        if (current != null &&
+            current.isNotEmpty &&
+            !current.contains('googleusercontent')) {
+          return;
+        }
+        if (current == picture) return;
+        await _client.from('profiles').upsert({
+          'id': userId,
+          'avatar_url': picture,
+        });
+      } catch (_) {
+        _syncedGoogleAvatar = null;
+      }
+    }();
   }
 
   /// One-time native Google Sign-In setup. The web client ID is
@@ -150,6 +193,11 @@ class SupabaseAuthRepository implements AuthRepository {
         provider: OAuthProvider.google,
         idToken: idToken,
       );
+      final user = _client.auth.currentUser;
+      final photo = account.photoUrl;
+      if (user != null && photo != null && photo.isNotEmpty) {
+        _syncGoogleAvatar(user.id, photo);
+      }
       return;
     } on GoogleSignInException catch (error) {
       if (error.code == GoogleSignInExceptionCode.canceled ||

@@ -253,8 +253,7 @@ class _MessMembersBodyState extends State<MessMembersBody> {
   Future<void> _save() async {
     final name = _nameController.text.trim();
     if (name.isEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('মেম্বারের নাম দিন')));
+      showCompactSnackBar(context, message: 'মেম্বারের নাম দিন');
       return;
     }
     final email = _emailController.text.trim();
@@ -276,14 +275,11 @@ class _MessMembersBodyState extends State<MessMembersBody> {
     );
     if (!mounted) return;
     setState(() => _saving = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          ok
-              ? 'মেম্বার যুক্ত হয়েছে'
-              : (widget.controller.errorMessage ?? 'কাজটি হয়নি'),
-        ),
-      ),
+    showCompactSnackBar(
+      context,
+      message: ok
+          ? 'মেম্বার যুক্ত হয়েছে'
+          : (widget.controller.errorMessage ?? 'কাজটি হয়নি'),
     );
     if (ok) {
       _nameController.clear();
@@ -531,7 +527,7 @@ class _MessMembersBodyState extends State<MessMembersBody> {
 
   void _snack(String text) {
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+      showCompactSnackBar(context, message: text);
     }
   }
 

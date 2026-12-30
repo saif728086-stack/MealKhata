@@ -853,22 +853,21 @@ class SupabaseAccountsRepository implements AccountsRepository {
         ];
       }
 
-      final mealRows = await load(
-        'meal_entries',
-        'id, user_id, entry_date, quantity, breakfast, lunch, dinner',
-      );
-      final depositRows = await load(
-        'deposits',
-        'id, user_id, entry_date, amount, note',
-      );
-      final bazarRows = await load(
-        'bazar_entries',
-        'id, buyer_id, entry_date, amount, note',
-      );
-      final expenseRows = await load(
-        'expenses',
-        'id, entry_date, amount, category',
-      );
+      // Four independent tables: one round-trip wave, not
+      // four sequential waits (screen load speed, 2026-12-30).
+      final loaded = await Future.wait([
+        load(
+          'meal_entries',
+          'id, user_id, entry_date, quantity, breakfast, lunch, dinner',
+        ),
+        load('deposits', 'id, user_id, entry_date, amount, note'),
+        load('bazar_entries', 'id, buyer_id, entry_date, amount, note'),
+        load('expenses', 'id, entry_date, amount, category'),
+      ]);
+      final mealRows = loaded[0];
+      final depositRows = loaded[1];
+      final bazarRows = loaded[2];
+      final expenseRows = loaded[3];
 
       final shareRows = <Map<String, dynamic>>[];
       if (expenseRows.isNotEmpty) {
@@ -1013,10 +1012,12 @@ class SupabaseAccountsRepository implements AccountsRepository {
         }
       }
 
-      await load('meal_entries', 'মিল', 'quantity', 'user_id');
-      await load('bazar_entries', 'বাজার খরচ', 'amount', 'buyer_id');
-      await load('deposits', 'জমা', 'amount', 'user_id');
-      await load('expenses', 'অন্যান্য খরচ', 'amount', 'created_by');
+      await Future.wait([
+        load('meal_entries', 'মিল', 'quantity', 'user_id'),
+        load('bazar_entries', 'বাজার খরচ', 'amount', 'buyer_id'),
+        load('deposits', 'জমা', 'amount', 'user_id'),
+        load('expenses', 'অন্যান্য খরচ', 'amount', 'created_by'),
+      ]);
 
       String? ownerOf(String table, Map<String, dynamic> map) =>
           (table == 'bazar_entries'

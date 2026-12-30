@@ -1,5 +1,6 @@
 import 'dart:ui' show Color;
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -53,6 +54,17 @@ class PushNotifications {
   /// Human-readable last push step, shown on the profile
   /// screen so a silent token failure is visible on-device.
   static String status = 'শুরু হয়নি';
+
+  /// Notification tap (push shade or local): data map with
+  /// kind/mess_id/title/body. The app sets this to deep-link
+  /// to the place the notification is about.
+  static void Function(Map<String, dynamic> data)? onTap;
+
+  static void _handleTap(Map<String, dynamic> data) {
+    try {
+      onTap?.call(data);
+    } catch (_) {}
+  }
 
   static Future<void> _setStatus(String value) async {
     status = value;
@@ -136,6 +148,13 @@ class PushNotifications {
     try {
       FirebaseMessaging.onBackgroundMessage(firebaseBackgroundHandler);
       FirebaseMessaging.onMessage.listen(showLocal);
+      // Shade tap while backgrounded, and cold start from a tap.
+      FirebaseMessaging.onMessageOpenedApp.listen(
+        (message) => _handleTap(message.data),
+      );
+      FirebaseMessaging.instance.getInitialMessage().then((message) {
+        if (message != null) _handleTap(message.data);
+      });
       // ignore: deprecated_member_use
       _tokenSub ??= FirebaseMessaging.instance.onTokenRefresh.listen(saveToken);
     } catch (e, s) {
@@ -199,7 +218,25 @@ class PushNotifications {
     const settings = InitializationSettings(
       android: AndroidInitializationSettings('@drawable/ic_stat_miladda'),
     );
-    await _local.initialize(settings: settings);
+    await _local.initialize(
+      settings: settings,
+      onDidReceiveNotificationResponse: (response) {
+        final payload = response.payload;
+        if (payload == null || payload.isEmpty) return;
+        try {
+          _handleTap(Map<String, dynamic>.from(jsonDecode(payload) as Map));
+        } catch (_) {}
+      },
+    );
+    final launch = await _local.getNotificationAppLaunchDetails();
+    final launchPayload = launch?.notificationResponse?.payload;
+    if (launch?.didNotificationLaunchApp == true &&
+        launchPayload != null &&
+        launchPayload.isNotEmpty) {
+      try {
+        _handleTap(Map<String, dynamic>.from(jsonDecode(launchPayload) as Map));
+      } catch (_) {}
+    }
     await _local
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
@@ -223,6 +260,7 @@ class PushNotifications {
       id: (idSource?.hashCode ?? message.hashCode) & 0x7fffffff,
       title: title ?? 'মিল আড্ডা',
       body: body ?? '',
+      payload: jsonEncode(message.data),
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           _channel.id,
