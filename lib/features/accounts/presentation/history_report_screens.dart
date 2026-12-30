@@ -8,6 +8,7 @@ import 'package:printing/printing.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../core/live_refresh.dart';
 import '../../../core/motion.dart';
 import '../../../core/network_error.dart';
 import '../../../core/utils/amount_format.dart';
@@ -148,11 +149,32 @@ class _HistoryScreenState extends State<HistoryScreen> {
   /// happens after 5 seconds unless undone.
   final Set<String> _hiddenIds = {};
   final Map<String, Timer> _deleteTimers = {};
+  final _live = LiveRefresher();
+  String _signature = '';
 
   @override
   void initState() {
     super.initState();
     _future = widget.accountsController.history(widget.mess.id);
+    _live.start(_refreshSilently);
+  }
+
+  /// Entries added/edited/deleted elsewhere show here without
+  /// refresh; unchanged data never rebuilds. Skipped while a
+  /// delete undo window runs so hidden rows stay hidden.
+  Future<void> _refreshSilently() async {
+    if (_deleteTimers.isNotEmpty) return;
+    final rows = await widget.accountsController.history(widget.mess.id);
+    final signature = rows
+        .map(
+          (e) =>
+              '${e.id}|${e.amount}|${e.date}|${e.memberName}|'
+              '${e.shareNames.join(',')}',
+        )
+        .join(';');
+    if (!mounted || signature == _signature) return;
+    _signature = signature;
+    setState(() => _future = Future.value(rows));
   }
 
   void _reload() {
@@ -331,6 +353,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   @override
   void dispose() {
+    _live.dispose();
     _pageController.dispose();
     // Leaving the screen commits pending deletes immediately.
     for (final timer in _deleteTimers.values) {
@@ -861,11 +884,31 @@ class ReportScreen extends StatefulWidget {
 
 class _ReportScreenState extends State<ReportScreen> {
   late Future<List<MemberBalance>> _future;
+  final _live = LiveRefresher();
+  String _signature = '';
 
   @override
   void initState() {
     super.initState();
     _future = widget.accountsController.memberBalances(widget.mess.id);
+    _live.start(_refreshSilently);
+  }
+
+  @override
+  void dispose() {
+    _live.dispose();
+    super.dispose();
+  }
+
+  /// Balances stay latest while the report is open.
+  Future<void> _refreshSilently() async {
+    final rows = await widget.accountsController.memberBalances(widget.mess.id);
+    final signature = rows
+        .map((r) => '${r.userId}|${r.meals}|${r.deposits}|${r.balance}')
+        .join(';');
+    if (!mounted || signature == _signature) return;
+    _signature = signature;
+    setState(() => _future = Future.value(rows));
   }
 
   @override

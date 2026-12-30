@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/app_update.dart';
+import '../../../core/live_refresh.dart';
 import '../../../core/push_notifications.dart';
 import '../../../core/avatar_validation.dart';
 import '../../../core/widgets/widgets.dart';
@@ -36,6 +37,7 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   bool _uploading = false;
   String _pushStatus = '…';
+  final _live = LiveRefresher();
 
   AuthController get authController => widget.authController;
   Mess? get mess => widget.mess;
@@ -50,6 +52,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
         setState(() => _pushStatus = status);
       }
     });
+    _live.start(() async {
+      if (_uploading) return;
+      await authController.loadAvatarUrl();
+      final status = await PushNotifications.savedStatus();
+      if (mounted && status != _pushStatus) {
+        setState(() => _pushStatus = status);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _live.dispose();
+    super.dispose();
   }
 
   Future<void> _pickPicture() async {

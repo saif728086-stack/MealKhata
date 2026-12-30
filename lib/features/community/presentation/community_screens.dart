@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../core/live_refresh.dart';
 import '../../../core/network_error.dart';
 import '../../../core/push_notifications.dart';
 import '../../../core/utils/amount_format.dart';
@@ -1510,14 +1511,63 @@ class _DutyScreenState extends State<DutyScreen> {
   final Set<String> _hiddenDutyIds = {};
   final Map<String, Timer> _dutyDeleteTimers = {};
 
+  /// Live status: manager অনুমোদন/বাতিল করলে এই screen-এই
+  /// সঙ্গে সঙ্গে বদলাবে, বের হয়ে আবার ঢোকা লাগবে না।
+  /// Realtime primary, 4-second silent poll fallback
+  /// (publication migration না চললেও poll-এ ধরা পড়ে)।
+  RealtimeChannel? _channel;
+  Timer? _pollTimer;
+  bool _refreshing = false;
+
   @override
   void initState() {
     super.initState();
     _load();
+    _subscribeRealtime();
+    _pollTimer = Timer.periodic(
+      const Duration(seconds: 4),
+      (_) => _refreshSilently(),
+    );
+  }
+
+  void _subscribeRealtime() {
+    try {
+      _channel = _db
+          .channel('bazar-duties-${widget.mess.id}')
+          .onPostgresChanges(
+            event: PostgresChangeEvent.all,
+            schema: 'public',
+            table: 'bazar_duties',
+            filter: PostgresChangeFilter(
+              type: PostgresChangeFilterType.eq,
+              column: 'mess_id',
+              value: widget.mess.id,
+            ),
+            callback: (_) => _refreshSilently(),
+          )
+          .subscribe();
+    } catch (_) {
+      // Poll fallback below still keeps the list fresh.
+    }
+  }
+
+  /// Silent reload: no skeleton, no error screen; the
+  /// current list stays until fresh rows land.
+  Future<void> _refreshSilently() async {
+    if (!mounted || _loading || _refreshing || _actingId != null) return;
+    _refreshing = true;
+    try {
+      await _load(silent: true);
+    } finally {
+      _refreshing = false;
+    }
   }
 
   @override
   void dispose() {
+    _pollTimer?.cancel();
+    final channel = _channel;
+    if (channel != null) _db.removeChannel(channel);
     // Leaving the screen commits pending deletes now.
     for (final timer in _dutyDeleteTimers.values) {
       timer.cancel();
@@ -1634,8 +1684,8 @@ class _DutyScreenState extends State<DutyScreen> {
 
   double? _amountOf(dynamic row) => (row['bazar_amount'] as num?)?.toDouble();
 
-  Future<void> _load() async {
-    if (mounted) {
+  Future<void> _load({bool silent = false}) async {
+    if (mounted && !silent) {
       setState(() {
         _loading = true;
         _errorMessage = null;
@@ -1716,10 +1766,13 @@ class _DutyScreenState extends State<DutyScreen> {
           _nameMap = names;
           _confirmSupported = supported;
           _loading = false;
+          _errorMessage = null;
         });
       }
     } catch (error) {
-      if (mounted) {
+      // Silent refresh failure keeps the current list;
+      // the next poll/realtime event retries.
+      if (mounted && !silent) {
         setState(() {
           _loading = false;
           _errorMessage = friendlyErrorMessage(error);
@@ -2319,15 +2372,23 @@ class _NoticeScreenState extends State<NoticeScreen> {
   /// empty-state action cannot open a second dialog or post the
   /// same notice twice.
   bool _adding = false;
+  final _live = LiveRefresher();
 
   @override
   void initState() {
     super.initState();
     _load();
+    _live.start(() => _load(silent: true));
   }
 
-  Future<void> _load() async {
-    if (mounted) {
+  @override
+  void dispose() {
+    _live.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load({bool silent = false}) async {
+    if (mounted && !silent) {
       setState(() {
         _loading = true;
         _errorMessage = null;
@@ -2350,10 +2411,11 @@ class _NoticeScreenState extends State<NoticeScreen> {
         setState(() {
           _rows = rows;
           _loading = false;
+          _errorMessage = null;
         });
       }
     } catch (error) {
-      if (mounted) {
+      if (mounted && !silent) {
         setState(() {
           _loading = false;
           _errorMessage = friendlyErrorMessage(error);
@@ -2861,11 +2923,30 @@ class NotificationsScreen extends StatefulWidget {
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
   late Future<List<MessNotification>> _future;
+  final _live = LiveRefresher();
+  String _signature = '';
 
   @override
   void initState() {
     super.initState();
     _future = widget.accountsController.notifications(widget.mess.id);
+    _live.start(_refreshSilently);
+  }
+
+  @override
+  void dispose() {
+    _live.dispose();
+    super.dispose();
+  }
+
+  /// New notifications appear on the open feed by themselves;
+  /// unchanged data never rebuilds or flashes a skeleton.
+  Future<void> _refreshSilently() async {
+    final rows = await widget.accountsController.notifications(widget.mess.id);
+    final signature = rows.map((r) => '${r.id}|${r.title}|${r.body}').join(';');
+    if (!mounted || signature == _signature) return;
+    _signature = signature;
+    setState(() => _future = Future.value(rows));
   }
 
   /// Icon, footer label, icon colour and circle colour for a

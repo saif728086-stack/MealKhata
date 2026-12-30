@@ -123,9 +123,12 @@ void main() {
     expect(find.text('সর্বশেষ ডিটেইলস'), findsOneWidget);
     expect(controller.hasLoadedMesses, isTrue);
     expect(repository.myMessesCalls, 2);
-    // Drain the background claim timeout.
-    await tester.pump(const Duration(seconds: 3));
+    // Drain the background claim timeout (4s from start;
+    // stay under the 6s live-refresh tick).
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.pump();
+    // Unmount so the live-refresh timer is disposed.
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('summary, balances and members fail in parallel, not serial', (
@@ -159,6 +162,7 @@ void main() {
     expect(accountsRepository.summaryCalls, 2);
     expect(accountsRepository.balancesCalls, 2);
     expect(messRepository.membersCalls, 2);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('disabled entry submit is solid orange, reset form is clean', (

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/live_refresh.dart';
+
 import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../accounts/domain/accounts.dart'
@@ -34,6 +36,7 @@ class ManagerPanelScreen extends StatefulWidget {
 
 class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   final _deciding = <String>{};
+  final _live = LiveRefresher();
 
   // মেস সেটিংস form state, seeded from the mess.
   late final _messNameController = TextEditingController(
@@ -44,6 +47,7 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
 
   @override
   void dispose() {
+    _live.dispose();
     _messNameController.dispose();
     super.dispose();
   }
@@ -60,6 +64,14 @@ class _ManagerPanelScreenState extends State<ManagerPanelScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await messController.loadPendingMealRequests(mess.id);
+      await messController.loadMembers(mess.id);
+      await _loadPeriodState();
+    });
+    // Pending requests, members and period state stay latest;
+    // settings form text is never touched.
+    _live.start(() async {
+      if (_deciding.isNotEmpty || _periodBusy || _settingsBusy) return;
       await messController.loadPendingMealRequests(mess.id);
       await messController.loadMembers(mess.id);
       await _loadPeriodState();

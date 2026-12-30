@@ -5,6 +5,7 @@ import '../../../app/theme/app_colors.dart';
 import '../../../core/utils/amount_format.dart';
 import '../../../core/utils/bangla_date.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../../core/live_refresh.dart';
 import '../../../core/motion.dart';
 import '../../mess/domain/mess.dart';
 import '../../mess/presentation/mess_controller.dart';
@@ -105,6 +106,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
   AutovalidateMode _autovalidateMode = AutovalidateMode.onUserInteraction;
 
   bool get _isMealEdit => widget.editMealEntryId != null;
+  final _live = LiveRefresher();
 
   /// The member being edited is not locked even though their
   /// meal for the date already exists — that is the point.
@@ -134,6 +136,13 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       widget.messController.loadMembers(widget.mess.id);
       _loadAlreadyMeals();
+    });
+    // Member list + already-taken meal locks stay latest;
+    // typed form values are never touched.
+    _live.start(() async {
+      if (widget.accountsController.isSaving) return;
+      await widget.messController.loadMembers(widget.mess.id);
+      await _loadAlreadyMeals();
     });
   }
 
@@ -187,6 +196,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
 
   @override
   void dispose() {
+    _live.dispose();
     _amountController.dispose();
     _noteController.dispose();
     _expenseNoteController.dispose();

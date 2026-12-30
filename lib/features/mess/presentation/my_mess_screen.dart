@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/live_refresh.dart';
+
 import '../../../app/theme/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../core/widgets/widgets.dart';
@@ -23,12 +25,22 @@ class MyMessScreen extends StatefulWidget {
 }
 
 class _MyMessScreenState extends State<MyMessScreen> {
+  final _live = LiveRefresher();
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       widget.controller.loadMyMesses();
     });
+    // Join approval appears without re-entering.
+    _live.start(() => widget.controller.loadMyMesses(claim: false));
+  }
+
+  @override
+  void dispose() {
+    _live.dispose();
+    super.dispose();
   }
 
   @override

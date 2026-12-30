@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes/app_routes.dart';
@@ -6,6 +8,7 @@ import '../../../core/constants/app_spacing.dart';
 import '../../../core/utils/amount_format.dart';
 import '../../../core/utils/bangla_date.dart';
 import '../../../core/app_update.dart';
+import '../../../core/live_refresh.dart';
 import '../../../core/motion.dart';
 import '../../../core/unread_counts.dart';
 import '../../../core/widgets/widgets.dart';
@@ -47,6 +50,10 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen>
     with WidgetsBindingObserver {
   bool _refreshing = false;
+
+  /// Latest data always: summary, balances, members, duty
+  /// banner and badges refresh silently while home is open.
+  final _live = LiveRefresher();
   final ScrollController _scrollController = ScrollController();
   String? _lastMessId;
 
@@ -76,7 +83,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   int _unreadChat = 0;
   int _unreadNotifications = 0;
 
-  Future<void> _refreshAll() async {
+  Future<void> _refreshAll({bool silent = false}) async {
     if (_refreshing) return;
     _refreshing = true;
     try {
@@ -89,7 +96,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           // Decoration only.
         }
       }();
-      await widget.messController.loadMyMesses();
+      await widget.messController.loadMyMesses(claim: !silent);
       final messes = widget.messController.myMesses;
       if (messes.isNotEmpty) {
         await _loadDashboardData(messes.first.id);
@@ -139,6 +146,7 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   @override
   void dispose() {
+    _live.dispose();
     WidgetsBinding.instance.removeObserver(this);
     widget.messController.removeListener(_onMessChanged);
     _scrollController.dispose();
@@ -231,6 +239,10 @@ class _DashboardScreenState extends State<DashboardScreen>
     WidgetsBinding.instance.addObserver(this);
     widget.messController.addListener(_onMessChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _refreshAll());
+    _live.start(
+      () => _refreshAll(silent: true),
+      interval: const Duration(seconds: 6),
+    );
   }
 
   void _reloadMess() => widget.messController.loadMyMesses();

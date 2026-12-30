@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/live_refresh.dart';
+
 import '../../../app/theme/app_colors.dart';
 import '../../../core/utils/amount_format.dart';
 import '../../../core/utils/bangla_date.dart';
@@ -31,15 +33,21 @@ class _MealRequestScreenState extends State<MealRequestScreen> {
   bool _sending = false;
   final _noteController = TextEditingController();
   List<MealRequest> _mine = const [];
+  final _live = LiveRefresher();
 
   @override
   void initState() {
     super.initState();
     _loadMine();
+    // Manager decision shows here without re-entering.
+    _live.start(() async {
+      if (!_sending) await _loadMine();
+    });
   }
 
   @override
   void dispose() {
+    _live.dispose();
     _noteController.dispose();
     super.dispose();
   }

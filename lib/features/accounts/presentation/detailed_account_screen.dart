@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../core/live_refresh.dart';
 import '../../../core/network_error.dart';
 import '../../../core/utils/amount_format.dart';
 import '../../../core/utils/bangla_date.dart';
@@ -49,9 +50,12 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
   /// Entries hidden while their undo window runs (table:id).
   final Set<String> _hiddenIds = {};
   final Map<String, Timer> _deleteTimers = {};
+  final _live = LiveRefresher();
+  String _signature = '';
 
   @override
   void dispose() {
+    _live.dispose();
     for (final timer in _deleteTimers.values) {
       timer.cancel();
     }
@@ -85,6 +89,24 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       widget.messController.loadMembers(widget.mess.id);
     });
+    _live.start(_refreshSilently);
+  }
+
+  /// Entries/members changed elsewhere appear here without
+  /// refresh; skipped during a delete undo window.
+  Future<void> _refreshSilently() async {
+    if (_deleteTimers.isNotEmpty) return;
+    final month = await widget.accountsController.detailedMonth(widget.mess.id);
+    await widget.messController.loadMembers(widget.mess.id);
+    final signature = [
+      for (final e in month.meals) 'm${e.id}|${e.quantity}',
+      for (final e in month.deposits) 'd${e.id}|${e.amount}',
+      for (final e in month.bazars) 'b${e.id}|${e.amount}',
+      for (final e in month.expenses) 'x${e.id}|${e.amount}',
+    ].join(';');
+    if (!mounted || signature == _signature) return;
+    _signature = signature;
+    setState(() => _future = Future.value(month));
   }
 
   void _reload() {

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../core/live_refresh.dart';
 import '../../../core/motion.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../accounts/presentation/accounts_controller.dart';
@@ -173,6 +174,7 @@ class _MessMembersBodyState extends State<MessMembersBody> {
   bool _emailEdited = false;
   bool _nameTouched = false;
   final Set<String> _permissionBusy = {};
+  final _live = LiveRefresher();
   final Set<String> _pendingBusy = {};
   final String _fallbackSlug = 'member${1000 + Random().nextInt(9000)}';
 
@@ -214,10 +216,22 @@ class _MessMembersBodyState extends State<MessMembersBody> {
         widget.controller.loadPendingMembers(widget.mess.id);
       }
     });
+    // Latest members/pending/permission while open; the
+    // add form's typed text is never touched.
+    _live.start(() async {
+      if (_saving || _permissionBusy.isNotEmpty || _pendingBusy.isNotEmpty) {
+        return;
+      }
+      await widget.controller.loadMembers(widget.mess.id);
+      if (widget.mess.myRole == MessRole.manager) {
+        await widget.controller.loadPendingMembers(widget.mess.id);
+      }
+    });
   }
 
   @override
   void dispose() {
+    _live.dispose();
     _nameController.dispose();
     _emailController.dispose();
     super.dispose();
