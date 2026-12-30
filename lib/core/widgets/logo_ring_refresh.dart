@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_colors.dart';
@@ -29,21 +30,53 @@ class LogoRingRefreshIndicator extends StatefulWidget {
 }
 
 class _LogoRingRefreshIndicatorState extends State<LogoRingRefreshIndicator>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   static const double _threshold = 72;
+
+  /// Content shift while refreshing: badge (56) + gaps.
+  static const double _maxShift = 68;
 
   late final AnimationController _spin = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 900),
   );
 
-  double _pull = 0;
+  /// Smooths the raw pull value. Overscroll deltas arrive
+  /// unevenly (big, small, big), and feeding them straight
+  /// into the badge position/scale made the badge jump and
+  /// shake. The display value eases toward the target every
+  /// frame instead, so motion is steady.
+  late final Ticker _smoother = createTicker(_onSmoothTick);
+
+  double _targetPull = 0;
+  double _displayPull = 0;
   bool _refreshing = false;
 
   @override
   void dispose() {
     _spin.dispose();
+    _smoother.dispose();
     super.dispose();
+  }
+
+  void _onSmoothTick(Duration _) {
+    final diff = _targetPull - _displayPull;
+    if (diff.abs() < 0.4) {
+      if (_displayPull != _targetPull) {
+        setState(() => _displayPull = _targetPull);
+      }
+      _smoother.stop();
+      if (_targetPull == 0) _spin.stop();
+      return;
+    }
+    setState(() => _displayPull += diff * 0.32);
+  }
+
+  void _setTargetPull(double value) {
+    final next = value.clamp(0.0, _threshold * 1.6);
+    if (next == _targetPull) return;
+    _targetPull = next;
+    if (!_smoother.isActive) _smoother.start();
   }
 
   bool _onNotification(ScrollNotification notification) {
@@ -54,88 +87,86 @@ class _LogoRingRefreshIndicatorState extends State<LogoRingRefreshIndicator>
       if (notification.overscroll < 0 &&
           notification.metrics.pixels <=
               notification.metrics.minScrollExtent + 1) {
-        _setPull(_pull - notification.overscroll);
+        _setTargetPull(_targetPull - notification.overscroll);
       }
     } else if (notification is ScrollUpdateNotification) {
       final metrics = notification.metrics;
       if (metrics.pixels < metrics.minScrollExtent) {
-        _setPull(metrics.minScrollExtent - metrics.pixels);
-      } else if (_pull > 0 && metrics.pixels > metrics.minScrollExtent + 4) {
-        _setPull(0);
+        _setTargetPull(metrics.minScrollExtent - metrics.pixels);
+      } else if (_targetPull > 0 &&
+          metrics.pixels > metrics.minScrollExtent + 4) {
+        _setTargetPull(0);
       }
     } else if (notification is ScrollEndNotification) {
-      if (_pull >= _threshold) {
+      if (_targetPull >= _threshold) {
         _startRefresh();
-      } else if (_pull > 0) {
-        _setPull(0);
+      } else if (_targetPull > 0) {
+        _setTargetPull(0);
       }
     }
     return false;
   }
 
-  void _setPull(double value) {
-    final next = value.clamp(0.0, _threshold * 1.6);
-    if (next == _pull) return;
-    setState(() => _pull = next);
-  }
-
   Future<void> _startRefresh() async {
-    setState(() {
-      _refreshing = true;
-      _pull = _threshold;
-    });
+    setState(() => _refreshing = true);
+    _setTargetPull(_threshold);
     _spin.repeat();
     try {
       await widget.onRefresh();
     } finally {
-      _spin.stop();
       if (mounted) {
-        setState(() {
-          _refreshing = false;
-          _pull = 0;
-        });
+        setState(() => _refreshing = false);
+        _setTargetPull(0);
+      } else {
+        _spin.stop();
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final progress = (_pull / _threshold).clamp(0.0, 1.0);
-    final show = _pull > 2 || _refreshing;
+    final progress = (_displayPull / _threshold).clamp(0.0, 1.0);
+    final show = _displayPull > 2 || _refreshing;
+    final shift = (_displayPull * _maxShift / _threshold).clamp(0.0, _maxShift);
     return Stack(
+      clipBehavior: Clip.hardEdge,
       children: [
-        // bKash-style: the whole content (month row and
-        // everything below it) moves down with the pull,
+        // bKash-style: content moves down with the pull,
         // leaving the top gap for the logo badge, then
-        // slides back up when refreshing finishes.
-        AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
-          curve: Curves.easeOut,
-          transform: Matrix4.translationValues(
-            0,
-            _refreshing ? 68 : (_pull * 0.6).clamp(0.0, 72.0),
-            0,
-          ),
-          child: NotificationListener<ScrollNotification>(
-            onNotification: _onNotification,
-            child: widget.child,
+        // slides back up when refreshing finishes. The
+        // shift uses the smoothed pull, never raw deltas.
+        ClipRect(
+          child: Transform.translate(
+            offset: Offset(0, shift),
+            child: RepaintBoundary(
+              child: ScrollConfiguration(
+                // No Android overscroll stretch/glow on top
+                // of our own indicator.
+                behavior: ScrollConfiguration.of(context)
+                    .copyWith(overscroll: false),
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: _onNotification,
+                  child: widget.child,
+                ),
+              ),
+            ),
           ),
         ),
         if (show)
           Positioned(
+            // Fixed spot, fixed size: the badge itself never
+            // moves or rescales while loading, only the ring
+            // spins. That is what keeps it from jumping.
             top: 8,
             left: 0,
             right: 0,
             child: IgnorePointer(
               child: Center(
                 child: Opacity(
-                  opacity: progress.clamp(0.0, 1.0),
-                  child: Transform.scale(
-                    scale: 0.7 + progress * 0.3,
-                    child: _LogoRingBadge(
-                      progress: _refreshing ? null : progress,
-                      spin: _spin,
-                    ),
+                  opacity: progress,
+                  child: _LogoRingBadge(
+                    progress: _refreshing ? null : progress,
+                    spin: _spin,
                   ),
                 ),
               ),
@@ -145,6 +176,10 @@ class _LogoRingRefreshIndicatorState extends State<LogoRingRefreshIndicator>
     );
   }
 }
+
+/// Decoded once: decoding inside build gave the image a
+/// new identity every frame, so it re-decoded and flickered.
+final _logoBytes = base64Decode(logoSymbolPngBase64);
 
 /// White circle, logo fitted whole inside (never cut),
 /// gradient ring drawn around it.
@@ -179,8 +214,9 @@ class _LogoRingBadge extends StatelessWidget {
             // ends stay inside the circle.
             padding: const EdgeInsets.symmetric(horizontal: 10),
             child: Image.memory(
-              base64Decode(logoSymbolPngBase64),
+              _logoBytes,
               fit: BoxFit.contain,
+              gaplessPlayback: true,
             ),
           ),
           AnimatedBuilder(
