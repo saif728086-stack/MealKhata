@@ -305,8 +305,155 @@ class _DashboardScreenState extends State<DashboardScreen>
           final mess = controller.myMesses.isEmpty
               ? null
               : controller.myMesses.first;
-          return RefreshIndicator(
-            color: AppColors.primary,
+
+          if (mess != null) {
+            // Header + month row stay fixed; pull-to-refresh
+            // moves only the content below the month row,
+            // logo ring in the gap (Rayhan, 2026-12-30).
+            return Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: Column(
+                    children: [
+                      _header(name, mess),
+                      if (controller.isOfflineCached ||
+                          widget.accountsController.isShowingCached) ...[
+                        const SizedBox(height: 12),
+                        const OfflineBanner(),
+                      ],
+                      const SizedBox(height: 12),
+                      if (mess.myRole == MessRole.manager &&
+                          controller.pendingMembers.isNotEmpty) ...[
+                        Material(
+                          color: AppColors.primarySoft,
+                          borderRadius: BorderRadius.circular(20),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(20),
+                            onTap: () =>
+                                _pushAndRefresh(AppRoutes.messDetails, mess),
+                            child: Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.person_add_alt_1_outlined,
+                                    color: AppColors.primaryDark,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      'যোগ দেওয়ার অনুরোধ '
+                                      '(${controller.pendingMembers.length}) — '
+                                      'অনুমোদন করুন',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.textBlack,
+                                      ),
+                                    ),
+                                  ),
+                                  const Icon(Icons.chevron_right),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      if (mess.myRole == MessRole.manager &&
+                          controller.pendingMealRequests.isNotEmpty) ...[
+                        Material(
+                          color: AppColors.primarySoft,
+                          borderRadius: BorderRadius.circular(20),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(20),
+                            onTap: () =>
+                                _pushAndRefresh(AppRoutes.managerPanel, mess),
+                            child: Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.restaurant_outlined,
+                                    color: AppColors.primaryDark,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      'মিল রিকুয়েস্ট '
+                                      '(${controller.pendingMealRequests.length}) — '
+                                      'অনুমোদন করুন',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.textBlack,
+                                      ),
+                                    ),
+                                  ),
+                                  const Icon(Icons.chevron_right),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      if (widget
+                          .accountsController
+                          .todayBazarDuties
+                          .isNotEmpty) ...[
+                        BazarDutyBanner(
+                          duties: widget.accountsController.todayBazarDuties,
+                          currentUserId: widget.authController.currentUser?.id,
+                          onTap: () => _pushAndRefresh(AppRoutes.duty, mess),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      _monthRow(mess),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: LogoRingRefreshIndicator(
+                    onRefresh: _refreshAll,
+                    child: ListView(
+                      controller: _scrollController,
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      scrollCacheExtent: const ScrollCacheExtent.pixels(1200),
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                      children: [
+                        const Text(
+                          'কুইক অ্যাকশন',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textBlack,
+                            height: 1.2,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        _quickActions(mess),
+                        const SizedBox(height: 14),
+                        _summarySection(mess),
+                        const SizedBox(height: 14),
+                        _memberCards(mess),
+                        if (controller.errorMessage != null) ...[
+                          const SizedBox(height: AppSpacing.lg),
+                          MessErrorBanner(message: controller.errorMessage!),
+                          const SizedBox(height: AppSpacing.md),
+                          AppSecondaryButton(
+                            label: 'আবার চেষ্টা করুন',
+                            icon: Icons.refresh,
+                            onPressed: _refreshAll,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            );
+          }
+          return LogoRingRefreshIndicator(
             onRefresh: _refreshAll,
             child: ListView(
               controller: _scrollController,

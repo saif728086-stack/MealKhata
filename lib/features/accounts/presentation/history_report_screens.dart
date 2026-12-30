@@ -716,8 +716,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ),
         ),
         Expanded(
-          child: RefreshIndicator(
-            color: AppColors.primary,
+          child: LogoRingRefreshIndicator(
             onRefresh: () async {
               final f = widget.accountsController.history(widget.mess.id);
               setState(() => _future = f);
@@ -970,8 +969,7 @@ class _ReportScreenState extends State<ReportScreen> {
           return Column(
             children: [
               Expanded(
-                child: RefreshIndicator(
-                  color: AppColors.primary,
+                child: LogoRingRefreshIndicator(
                   onRefresh: () async {
                     final f = widget.accountsController.memberBalances(
                       widget.mess.id,

@@ -2987,8 +2987,7 @@ class _NoticeScreenState extends State<NoticeScreen> {
                 ),
               ),
             )
-          : RefreshIndicator(
-              color: AppColors.primaryDark,
+          : LogoRingRefreshIndicator(
               onRefresh: _load,
               child: ListView.builder(
                 key: const PageStorageKey('notice'),
@@ -3173,8 +3172,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               ),
             );
           }
-          return RefreshIndicator(
-            color: AppColors.primary,
+          return LogoRingRefreshIndicator(
             onRefresh: () async {
               final f = widget.accountsController.notifications(widget.mess.id);
               setState(() => _future = f);

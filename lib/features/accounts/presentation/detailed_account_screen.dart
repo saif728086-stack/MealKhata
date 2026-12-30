@@ -661,54 +661,59 @@ class _DetailedAccountScreenState extends State<DetailedAccountScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                cell(head('তারিখ'), header: true),
-                cell(head('সর্বমোট মিল'), header: true),
-                for (final id in memberIds)
-                  cell(
-                    head(members[id]!.isEmpty ? 'সদস্য' : members[id]!),
-                    header: true,
-                  ),
-              ],
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  cell(head('তারিখ'), header: true),
+                  cell(head('সর্বমোট মিল'), header: true),
+                  for (final id in memberIds)
+                    cell(
+                      head(members[id]!.isEmpty ? 'সদস্য' : members[id]!),
+                      header: true,
+                    ),
+                ],
+              ),
             ),
             for (final date in sortedDates)
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  cell(
-                    Text(
-                      formatBanglaDayMonth(date),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontWeight: FontWeight.w800),
-                    ),
-                  ),
-                  cell(
-                    mealCell(
-                      MealDayEntry(
-                        id: '',
-                        userId: '',
-                        name: '',
-                        date: date,
-                        breakfast: data.meals
-                            .where((m) => _sameDay(m.date, date))
-                            .fold(0, (s, m) => s + m.breakfast),
-                        lunch: data.meals
-                            .where((m) => _sameDay(m.date, date))
-                            .fold(0, (s, m) => s + m.lunch),
-                        dinner: data.meals
-                            .where((m) => _sameDay(m.date, date))
-                            .fold(0, (s, m) => s + m.dinner),
-                        quantity: data.meals
-                            .where((m) => _sameDay(m.date, date))
-                            .fold(0, (s, m) => s + m.total),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    cell(
+                      Text(
+                        formatBanglaDayMonth(date),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontWeight: FontWeight.w800),
                       ),
-                      date,
                     ),
-                  ),
-                  for (final id in memberIds)
-                    cell(mealCell(entryFor(date, id), date, memberId: id)),
-                ],
+                    cell(
+                      mealCell(
+                        MealDayEntry(
+                          id: '',
+                          userId: '',
+                          name: '',
+                          date: date,
+                          breakfast: data.meals
+                              .where((m) => _sameDay(m.date, date))
+                              .fold(0, (s, m) => s + m.breakfast),
+                          lunch: data.meals
+                              .where((m) => _sameDay(m.date, date))
+                              .fold(0, (s, m) => s + m.lunch),
+                          dinner: data.meals
+                              .where((m) => _sameDay(m.date, date))
+                              .fold(0, (s, m) => s + m.dinner),
+                          quantity: data.meals
+                              .where((m) => _sameDay(m.date, date))
+                              .fold(0, (s, m) => s + m.total),
+                        ),
+                        date,
+                      ),
+                    ),
+                    for (final id in memberIds)
+                      cell(mealCell(entryFor(date, id), date, memberId: id)),
+                  ],
+                ),
               ),
           ],
         ),

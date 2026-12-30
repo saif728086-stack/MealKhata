@@ -45,7 +45,8 @@ void main() {
     );
     await tester.tap(find.text('সংরক্ষণ করুন'));
     await tester.pump();
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(LogoRingLoading), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
     await tester.tap(find.byType(FilledButton), warnIfMissed: false);
     await tester.pump();
     expect(taps, 1);
@@ -65,7 +66,8 @@ void main() {
       ),
     );
 
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(LogoRingLoading), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.text('সংরক্ষণ করুন'), findsNothing);
   });
 
@@ -115,12 +117,13 @@ void main() {
     expect(find.text('সদস্য যোগ করুন'), findsOneWidget);
   });
 
-  testWidgets('loading indicator shows spinner and message', (tester) async {
+  testWidgets('loading indicator shows logo ring and message', (tester) async {
     await tester.pumpWidget(
       wrap(const AppLoadingIndicator(message: 'লোড হচ্ছে...')),
     );
 
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(LogoRingLoading), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.text('লোড হচ্ছে...'), findsOneWidget);
   });
 

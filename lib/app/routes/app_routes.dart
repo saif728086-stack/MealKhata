@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/config/supabase_config.dart';
+import '../../core/widgets/logo_ring_refresh.dart';
 
 import '../../features/auth/presentation/auth_controller.dart';
 import '../../features/auth/presentation/forgot_password_screen.dart';
@@ -312,7 +313,7 @@ class _InviteGateState extends State<_InviteGate> {
   Widget build(BuildContext context) {
     final signedIn = _signedIn;
     if (signedIn == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(body: Center(child: LogoRingLoading()));
     }
     if (!signedIn) return LoginScreen(controller: widget.authController);
     return JoinMessScreen(

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'logo_ring_refresh.dart';
 import 'pressable_scale.dart';
 
 /// Secondary outlined button for less important actions.
@@ -44,11 +45,7 @@ class _AppSecondaryButtonState extends State<AppSecondaryButton> {
       child: OutlinedButton(
         onPressed: loading || widget.onPressed == null ? null : _handle,
         child: loading
-            ? const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2.2),
-              )
+            ? const LogoRingLoading(size: 22)
             : Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mealkhata/core/widgets/logo_ring_refresh.dart';
 import 'package:mealkhata/app/app.dart';
 import 'package:mealkhata/core/utils/validators.dart';
 import 'package:mealkhata/features/auth/data/mock_auth_repository.dart';
@@ -193,7 +194,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'লগইন করুন'));
     await tester.pump();
 
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(LogoRingLoading), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();

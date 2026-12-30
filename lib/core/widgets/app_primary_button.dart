@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'logo_ring_refresh.dart';
 import 'pressable_scale.dart';
 
 /// Main orange action button used across Mil Adda.
@@ -48,14 +49,7 @@ class _AppPrimaryButtonState extends State<AppPrimaryButton> {
       child: FilledButton(
         onPressed: loading || widget.onPressed == null ? null : _handle,
         child: loading
-            ? const SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.4,
-                  color: Colors.white,
-                ),
-              )
+            ? const LogoRingLoading(size: 24)
             : Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [

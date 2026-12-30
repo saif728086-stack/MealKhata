@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/theme/app_colors.dart';
+import 'logo_ring_refresh.dart';
 import '../constants/app_spacing.dart';
 
 /// Centered loading spinner with an optional Bengali message.
@@ -15,7 +15,7 @@ class AppLoadingIndicator extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const CircularProgressIndicator(color: AppColors.primary),
+          const LogoRingLoading(),
           if (message != null) ...[
             const SizedBox(height: AppSpacing.lg),
             Text(
