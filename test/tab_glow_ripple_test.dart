@@ -62,15 +62,37 @@ void main() {
       closeTo(tabRect.center.dx, 0.6),
       reason: 'glow pill must rest centred on the selected tab',
     );
-    // Pill sits inside its slot with the 3px inset each side.
-    expect(pillRect.width, closeTo(tabRect.width - 6, 0.6));
-    expect(pillRect.left, closeTo(tabRect.left + 3, 0.6));
+    // Pill sits inside its slot with the 1px inset each side
+    // (widened 2026-12-31 so নোটিফিকেশন fits inside it).
+    expect(pillRect.width, closeTo(tabRect.width - 2, 0.6));
+    expect(pillRect.left, closeTo(tabRect.left + 1, 0.6));
+  }
+
+  /// The selected label must lie fully inside the orange
+  /// pill — নোটিফিকেশন used to spill past both edges and
+  /// its white ends vanished on the cream bar.
+  void expectLabelInsidePill(WidgetTester tester, String label) {
+    final pillRect = tester.getRect(
+      find.byKey(const ValueKey('nav-glow-pill')),
+    );
+    final labelRect = tester.getRect(find.text(label).last);
+    expect(
+      labelRect.left,
+      greaterThanOrEqualTo(pillRect.left),
+      reason: '$label left edge inside pill',
+    );
+    expect(
+      labelRect.right,
+      lessThanOrEqualTo(pillRect.right),
+      reason: '$label right edge inside pill',
+    );
   }
 
   testWidgets('tab tap has no white ripple; glow pill rests '
       'centred on each selected tab', (tester) async {
     await pumpDashboard(tester);
     expectPillCentredOn(tester, Icons.home_rounded);
+    expectLabelInsidePill(tester, 'হোম');
     // Every tab InkWell: splash/highlight/hover/focus all
     // transparent, so a tap shows no white shadow/ripple.
     for (final icon in [
@@ -90,19 +112,23 @@ void main() {
     await tester.tap(find.byIcon(Icons.help_outline));
     await tester.pumpAndSettle();
     expectPillCentredOn(tester, Icons.help_outline);
+    expectLabelInsidePill(tester, 'সাহায্য');
     expect(find.text('সাহায্য'), findsWidgets);
 
     await tester.tap(find.byIcon(Icons.person_outline));
     await tester.pumpAndSettle();
     expectPillCentredOn(tester, Icons.person_outline);
+    expectLabelInsidePill(tester, 'প্রোফাইল');
 
     await tester.tap(find.byIcon(Icons.notifications_none));
     await tester.pumpAndSettle();
     expectPillCentredOn(tester, Icons.notifications_none);
+    expectLabelInsidePill(tester, 'নোটিফিকেশন');
 
     await tester.tap(find.byIcon(Icons.history).last);
     await tester.pumpAndSettle();
     expectPillCentredOn(tester, Icons.history);
+    expectLabelInsidePill(tester, 'ইতিহাস');
     expect(tester.takeException(), isNull);
   });
 

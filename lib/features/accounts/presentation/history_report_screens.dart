@@ -158,7 +158,25 @@ class _HistoryScreenState extends State<HistoryScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _future = widget.accountsController.history(widget.mess.id);
+    _trackSignature(_future);
     _live.start(_refreshSilently);
+  }
+
+  String _signatureOf(List<AccountEntry> rows) => rows
+      .map(
+        (e) =>
+            '${e.id}|${e.amount}|${e.date}|${e.memberName}|'
+            '${e.shareNames.join(',')}',
+      )
+      .join(';');
+
+  /// Remember what a load returned, so the first silent
+  /// tick does not treat unchanged data as new and reload
+  /// (that reload unmounted the pager — see _schedulePageSync).
+  void _trackSignature(Future<List<AccountEntry>> future) {
+    future.then((rows) {
+      if (mounted) _signature = _signatureOf(rows);
+    }, onError: (_) {});
   }
 
   /// Entries added/edited/deleted elsewhere show here without
@@ -167,13 +185,7 @@ class _HistoryScreenState extends State<HistoryScreen>
   Future<void> _refreshSilently() async {
     if (_deleteTimers.isNotEmpty) return;
     final rows = await widget.accountsController.history(widget.mess.id);
-    final signature = rows
-        .map(
-          (e) =>
-              '${e.id}|${e.amount}|${e.date}|${e.memberName}|'
-              '${e.shareNames.join(',')}',
-        )
-        .join(';');
+    final signature = _signatureOf(rows);
     if (!mounted || signature == _signature) return;
     _signature = signature;
     setState(() => _future = Future.value(rows));
@@ -182,6 +194,33 @@ class _HistoryScreenState extends State<HistoryScreen>
   void _reload() {
     setState(() {
       _future = widget.accountsController.history(widget.mess.id);
+    });
+    _trackSignature(_future);
+  }
+
+  bool _pageSyncScheduled = false;
+
+  /// Chip/page sync guard (Rayhan, 2026-12-31): a reload
+  /// (silent live refresh, month step, pull refresh) swaps
+  /// the body for the skeleton, unmounting the PageView;
+  /// when it remounts it starts at page 0 (সব) while
+  /// [_filter] still holds the tapped category, so the
+  /// orange chip said মিল over the সব হিসাব mixed list.
+  /// After every data build, if the pager is idle on a
+  /// different page than the selected chip, jump it back —
+  /// never while a swipe/chip animation is running, so
+  /// gestures are never fought.
+  void _schedulePageSync() {
+    if (_pageSyncScheduled) return;
+    _pageSyncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _pageSyncScheduled = false;
+      if (!mounted || !_pageController.hasClients) return;
+      final position = _pageController.position;
+      if (position.isScrollingNotifier.value) return;
+      final page = _pageController.page;
+      if (page == null || page.round() == _filter.index) return;
+      _pageController.jumpToPage(_filter.index);
     });
   }
 
@@ -474,6 +513,11 @@ class _HistoryScreenState extends State<HistoryScreen>
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () {
+          if (_filter == filter) return;
+          // Select at once; onPageChanged only confirms it.
+          // Waiting for the page animation left the chip on
+          // the old category while the page already moved.
+          setState(() => _filter = filter);
           if (animationsDisabled(context)) {
             _pageController.jumpToPage(filter.index);
           } else {
@@ -749,6 +793,7 @@ class _HistoryScreenState extends State<HistoryScreen>
             onRefresh: () async {
               final f = widget.accountsController.history(widget.mess.id);
               setState(() => _future = f);
+              _trackSignature(f);
               await f;
             },
             child: visible.isEmpty
@@ -885,6 +930,7 @@ class _HistoryScreenState extends State<HistoryScreen>
             );
           }
           final entries = snapshot.data ?? const <AccountEntry>[];
+          _schedulePageSync();
           final counted = entries
               .where((e) => !_hiddenIds.contains('${e.table}:${e.id}'))
               .toList();
@@ -893,6 +939,14 @@ class _HistoryScreenState extends State<HistoryScreen>
               _filterTabs(counted),
               Expanded(
                 child: PageView.builder(
+                  // Reloads (live refresh, month step) swap the
+                  // body for the skeleton and unmount this
+                  // PageView; without a storage key it remounted
+                  // at page 0 (সব) while the selected chip stayed
+                  // on e.g. মিল — chip and page out of sync
+                  // (Rayhan, 2026-12-31). The key lets keepPage
+                  // restore the selected category page.
+                  key: const PageStorageKey('history-filter-pages'),
                   controller: _pageController,
                   itemCount: _HistoryFilter.values.length,
                   onPageChanged: (index) =>

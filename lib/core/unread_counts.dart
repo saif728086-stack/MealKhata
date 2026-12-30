@@ -56,6 +56,12 @@ abstract final class UnreadCounts {
     return times.where((t) => t.isAfter(lastSeen)).length;
   }
 
-  /// Badge text: the real count, capped so the pill stays small.
-  static String badgeLabel(int count) => count > 99 ? '99+' : '$count';
+  /// Badge text: the real count, capped so the round badge
+  /// stays compact. Chat caps at 9+ (Rayhan, 2026-12-31).
+  static String badgeLabel(int count, {bool capAtNine = false}) =>
+      capAtNine && count > 9
+      ? '9+'
+      : count > 99
+      ? '99+'
+      : '$count';
 }

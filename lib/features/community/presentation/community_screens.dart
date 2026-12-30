@@ -2141,6 +2141,20 @@ class _DutyScreenState extends State<DutyScreen> with WidgetsBindingObserver {
                     _confirmSupported &&
                     isManager &&
                     status == BazarDuty.statusConfirmRequested;
+                // Phone-less assignee has no phone to tap
+                // বাজার হয়েছে, so the duty would sit pending
+                // forever: the manager completes it directly
+                // (same leftover-amount flow).
+                final assigneeOffline = widget.messController.members.any(
+                  (m) => m.id == row['user_id'] && m.isOffline,
+                );
+                final canCompleteOffline =
+                    _confirmSupported &&
+                    isManager &&
+                    assigneeOffline &&
+                    dutyDue &&
+                    (status == BazarDuty.statusPendingDuty ||
+                        status == BazarDuty.statusRejected);
                 return JellyDelete(
                   key: ValueKey('jelly-duty-${row['id']}'),
                   gone: _hiddenDutyIds.contains(row['id']),
@@ -2355,6 +2369,81 @@ class _DutyScreenState extends State<DutyScreen> with WidgetsBindingObserver {
                                       ),
                                     ),
                                   ],
+                                ),
+                              ] else if (canCompleteOffline) ...[
+                                const SizedBox(height: 10),
+                                const Text(
+                                  'ফোন ছাড়া সদস্য — নিজে জানাতে পারবেন না। '
+                                  'বাজার হয়ে থাকলে ম্যানেজার সম্পন্ন করুন।',
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textBlack,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: FilledButton.icon(
+                                    onPressed: busy
+                                        ? null
+                                        : () async {
+                                            final leftover =
+                                                await showBazarConfirmDialog(
+                                                  context,
+                                                  bazarAmount:
+                                                      (row['bazar_amount']
+                                                              as num?)
+                                                          ?.toDouble(),
+                                                  title: 'বাজার সম্পন্ন করবেন?',
+                                                  message:
+                                                      'ফোন ছাড়া সদস্যের হয়ে '
+                                                      'ডিউটি সম্পন্ন ধরা হবে।',
+                                                  confirmLabel: 'সম্পন্ন করুন',
+                                                );
+                                            if (leftover == null || !mounted) {
+                                              return;
+                                            }
+                                            final net =
+                                                (amount ?? 0) - leftover;
+                                            await _act(
+                                              row,
+                                              () => _accounts
+                                                  .completeOfflineBazarDuty(
+                                                    row['id'] as String,
+                                                    leftoverAmount: leftover,
+                                                  ),
+                                              amount != null && amount > 0
+                                                  ? 'সম্পন্ন হয়েছে — '
+                                                        '${formatAmount(net)} '
+                                                        'টাকা বাজার খরচে যোগ হয়েছে'
+                                                  : 'ডিউটি সম্পন্ন হয়েছে',
+                                              confirmTitle:
+                                                  'বাজার সম্পন্ন করবেন?',
+                                              confirmLabel: 'সম্পন্ন করুন',
+                                              skipConfirm: true,
+                                            );
+                                          },
+                                    icon: acting
+                                        ? const SizedBox(
+                                            width: 18,
+                                            height: 18,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2.2,
+                                              color: Colors.white,
+                                            ),
+                                          )
+                                        : const Icon(
+                                            Icons.check_circle_outline,
+                                          ),
+                                    label: const Text('বাজার সম্পন্ন করুন'),
+                                    style: FilledButton.styleFrom(
+                                      minimumSize: const Size(0, 50),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ] else if (canRequest) ...[
                                 const SizedBox(height: 12),
@@ -3188,7 +3277,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               ),
             );
           }
-          final rows = snapshot.data ?? const [];
+          // Chat messages never appear in the notification
+          // feed list (Rayhan, 2026-12-31): chat has its own
+          // screen and badge; the push still arrives. Rows
+          // stay in the DB (badge counting reads them through
+          // a separate path), just not in this list.
+          final rows = [
+            for (final row in snapshot.data ?? const <MessNotification>[])
+              if (row.kind != 'chat_message' && row.type != 'chat_message') row,
+          ];
           if (rows.isEmpty) {
             return const Center(
               child: Padding(
@@ -3220,11 +3317,22 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 final (icon, kindLabel, iconColor, iconBackground) = _styleFor(
                   row,
                 );
+                // নতুন মাস শুরু stands out from the feed
+                // (Rayhan, 2026-12-31): warm highlighted card,
+                // orange border and a নতুন মাস badge, instead
+                // of looking like every other card.
+                final isNewMonth = row.kind == 'month_started';
                 return Container(
+                  key: isNewMonth
+                      ? const ValueKey('notification-month-started')
+                      : null,
                   margin: const EdgeInsets.only(bottom: 12),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: isNewMonth ? AppColors.primarySoft : Colors.white,
                     borderRadius: BorderRadius.circular(20),
+                    border: isNewMonth
+                        ? Border.all(color: AppColors.primary, width: 1.5)
+                        : null,
                     boxShadow: const [
                       BoxShadow(
                         color: Color(0x0F292524),
@@ -3250,7 +3358,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                   width: 46,
                                   height: 46,
                                   decoration: BoxDecoration(
-                                    color: iconBackground,
+                                    // White disc on the highlighted
+                                    // নতুন মাস card; its usual soft
+                                    // orange would vanish into it.
+                                    color: isNewMonth
+                                        ? Colors.white
+                                        : iconBackground,
                                     shape: BoxShape.circle,
                                   ),
                                   alignment: Alignment.center,
@@ -3262,14 +3375,45 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      Text(
-                                        row.title,
-                                        style: const TextStyle(
-                                          fontSize: 15.5,
-                                          fontWeight: FontWeight.w700,
-                                          color: AppColors.textBlack,
-                                          height: 1.35,
-                                        ),
+                                      Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              row.title,
+                                              style: const TextStyle(
+                                                fontSize: 15.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: AppColors.textBlack,
+                                                height: 1.35,
+                                              ),
+                                            ),
+                                          ),
+                                          if (isNewMonth) ...[
+                                            const SizedBox(width: 8),
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 9,
+                                                    vertical: 3,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: AppColors.primary,
+                                                borderRadius:
+                                                    BorderRadius.circular(999),
+                                              ),
+                                              child: const Text(
+                                                'নতুন মাস',
+                                                style: TextStyle(
+                                                  fontSize: 11.5,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: Colors.white,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ],
                                       ),
                                       if (row.body.isNotEmpty &&
                                           row.body != row.title) ...[

@@ -3,6 +3,7 @@ library;
 
 export 'app_card.dart';
 export 'compact_snackbar.dart';
+export 'count_badge.dart';
 export 'confirm_dialog.dart';
 export 'app_loading_indicator.dart';
 export 'app_logo.dart';

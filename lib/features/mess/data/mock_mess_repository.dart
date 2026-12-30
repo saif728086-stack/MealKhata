@@ -107,7 +107,23 @@ class MockMessRepository implements MessRepository {
     String userId,
     bool canAdd,
   ) async {
+    final error = failure;
+    if (error != null) throw error;
     canAddByUser[userId] = canAdd;
+    for (var i = 0; i < memberList.length; i++) {
+      final m = memberList[i];
+      if (m.id == userId) {
+        memberList[i] = MessMember(
+          id: m.id,
+          name: m.name,
+          role: m.role,
+          canAdd: canAdd,
+          avatarUrl: m.avatarUrl,
+          isOffline: m.isOffline,
+          email: m.email,
+        );
+      }
+    }
   }
 
   @override

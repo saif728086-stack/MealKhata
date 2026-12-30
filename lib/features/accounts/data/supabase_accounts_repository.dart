@@ -789,6 +789,62 @@ class SupabaseAccountsRepository implements AccountsRepository {
       });
 
   @override
+  Future<void> completeOfflineBazarDuty(
+    String dutyId, {
+    double? leftoverAmount,
+  }) => _guardDutyAction(dutyId, () async {
+    const notAllowed =
+        'ফোন ছাড়া সদস্যের ডিউটি সম্পন্ন করা যায়নি। '
+        'শুধু ম্যানেজার পারবেন, আর database update '
+        '(migration 00034) চালু থাকতে হবে।';
+    if (leftoverAmount != null && leftoverAmount > 0) {
+      try {
+        await _client
+            .from('bazar_duties')
+            .update({'leftover_amount': leftoverAmount})
+            .eq('id', dutyId);
+      } catch (error) {
+        if (_isMissingColumn(error, 'leftover_amount')) {
+          throw const AccountsFailure(
+            'বেঁচে যাওয়া টাকার সুবিধা এখনো চালু হয়নি। '
+            'database update লাগবে।',
+          );
+        }
+        throw _map(error);
+      }
+    }
+    Map<String, dynamic>? duty;
+    try {
+      duty = await _fetchDuty(dutyId);
+    } catch (error) {
+      if (_isMissingDutyStatusColumn(error)) {
+        throw const AccountsFailure(bazarDutyConfirmMissingMessage);
+      }
+      throw _map(error);
+    }
+    if (duty == null) throw const AccountsFailure(notAllowed);
+    final status = (duty['status'] as String?) ?? BazarDuty.statusPendingDuty;
+    // Already completed: its entry was added then; never twice.
+    if (status == BazarDuty.statusCompleted) return;
+    final updated = await _transitionBazarDuty(
+      dutyId,
+      fromStatuses: const [
+        BazarDuty.statusPendingDuty,
+        BazarDuty.statusRejected,
+        BazarDuty.statusConfirmRequested,
+      ],
+      toStatus: BazarDuty.statusCompleted,
+      notAllowedMessage: notAllowed,
+    );
+    if (updated == null) {
+      final now = await _fetchDuty(dutyId).catchError((_) => null);
+      if (now?['status'] == BazarDuty.statusCompleted) return;
+      throw const AccountsFailure(notAllowed);
+    }
+    await _ensureDutyBazarEntry(updated);
+  });
+
+  @override
   Future<void> updateEntryAmount(String table, String id, double amount) async {
     try {
       await _client.from(table).update({'amount': amount}).eq('id', id);
@@ -1513,6 +1569,37 @@ class MockAccountsRepository implements AccountsRepository {
                 status: approve
                     ? BazarDuty.statusCompleted
                     : BazarDuty.statusRejected,
+              )
+            : duty,
+    ];
+  }
+
+  final List<String> bazarDutyOfflineCompletions = [];
+
+  @override
+  Future<void> completeOfflineBazarDuty(
+    String dutyId, {
+    double? leftoverAmount,
+  }) async {
+    bazarDutyOfflineCompletions.add(dutyId);
+    for (final duty in bazarDutyRows) {
+      if (duty.id == dutyId &&
+          duty.hasAmount &&
+          !duty.isCompleted &&
+          !bazarDutyEntriesAdded.any((e) => e.$1 == dutyId)) {
+        final net = (duty.bazarAmount! - (leftoverAmount ?? 0)).clamp(
+          0,
+          double.infinity,
+        );
+        bazarDutyEntriesAdded.add((dutyId, duty.userId, net.toDouble()));
+      }
+    }
+    bazarDutyRows = [
+      for (final duty in bazarDutyRows)
+        duty.id == dutyId
+            ? duty.copyWith(
+                status: BazarDuty.statusCompleted,
+                leftoverAmount: leftoverAmount,
               )
             : duty,
     ];

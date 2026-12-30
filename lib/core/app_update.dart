@@ -19,8 +19,8 @@ import 'widgets/confirm_dialog.dart';
 
 /// Current app version. Keep in sync with pubspec.yaml
 /// (`version: 1.0.3+5`).
-const String appVersion = '1.0.29';
-const int appVersionCode = 31;
+const String appVersion = '1.0.31';
+const int appVersionCode = 33;
 
 const String _versionJsonUrl = 'https://miladda.rayhanabedin.tech/version.json';
 
@@ -50,6 +50,16 @@ class AppUpdateInfo {
       versionCode > appVersionCode ||
       (versionCode == appVersionCode &&
           compareVersions(version, appVersion) > 0);
+}
+
+/// Only our own hosts may supply an update APK, even if
+/// version.json were ever tampered with.
+bool isTrustedApkUrl(String url) {
+  final uri = Uri.tryParse(url);
+  if (uri == null || uri.scheme != 'https') return false;
+  if (uri.host == 'miladda.rayhanabedin.tech') return true;
+  return uri.host == 'github.com' &&
+      uri.path.startsWith('/saif728086-stack/MealKhata/releases/download/');
 }
 
 /// Compares dotted version strings: 1 if [a] > [b], -1 if
@@ -86,7 +96,7 @@ Future<AppUpdateInfo?> _fetchLatest() async {
   final decoded = jsonDecode(utf8.decode(response.bodyBytes));
   if (decoded is! Map<String, dynamic>) return null;
   final info = AppUpdateInfo.fromJson(decoded);
-  return info.apkUrl.isEmpty ? null : info;
+  return isTrustedApkUrl(info.apkUrl) ? info : null;
 }
 
 /// Checks for a newer version. Automatic checks fail silently

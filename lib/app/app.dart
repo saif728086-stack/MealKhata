@@ -195,17 +195,20 @@ class _MilAddaAppState extends State<MilAddaApp> {
           orElse: () => messes.first,
         );
         final route = notificationRouteForKind(kind);
-        if (route == AppRoutes.dashboard) {
-          navigator.pushNamedAndRemoveUntil(AppRoutes.dashboard, (_) => false);
-        } else if (route == AppRoutes.notice) {
+        // Dashboard underneath the target, always: on cold
+        // start the stack is just the splash, and pushing
+        // e.g. /duty onto it made back land on a spent
+        // splash that never moved on (Rayhan, 2026-12-31).
+        if (route == AppRoutes.notice) {
           // Notice body starts with its title line.
           final body = data['body'] as String? ?? '';
-          navigator.pushNamed(
+          openNotificationDestination(
+            navigator,
             route,
             arguments: (mess, body.split('\n').first.trim()),
           );
         } else {
-          navigator.pushNamed(route, arguments: mess);
+          openNotificationDestination(navigator, route, arguments: mess);
         }
         return;
       }

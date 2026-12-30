@@ -184,14 +184,20 @@ class _DashboardScreenState extends State<DashboardScreen>
         await UnreadCounts.markNotificationsSeen(messId);
       }
       if (!mounted) return;
+      // Own rows never badge (sender excluded by actor_id).
+      // If my id is not known yet (session still restoring),
+      // count nothing rather than badge my own messages;
+      // the next silent refresh recounts with the id known.
       setState(() {
-        _unreadChat = UnreadCounts.countNewerThan(
-          rows
-              .where((r) => r.kind == 'chat_message' && r.actorId != myId)
-              .map((r) => r.createdAt),
-          chatSeen,
-        );
-        _unreadNotifications = _tab == 3
+        _unreadChat = myId == null
+            ? 0
+            : UnreadCounts.countNewerThan(
+                rows
+                    .where((r) => r.kind == 'chat_message' && r.actorId != myId)
+                    .map((r) => r.createdAt),
+                chatSeen,
+              );
+        _unreadNotifications = _tab == 3 || myId == null
             ? 0
             : UnreadCounts.countNewerThan(
                 rows
@@ -877,28 +883,9 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   /// Numeric badge (never a bare dot); hidden at zero.
-  Widget _countBadge(int count) {
-    if (count <= 0) return const SizedBox.shrink();
-    return Container(
-      constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-      decoration: BoxDecoration(
-        color: AppColors.error,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: Colors.white, width: 1.5),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        UnreadCounts.badgeLabel(count),
-        style: const TextStyle(
-          fontSize: 10.5,
-          fontWeight: FontWeight.w800,
-          color: Colors.white,
-          height: 1.1,
-        ),
-      ),
-    );
-  }
+  /// Small round circle, chat capped at 9+.
+  Widget _countBadge(int count, {bool capAtNine = false}) =>
+      CountBadge(count: count, capAtNine: capAtNine);
 
   /// Header chat entry, spelled out so nobody has to guess
   /// the bubble: icon + চ্যাট label + unread count, cream and
@@ -915,6 +902,12 @@ class _DashboardScreenState extends State<DashboardScreen>
                 await UnreadCounts.markChatSeen(mess.id);
                 if (mounted) setState(() => _unreadChat = 0);
                 await _pushAndRefresh(AppRoutes.chat, mess);
+                // Everything seen in chat stays read: re-mark
+                // after returning (the chat screen's dispose
+                // write can land after the refresh recount,
+                // which brought the badge back).
+                await UnreadCounts.markChatSeen(mess.id);
+                if (mounted) setState(() => _unreadChat = 0);
               },
         child: Container(
           height: _headerButtonSize,
@@ -942,7 +935,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               ),
               if (_unreadChat > 0) ...[
                 const SizedBox(width: 6),
-                _countBadge(_unreadChat),
+                _countBadge(_unreadChat, capAtNine: true),
               ],
             ],
           ),
@@ -2330,8 +2323,15 @@ class _DashboardScreenState extends State<DashboardScreen>
                         const Duration(milliseconds: 380),
                       ),
                       curve: Curves.easeOutCubic,
-                      left: _tab * slot + 3,
-                      width: slot - 6,
+                      // 1px inset (was 3): the longest label
+                      // নোটিফিকেশন is wider than a slot-6 pill,
+                      // so its white ends spilled onto the cream
+                      // bar and looked cut off (Rayhan,
+                      // 2026-12-31). A slot-2 pill plus the
+                      // label padding below keeps every label
+                      // fully inside the glow.
+                      left: _tab * slot + 1,
+                      width: slot - 2,
                       top: 2,
                       bottom: 2,
                       child: DecoratedBox(
@@ -2418,8 +2418,12 @@ class _DashboardScreenState extends State<DashboardScreen>
                     ],
                   ),
                   const SizedBox(height: 2),
+                  // 5px each side: label box is slot-10, the
+                  // pill slot-2, so even a scaled-down label
+                  // keeps 4px of orange on both sides and
+                  // never crosses the pill edge.
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    padding: const EdgeInsets.symmetric(horizontal: 5),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(

@@ -735,6 +735,18 @@ abstract interface class AccountsRepository {
   /// against the [BazarDuty.entryNote] marker, so a double-tap
   /// or an already-completed duty never adds it twice).
   Future<void> decideBazarDutyConfirm(String dutyId, {required bool approve});
+
+  /// Manager: complete a phone-less (offline) member's duty
+  /// directly (`pending_duty`/`rejected` -> `completed`).
+  /// The assignee has no phone to tap `বাজার হয়েছে`, so the
+  /// request step can never happen; the manager confirms on
+  /// their behalf, with the same leftover-amount flow and
+  /// the same once-only bazar entry as an approval. Needs
+  /// migration 00034 live; before that it fails plainly.
+  Future<void> completeOfflineBazarDuty(
+    String dutyId, {
+    double? leftoverAmount,
+  });
 }
 
 class AccountsFailure implements Exception {

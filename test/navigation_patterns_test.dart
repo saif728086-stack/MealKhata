@@ -6,12 +6,22 @@ import 'package:mealkhata/features/accounts/data/supabase_accounts_repository.da
 import 'package:mealkhata/features/accounts/domain/accounts.dart';
 import 'package:mealkhata/features/accounts/presentation/accounts_controller.dart';
 import 'package:mealkhata/features/auth/data/mock_auth_repository.dart';
+import 'package:mealkhata/features/auth/domain/auth_repository.dart';
 import 'package:mealkhata/features/auth/presentation/auth_controller.dart';
 import 'package:mealkhata/features/dashboard/presentation/dashboard_screen.dart';
 import 'package:mealkhata/features/mess/data/mock_mess_repository.dart';
 import 'package:mealkhata/features/mess/domain/mess.dart';
 import 'package:mealkhata/features/mess/presentation/mess_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+/// Signed-in user, like the real dashboard: badge counts
+/// exclude rows whose actor is me, so the harness needs a
+/// current user id.
+class _SignedInAuthRepository extends MockAuthRepository {
+  @override
+  AuthUser? get restoredUser =>
+      const AuthUser(id: 'me', name: 'আমি', email: 'me@example.com');
+}
 
 class _LoadedMessRepository extends MockMessRepository {
   @override
@@ -62,6 +72,14 @@ void main() {
           actorId: 'other',
         ),
         MessNotification(
+          id: 'n-own-chat',
+          kind: 'chat_message',
+          title: '💬 মেস চ্যাট',
+          body: 'আমার নিজের মেসেজ',
+          createdAt: now,
+          actorId: 'me',
+        ),
+        MessNotification(
           id: 'n3',
           kind: 'deposit',
           title: '💰 জমা',
@@ -102,7 +120,7 @@ void main() {
       MaterialApp(
         theme: AppTheme.light,
         home: DashboardScreen(
-          authController: AuthController(MockAuthRepository()),
+          authController: AuthController(_SignedInAuthRepository()),
           messController: MessController(messRepo),
           accountsController: AccountsController(accountsRepo()),
         ),

@@ -1,10 +1,9 @@
 import 'dart:math';
 
-import 'package:flutter/services.dart';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../core/invite_share.dart';
 import '../../../core/live_refresh.dart';
 import '../../../core/motion.dart';
 import '../../../core/widgets/widgets.dart';
@@ -531,15 +530,6 @@ class _MessMembersBodyState extends State<MessMembersBody> {
     }
   }
 
-  Future<void> _copyInvite() async {
-    await Clipboard.setData(
-      ClipboardData(
-        text: 'https://miladda.rayhanabedin.tech/join/${widget.mess.code}',
-      ),
-    );
-    _snack('লিংক কপি হয়েছে');
-  }
-
   Future<void> _removeMember(MessMember member) async {
     final accounts = widget.accountsController;
     if (accounts == null) return;
@@ -811,21 +801,43 @@ class _MessMembersBodyState extends State<MessMembersBody> {
               const SizedBox(height: 20),
             ],
             if (widget.showInvite && widget.mess.code != null)
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: _copyInvite,
-                  icon: const Icon(Icons.link),
-                  label: Text('যোগ দেওয়ার লিংক কপি করুন'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.primaryDark,
-                    side: const BorderSide(color: AppColors.primary),
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(18),
+              // Share sheet first, small copy button beside it.
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => shareInviteLink(
+                        context,
+                        messName: widget.mess.name,
+                        code: widget.mess.code!,
+                      ),
+                      icon: const Icon(Icons.share_outlined),
+                      label: const Text('যোগ দেওয়ার লিংক পাঠান'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.primaryDark,
+                        side: const BorderSide(color: AppColors.primary),
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                      ),
                     ),
                   ),
-                ),
+                  const SizedBox(width: 10),
+                  IconButton.outlined(
+                    tooltip: 'লিংক কপি করুন',
+                    onPressed: () => copyInviteLink(context, widget.mess.code!),
+                    icon: const Icon(Icons.link),
+                    style: IconButton.styleFrom(
+                      foregroundColor: AppColors.primaryDark,
+                      side: const BorderSide(color: AppColors.primary),
+                      padding: const EdgeInsets.all(14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             if (pending.isNotEmpty) ...[
               const SizedBox(height: 20),
@@ -947,12 +959,16 @@ class _MessMembersBodyState extends State<MessMembersBody> {
                 );
                 if (!mounted) return;
                 setState(() => _permissionBusy.remove(member.id));
+                // Show the real reason on failure (manager_only,
+                // member_not_found, database update missing...)
+                // instead of a generic 'কাজটি হয়নি' that hid why
+                // the toggle errored (Rayhan, 2026-12-31).
                 _snack(
                   ok
                       ? (!on
                             ? 'হিসাব যোগ করার অনুমতি দেওয়া হয়েছে'
                             : 'হিসাব যোগ করার অনুমতি বাতিল হয়েছে')
-                      : 'কাজটি হয়নি',
+                      : (widget.controller.errorMessage ?? 'কাজটি হয়নি'),
                 );
               },
         child: AnimatedContainer(
@@ -1099,6 +1115,49 @@ class _MessMembersBodyState extends State<MessMembersBody> {
                         color: AppColors.textBlack,
                       ),
                     ),
+                    // At a glance on the card, for everyone:
+                    // who holds হিসাব যোগের অনুমতি. Only the
+                    // manager sees the toggle below to change
+                    // it (Rayhan, 2026-12-31).
+                    if (member.canAdd && member.role != MessRole.manager) ...[
+                      const SizedBox(height: 5),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFDCFCE7),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: AppColors.success.withValues(alpha: 0.45),
+                            ),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.lock_open_rounded,
+                                size: 12,
+                                color: Color(0xFF166534),
+                              ),
+                              SizedBox(width: 4),
+                              Text(
+                                'হিসাব যোগের অনুমতি আছে',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF166534),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

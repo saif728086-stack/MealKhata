@@ -177,6 +177,13 @@ Deno.serve(async (req) => {
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   );
 
+  // A row addressed to its own actor is never pushed: your
+  // own chat message must not notify yourself, even if a
+  // trigger version inserts a row for the sender too.
+  if (row.user_id && row.actor_id && row.user_id === row.actor_id) {
+    return Response.json({ skipped: "own row" });
+  }
+
   // Resolve recipient user ids.
   let recipientIds: string[] = [];
   if (row.user_id) {

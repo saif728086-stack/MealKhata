@@ -1,8 +1,8 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
+import '../../../core/invite_share.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../accounts/presentation/accounts_controller.dart';
 import '../domain/mess.dart';
@@ -151,38 +151,54 @@ class _MessDetailsScreenState extends State<MessDetailsScreen> {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        SizedBox(
-                          width: double.infinity,
-                          child: FilledButton.icon(
-                            onPressed: () async {
-                              await Clipboard.setData(
-                                ClipboardData(
-                                  text:
-                                      'https://miladda.rayhanabedin.tech/join/${mess.code}',
-                                ),
-                              );
-                              if (context.mounted) {
-                                showCompactSnackBar(
+                        // Share sheet first (WhatsApp/Messenger
+                        // straight away), small copy button
+                        // beside it keeps the old copy flow.
+                        Row(
+                          children: [
+                            Expanded(
+                              child: FilledButton.icon(
+                                onPressed: () => shareInviteLink(
                                   context,
-                                  message: 'লিংক কপি হয়েছে',
-                                );
-                              }
-                            },
-                            icon: const Icon(Icons.link),
-                            label: const Text('যোগ দেওয়ার লিংক কপি করুন'),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: AppColors.primary,
-                              foregroundColor: Colors.white,
-                              elevation: 8,
-                              shadowColor: AppColors.primary.withValues(
-                                alpha: 0.45,
-                              ),
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(18),
+                                  messName: mess.name,
+                                  code: mess.code!,
+                                ),
+                                icon: const Icon(Icons.share_outlined),
+                                label: const Text('যোগ দেওয়ার লিংক পাঠান'),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: AppColors.primary,
+                                  foregroundColor: Colors.white,
+                                  elevation: 8,
+                                  shadowColor: AppColors.primary.withValues(
+                                    alpha: 0.45,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 16,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(18),
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
+                            const SizedBox(width: 10),
+                            IconButton.outlined(
+                              tooltip: 'লিংক কপি করুন',
+                              onPressed: () =>
+                                  copyInviteLink(context, mess.code!),
+                              icon: const Icon(Icons.link),
+                              style: IconButton.styleFrom(
+                                foregroundColor: AppColors.primaryDark,
+                                side: const BorderSide(
+                                  color: AppColors.primary,
+                                ),
+                                padding: const EdgeInsets.all(14),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(18),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                       if (isManager) ...[

@@ -12,6 +12,9 @@ import '../utils/amount_format.dart';
 Future<double?> showBazarConfirmDialog(
   BuildContext context, {
   required double? bazarAmount,
+  String title = 'বাজার হয়েছে?',
+  String message = 'ম্যানেজারের কাছে অনুমোদনের জন্য যাবে।',
+  String confirmLabel = 'হ্যাঁ, হয়েছে',
 }) async {
   final controller = TextEditingController();
   String? error;
@@ -19,12 +22,12 @@ Future<double?> showBazarConfirmDialog(
     context: context,
     builder: (dialogContext) => StatefulBuilder(
       builder: (context, setState) => AlertDialog(
-        title: const Text('বাজার হয়েছে?'),
+        title: Text(title),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('ম্যানেজারের কাছে অনুমোদনের জন্য যাবে।'),
+            Text(message),
             if (bazarAmount != null && bazarAmount > 0) ...[
               const SizedBox(height: 14),
               Text(
@@ -78,7 +81,7 @@ Future<double?> showBazarConfirmDialog(
               }
               Navigator.of(dialogContext).pop(value);
             },
-            child: const Text('হ্যাঁ, হয়েছে'),
+            child: Text(confirmLabel),
           ),
         ],
       ),
