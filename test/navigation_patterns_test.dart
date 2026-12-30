@@ -23,8 +23,8 @@ class _LoadedMessRepository extends MockMessRepository {
   Future<Mess?> pendingRequest() async => null;
 }
 
-/// Navigation patterns picked 2026-12-30: floating pill tab
-/// bar (2), re-tap tab scrolls to top (11), tab scroll/state
+/// Navigation patterns picked 2026-12-30: normal equal-size tab
+/// bar with sliding orange glow (2, revised 2026-12-30), re-tap tab scrolls to top (11), tab scroll/state
 /// remembered (12), meaningful numeric badges, never a dot
 /// (14), ইতিহাস filter chips swipe between categories, and a
 /// header chat button that says চ্যাট with its unread count.
@@ -130,8 +130,39 @@ void main() {
     // নোটিফিকেশন badge counts the deposit only (chat rows feed
     // the chat badge, never both).
     expect(find.text('1'), findsWidgets);
-    // Selected pill tab carries its label.
-    expect(find.text('হোম'), findsOneWidget);
+    // Every tab carries its label, all the same size:
+    // nothing grows or shrinks when selected.
+    for (final label in [
+      'হোম',
+      'ইতিহাস',
+      'সাহায্য',
+      'নোটিফিকেশন',
+      'প্রোফাইল',
+    ]) {
+      expect(find.text(label), findsWidgets, reason: label);
+    }
+    final widths = [
+      for (final icon in [
+        Icons.home_rounded,
+        Icons.history,
+        Icons.help_outline,
+        Icons.notifications_none,
+        Icons.person_outline,
+      ])
+        tester
+            .getSize(
+              find
+                  .ancestor(
+                    of: find.byIcon(icon),
+                    matching: find.byType(InkWell),
+                  )
+                  .last,
+            )
+            .width,
+    ];
+    for (final w in widths) {
+      expect(w, closeTo(widths.first, 0.6));
+    }
     expect(tester.takeException(), isNull);
   });
 

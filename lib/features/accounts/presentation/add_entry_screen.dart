@@ -152,7 +152,13 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
       widget.mess.id,
       _date,
     );
-    if (mounted) setState(() => _alreadyMealIds = ids);
+    // Live poll re-checks every few seconds; only rebuild
+    // when the lock set really changed (no flash).
+    if (mounted &&
+        (ids.length != _alreadyMealIds.length ||
+            !ids.containsAll(_alreadyMealIds))) {
+      setState(() => _alreadyMealIds = ids);
+    }
   }
 
   void _onFieldChanged() {
@@ -1093,7 +1099,8 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
           ],
         ),
         const SizedBox(height: 14),
-        if (widget.messController.isLoadingMembers)
+        if (widget.messController.isLoadingMembers &&
+            widget.messController.members.isEmpty)
           const AppLoadingIndicator()
         else
           for (final member in visible)
@@ -1195,7 +1202,8 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
     _field(controller: _noteController, hint: 'চাল, তেল, মাছ...', maxLines: 4),
     const SizedBox(height: 20),
     _label('বাজারকারীর নাম সিলেক্ট করুন'),
-    if (widget.messController.isLoadingMembers)
+    if (widget.messController.isLoadingMembers &&
+        widget.messController.members.isEmpty)
       const AppLoadingIndicator()
     else
       _memberDropdown(members, _buyerId, (id) => setState(() => _buyerId = id)),
@@ -1272,7 +1280,8 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
         ),
       ),
       const SizedBox(height: 18),
-      if (widget.messController.isLoadingMembers)
+      if (widget.messController.isLoadingMembers &&
+          widget.messController.members.isEmpty)
         const AppLoadingIndicator()
       else
         for (final member in members)
@@ -1338,7 +1347,8 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
     ),
     const SizedBox(height: 20),
     _label('টাকা জমা দানকারী মেম্বার'),
-    if (widget.messController.isLoadingMembers)
+    if (widget.messController.isLoadingMembers &&
+        widget.messController.members.isEmpty)
       const AppLoadingIndicator()
     else
       _memberDropdown(

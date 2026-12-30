@@ -57,9 +57,17 @@ class MessController extends ChangeNotifier {
   bool get isLoadingMembers => _isLoadingMembers;
 
   Future<void> loadMembers(String messId) async {
-    _isLoadingMembers = true;
+    // Silent refresh once members are on screen: the live
+    // poll reloads every few seconds, and flipping the
+    // loading flag each time flashed a spinner over the
+    // meal form (Rayhan, 2026-12-30). Only the first load
+    // (nothing to show yet) shows loading.
+    final silent = _members.isNotEmpty;
+    if (!silent) {
+      _isLoadingMembers = true;
+      notifyListeners();
+    }
     _errorMessage = null;
-    notifyListeners();
     try {
       final loaded = List<MessMember>.of(
         await withRetry(

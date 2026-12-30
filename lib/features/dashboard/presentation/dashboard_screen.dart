@@ -57,7 +57,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   final ScrollController _scrollController = ScrollController();
   String? _lastMessId;
 
-  /// Bottom tabs (floating pill bar): 0 হোম, 1 ইতিহাস,
+  /// Bottom tabs (normal equal-size bar): 0 হোম, 1 ইতিহাস,
   /// 2 সাহায্য, 3 নোটিফিকেশন, 4 প্রোফাইল. Visited tabs stay
   /// alive in an IndexedStack, so scroll place and screen
   /// state (e.g. the ইতিহাস filter) survive switching away
@@ -2116,10 +2116,11 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  /// Floating pill tab bar: the selected tab is an orange
-  /// pill with icon + label, the rest icon-only. Badges carry
-  /// real counts (pending approvals on হোম, unread on
-  /// নোটিফিকেশন) and never show as a bare dot.
+  /// Normal bottom tab bar (Rayhan, 2026-12-30): every tab
+  /// the same size, icon + label, nothing grows or shrinks.
+  /// The selected tab sits on an orange glow pill that slides
+  /// smoothly left/right to the tapped tab. Badges carry real
+  /// counts, never a bare dot.
   Widget _bottomNav() {
     final pendingApprovals =
         widget.messController.pendingMembers.length +
@@ -2139,67 +2140,114 @@ class _DashboardScreenState extends State<DashboardScreen>
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: BorderRadius.circular(24),
             border: Border.all(color: AppColors.border),
             boxShadow: [
               BoxShadow(
-                color: AppColors.primary.withValues(alpha: 0.16),
+                color: AppColors.primary.withValues(alpha: 0.14),
                 blurRadius: 18,
                 offset: const Offset(0, 6),
               ),
             ],
           ),
-          child: Row(
-            children: [
-              for (var i = 0; i < tabs.length; i++)
-                if (i == _tab)
-                  Expanded(
-                    child: _pillTab(i, tabs[i].$1, tabs[i].$2, tabs[i].$3),
-                  )
-                else
-                  _pillTab(i, tabs[i].$1, tabs[i].$2, tabs[i].$3),
-            ],
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final slot = constraints.maxWidth / tabs.length;
+              return TweenAnimationBuilder<double>(
+                tween: Tween(end: _tab.toDouble()),
+                duration: durationOrZero(
+                  context,
+                  const Duration(milliseconds: 380),
+                ),
+                curve: Curves.easeOutCubic,
+                builder: (context, pos, _) => SizedBox(
+                  height: 54,
+                  child: Stack(
+                    children: [
+                      // Orange glow pill sliding under the tabs.
+                      Positioned(
+                        left: pos * slot + 3,
+                        width: slot - 6,
+                        top: 2,
+                        bottom: 2,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [
+                                AppColors.primary,
+                                AppColors.primaryDark,
+                              ],
+                            ),
+                            borderRadius: BorderRadius.circular(18),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColors.primary.withValues(
+                                  alpha: 0.45,
+                                ),
+                                blurRadius: 14,
+                                spreadRadius: 1,
+                                offset: const Offset(0, 3),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          for (var i = 0; i < tabs.length; i++)
+                            Expanded(
+                              child: _navTab(
+                                i,
+                                tabs[i].$1,
+                                tabs[i].$2,
+                                tabs[i].$3,
+                                pos,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
           ),
         ),
       ),
     );
   }
 
-  Widget _pillTab(int index, IconData icon, String label, int badge) {
+  Widget _navTab(
+    int index,
+    IconData icon,
+    String label,
+    int badge,
+    double pos,
+  ) {
     final selected = _tab == index;
+    // Colour follows the sliding pill: a tab turns white as
+    // the glow reaches it, grey as it leaves.
+    final t = (1 - (pos - index).abs()).clamp(0.0, 1.0);
+    final color = Color.lerp(AppColors.textSecondary, Colors.white, t)!;
     return Semantics(
       button: true,
       selected: selected,
       label: badge > 0 ? '$label, $badgeটি নতুন' : label,
       child: Material(
-        color: selected ? AppColors.primary : Colors.transparent,
-        borderRadius: BorderRadius.circular(999),
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(18),
         child: InkWell(
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: BorderRadius.circular(18),
           onTap: () => _selectTab(index),
-          child: AnimatedContainer(
-            duration: durationOrZero(
-              context,
-              const Duration(milliseconds: 220),
-            ),
-            curve: Curves.easeOut,
-            constraints: const BoxConstraints(minWidth: 44, minHeight: 48),
-            padding: EdgeInsets.symmetric(
-              horizontal: selected ? 12 : 8,
-              vertical: 8,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
+          child: SizedBox(
+            height: 54,
+            child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    Icon(
-                      icon,
-                      size: 22,
-                      color: selected ? Colors.white : AppColors.textSecondary,
-                    ),
+                    Icon(icon, size: 22, color: color),
                     if (badge > 0)
                       Positioned(
                         top: -7,
@@ -2208,21 +2256,24 @@ class _DashboardScreenState extends State<DashboardScreen>
                       ),
                   ],
                 ),
-                if (selected) ...[
-                  const SizedBox(width: 6),
-                  Flexible(
+                const SizedBox(height: 2),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
                     child: Text(
                       label,
                       maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: selected
+                            ? FontWeight.w800
+                            : FontWeight.w600,
+                        color: color,
                       ),
                     ),
                   ),
-                ],
+                ),
               ],
             ),
           ),
