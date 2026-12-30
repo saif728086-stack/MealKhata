@@ -49,6 +49,13 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen>
     with WidgetsBindingObserver {
+  /// Light soft shadow for home cards (summary, member
+  /// cards): just enough to lift them off the cream
+  /// background, never heavy.
+  static const List<BoxShadow> _softCardShadow = [
+    BoxShadow(color: Color(0x1A292524), blurRadius: 18, offset: Offset(0, 6)),
+  ];
+
   bool _refreshing = false;
 
   /// Latest data always: summary, balances, members, duty
@@ -1135,13 +1142,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(24),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0F292524),
-            blurRadius: 18,
-            offset: Offset(0, 7),
-          ),
-        ],
+        boxShadow: _softCardShadow,
       ),
       child: Stack(
         children: [
@@ -1491,11 +1492,12 @@ class _DashboardScreenState extends State<DashboardScreen>
           colors: [AppColors.primary, AppColors.primaryDark],
         ),
         borderRadius: BorderRadius.circular(24),
+        // Soft orange glow under the gradient card, kept light.
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.35),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
+            color: AppColors.primary.withValues(alpha: 0.22),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
@@ -1693,6 +1695,13 @@ class _DashboardScreenState extends State<DashboardScreen>
                         decoration: BoxDecoration(
                           color: color,
                           shape: BoxShape.circle,
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x14292524),
+                              blurRadius: 10,
+                              offset: Offset(0, 3),
+                            ),
+                          ],
                         ),
                         child: Icon(
                           icon,
@@ -1990,13 +1999,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(22),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x0D292524),
-                  blurRadius: 14,
-                  offset: Offset(0, 5),
-                ),
-              ],
+              boxShadow: _softCardShadow,
             ),
             child: Column(
               children: [
@@ -2150,64 +2153,72 @@ class _DashboardScreenState extends State<DashboardScreen>
               ),
             ],
           ),
+          // Slot width comes from the bar's own inner width
+          // (after the outer 14px margin and the container's
+          // 6px padding + border), the exact width the tab
+          // Row divides into equal Expanded slots — so the
+          // pill and the tabs share one geometry and the pill
+          // always rests centred on the selected tab.
           child: LayoutBuilder(
             builder: (context, constraints) {
               final slot = constraints.maxWidth / tabs.length;
-              return TweenAnimationBuilder<double>(
-                tween: Tween(end: _tab.toDouble()),
-                duration: durationOrZero(
-                  context,
-                  const Duration(milliseconds: 380),
-                ),
-                curve: Curves.easeOutCubic,
-                builder: (context, pos, _) => SizedBox(
-                  height: 54,
-                  child: Stack(
-                    children: [
-                      // Orange glow pill sliding under the tabs.
-                      Positioned(
-                        left: pos * slot + 3,
-                        width: slot - 6,
-                        top: 2,
-                        bottom: 2,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [
-                                AppColors.primary,
-                                AppColors.primaryDark,
-                              ],
-                            ),
-                            borderRadius: BorderRadius.circular(18),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors.primary.withValues(
-                                  alpha: 0.45,
-                                ),
-                                blurRadius: 14,
-                                spreadRadius: 1,
-                                offset: const Offset(0, 3),
-                              ),
-                            ],
+              return SizedBox(
+                height: 54,
+                child: Stack(
+                  // The glow shadow must paint past the pill
+                  // box; the default hard clip cut it off
+                  // unevenly and made the pill look offset.
+                  clipBehavior: Clip.none,
+                  children: [
+                    // Orange glow pill sliding under the tabs.
+                    // AnimatedPositioned retargets from wherever
+                    // it currently is and ignores rebuilds that
+                    // keep the same target, so the frequent
+                    // ListenableBuilder rebuilds (live refresh,
+                    // badges) can never restart or strand it
+                    // between slots.
+                    AnimatedPositioned(
+                      duration: durationOrZero(
+                        context,
+                        const Duration(milliseconds: 380),
+                      ),
+                      curve: Curves.easeOutCubic,
+                      left: _tab * slot + 3,
+                      width: slot - 6,
+                      top: 2,
+                      bottom: 2,
+                      child: DecoratedBox(
+                        key: const ValueKey('nav-glow-pill'),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [AppColors.primary, AppColors.primaryDark],
                           ),
+                          borderRadius: BorderRadius.circular(18),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.primary.withValues(alpha: 0.45),
+                              blurRadius: 14,
+                              spreadRadius: 1,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
                         ),
                       ),
-                      Row(
-                        children: [
-                          for (var i = 0; i < tabs.length; i++)
-                            Expanded(
-                              child: _navTab(
-                                i,
-                                tabs[i].$1,
-                                tabs[i].$2,
-                                tabs[i].$3,
-                                pos,
-                              ),
+                    ),
+                    Row(
+                      children: [
+                        for (var i = 0; i < tabs.length; i++)
+                          Expanded(
+                            child: _navTab(
+                              i,
+                              tabs[i].$1,
+                              tabs[i].$2,
+                              tabs[i].$3,
                             ),
-                        ],
-                      ),
-                    ],
-                  ),
+                          ),
+                      ],
+                    ),
+                  ],
                 ),
               );
             },
@@ -2217,64 +2228,68 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  Widget _navTab(
-    int index,
-    IconData icon,
-    String label,
-    int badge,
-    double pos,
-  ) {
+  Widget _navTab(int index, IconData icon, String label, int badge) {
     final selected = _tab == index;
-    // Colour follows the sliding pill: a tab turns white as
-    // the glow reaches it, grey as it leaves.
-    final t = (1 - (pos - index).abs()).clamp(0.0, 1.0);
-    final color = Color.lerp(AppColors.textSecondary, Colors.white, t)!;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: badge > 0 ? '$label, $badgeটি নতুন' : label,
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(18),
-        child: InkWell(
+    // Icon/label colour cross-fades on the same clock as the
+    // sliding pill, so text never sits white-on-cream (or
+    // grey-on-orange) while the glow is still travelling.
+    return TweenAnimationBuilder<Color?>(
+      tween: ColorTween(end: selected ? Colors.white : AppColors.textSecondary),
+      duration: durationOrZero(context, const Duration(milliseconds: 380)),
+      curve: Curves.easeOutCubic,
+      builder: (context, color, _) => Semantics(
+        button: true,
+        selected: selected,
+        label: badge > 0 ? '$label, $badgeটি নতুন' : label,
+        child: Material(
+          color: Colors.transparent,
           borderRadius: BorderRadius.circular(18),
-          onTap: () => _selectTab(index),
-          child: SizedBox(
-            height: 54,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Icon(icon, size: 22, color: color),
-                    if (badge > 0)
-                      Positioned(
-                        top: -7,
-                        right: -10,
-                        child: _countBadge(badge),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: selected
-                            ? FontWeight.w800
-                            : FontWeight.w600,
-                        color: color,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            // No white splash/highlight shadow on tap: the
+            // sliding orange glow is the only tap feedback.
+            splashColor: Colors.transparent,
+            highlightColor: Colors.transparent,
+            hoverColor: Colors.transparent,
+            focusColor: Colors.transparent,
+            onTap: () => _selectTab(index),
+            child: SizedBox(
+              height: 54,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Icon(icon, size: 22, color: color),
+                      if (badge > 0)
+                        Positioned(
+                          top: -7,
+                          right: -10,
+                          child: _countBadge(badge),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: selected
+                              ? FontWeight.w800
+                              : FontWeight.w600,
+                          color: color,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
