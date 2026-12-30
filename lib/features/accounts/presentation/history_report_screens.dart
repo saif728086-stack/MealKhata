@@ -118,10 +118,16 @@ class HistoryScreen extends StatefulWidget {
     super.key,
     required this.mess,
     required this.accountsController,
+    this.scrollController,
   });
 
   final Mess mess;
   final AccountsController accountsController;
+
+  /// Owned by the tab shell so ইতিহাস keeps its scroll place
+  /// across tab switches and a re-tap can scroll it to top.
+  /// Each filter page keeps its own offset in PageStorage.
+  final ScrollController? scrollController;
 
   @override
   State<HistoryScreen> createState() => _HistoryScreenState();
@@ -133,6 +139,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
   /// Selected type tab; kept while stepping months/periods so
   /// e.g. only জমা can be followed across months.
   _HistoryFilter _filter = _HistoryFilter.all;
+
+  /// Swipe left/right moves between filter categories; the
+  /// chips above stay in sync both ways.
+  final PageController _pageController = PageController();
 
   /// Entries hidden while their undo window runs; the real delete
   /// happens after 5 seconds unless undone.
@@ -321,6 +331,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   @override
   void dispose() {
+    _pageController.dispose();
     // Leaving the screen commits pending deletes immediately.
     for (final timer in _deleteTimers.values) {
       timer.cancel();
@@ -406,7 +417,17 @@ class _HistoryScreenState extends State<HistoryScreen> {
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => setState(() => _filter = filter),
+        onTap: () {
+          if (animationsDisabled(context)) {
+            _pageController.jumpToPage(filter.index);
+          } else {
+            _pageController.animateToPage(
+              filter.index,
+              duration: const Duration(milliseconds: 280),
+              curve: Curves.easeOut,
+            );
+          }
+        },
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
           child: Row(
@@ -612,6 +633,110 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
+  /// One swipeable category page: its own total header and
+  /// list, scroll offset remembered per filter + viewed month.
+  Widget _filterPage(
+    _HistoryFilter filter,
+    List<AccountEntry> entries,
+    bool isManager,
+  ) {
+    final accounts = widget.accountsController;
+    final visible = [
+      for (final entry in entries)
+        if (filter.matches(entry)) entry,
+    ];
+    // A single-kind tab can total its entries (মিল count
+    // or ৳); সব mixes units, so it shows the count only.
+    final visibleTotal = visible.fold<double>(
+      0,
+      (sum, entry) => sum + entry.amount,
+    );
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 2, 18, 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  filter == _HistoryFilter.all
+                      ? 'সব হিসাব'
+                      : '${filter.label} হিসাব',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textBlack,
+                  ),
+                ),
+              ),
+              Text(
+                filter == _HistoryFilter.all
+                    ? '${formatAmount(visible.length)}টি'
+                    : '${formatAmount(visible.length)}টি  •  '
+                          'মোট ${formatAmount(visibleTotal)}'
+                          '${filter.kind == _EntryKind.meal ? ' মিল' : ' ৳'}',
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primaryDark,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            color: AppColors.primary,
+            onRefresh: () async {
+              final f = widget.accountsController.history(widget.mess.id);
+              setState(() => _future = f);
+              await f;
+            },
+            child: visible.isEmpty
+                ? ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 72, 24, 24),
+                        child: Text(
+                          entries.isEmpty
+                              ? 'এই মাসে কোনো হিসাব নেই'
+                              : 'এই মাসে কোনো ${filter.label} হিসাব নেই',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : ListView.separated(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    // Per-view scroll position: stepping months
+                    // or switching tabs must not inherit the
+                    // previous view's offset; coming back to a
+                    // category restores where it was left.
+                    key: PageStorageKey(
+                      'history-${accounts.viewFullLabel}-${filter.name}',
+                    ),
+                    // The shell's controller drives the visible
+                    // page so re-tapping ইতিহাস scrolls to top.
+                    controller: filter == _filter
+                        ? widget.scrollController
+                        : null,
+                    padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
+                    itemCount: visible.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
+                    itemBuilder: (context, index) =>
+                        _entryCard(visible[index], isManager),
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isManager = widget.mess.canAddEntries;
@@ -695,97 +820,20 @@ class _HistoryScreenState extends State<HistoryScreen> {
           final entries = (snapshot.data ?? const [])
               .where((e) => !_hiddenIds.contains('${e.table}:${e.id}'))
               .toList();
-          final visible = [
-            for (final entry in entries)
-              if (_filter.matches(entry)) entry,
-          ];
-          // A single-kind tab can total its entries (মিল count
-          // or ৳); সব mixes units, so it shows the count only.
-          final visibleTotal = visible.fold<double>(
-            0,
-            (sum, entry) => sum + entry.amount,
-          );
           return Column(
             children: [
               _filterTabs(entries),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 2, 18, 10),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        _filter == _HistoryFilter.all
-                            ? 'সব হিসাব'
-                            : '${_filter.label} হিসাব',
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textBlack,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      _filter == _HistoryFilter.all
-                          ? '${formatAmount(visible.length)}টি'
-                          : '${formatAmount(visible.length)}টি  •  '
-                                'মোট ${formatAmount(visibleTotal)}'
-                                '${_filter.kind == _EntryKind.meal ? ' মিল' : ' ৳'}',
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.primaryDark,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
               Expanded(
-                child: RefreshIndicator(
-                  color: AppColors.primary,
-                  onRefresh: () async {
-                    final f = widget.accountsController.history(widget.mess.id);
-                    setState(() => _future = f);
-                    await f;
-                  },
-                  child: visible.isEmpty
-                      ? ListView(
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(
-                                24,
-                                72,
-                                24,
-                                24,
-                              ),
-                              child: Text(
-                                entries.isEmpty
-                                    ? 'এই মাসে কোনো হিসাব নেই'
-                                    : 'এই মাসে কোনো ${_filter.label} হিসাব নেই',
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  color: AppColors.textSecondary,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
-                        )
-                      : ListView.separated(
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          // Per-view scroll position: stepping months
-                          // or switching tabs must not inherit the
-                          // previous view's offset.
-                          key: PageStorageKey(
-                            'history-${accounts.viewFullLabel}-${_filter.name}',
-                          ),
-                          padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
-                          itemCount: visible.length,
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(height: 10),
-                          itemBuilder: (context, index) =>
-                              _entryCard(visible[index], isManager),
-                        ),
+                child: PageView.builder(
+                  controller: _pageController,
+                  itemCount: _HistoryFilter.values.length,
+                  onPageChanged: (index) =>
+                      setState(() => _filter = _HistoryFilter.values[index]),
+                  itemBuilder: (context, index) => _filterPage(
+                    _HistoryFilter.values[index],
+                    entries,
+                    isManager,
+                  ),
                 ),
               ),
             ],

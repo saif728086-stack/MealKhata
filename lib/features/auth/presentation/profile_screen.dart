@@ -19,10 +19,15 @@ class ProfileScreen extends StatefulWidget {
     super.key,
     required this.authController,
     required this.mess,
+    this.scrollController,
   });
 
   final AuthController authController;
   final Mess? mess;
+
+  /// Tab-shell controller: scroll place kept across tabs,
+  /// re-tapping the tab scrolls back to top.
+  final ScrollController? scrollController;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -254,6 +259,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('প্রোফাইল')),
       body: ListView(
+        controller: widget.scrollController,
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
         children: [
           Center(

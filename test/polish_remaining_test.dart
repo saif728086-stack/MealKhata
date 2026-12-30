@@ -84,9 +84,11 @@ void main() {
     );
     expect(find.text('সদস্যদের হিসাব আনা যায়নি'), findsOneWidget);
 
+    // Floating pill tab bar: the selected হোম pill is the
+    // tap target now (icon + label), still at least 48 tall.
     final homeButton = find.ancestor(
       of: find.byIcon(Icons.home_rounded),
-      matching: find.byType(IconButton),
+      matching: find.byType(InkWell),
     );
     expect(homeButton, findsOneWidget);
     final size = tester.getSize(homeButton);

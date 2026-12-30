@@ -10,6 +10,7 @@ import '../../../core/push_notifications.dart';
 import '../../../core/utils/amount_format.dart';
 import '../../../core/utils/bangla_date.dart';
 import '../../../core/retry.dart';
+import '../../../core/unread_counts.dart';
 import '../../../core/widgets/bazar_confirm_dialog.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../accounts/data/supabase_accounts_repository.dart';
@@ -395,6 +396,8 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void initState() {
     super.initState();
+    // Opening chat clears its unread badge on home.
+    UnreadCounts.markChatSeen(widget.mess.id);
     _load();
     _subscribeRealtime();
     // Safety net until the realtime publication migration runs:
@@ -822,6 +825,8 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
+    // Messages seen while in chat stay read on home.
+    UnreadCounts.markChatSeen(widget.mess.id);
     _pollTimer?.cancel();
     final channel = _channel;
     if (channel != null) _db.removeChannel(channel);
@@ -2842,9 +2847,14 @@ class NotificationsScreen extends StatefulWidget {
     super.key,
     required this.mess,
     required this.accountsController,
+    this.scrollController,
   });
   final Mess mess;
   final AccountsController accountsController;
+
+  /// Tab-shell controller: scroll place kept across tabs,
+  /// re-tapping the tab scrolls back to top.
+  final ScrollController? scrollController;
   @override
   State<NotificationsScreen> createState() => _NotificationsScreenState();
 }
@@ -3127,6 +3137,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             },
             child: ListView.builder(
               physics: const AlwaysScrollableScrollPhysics(),
+              controller: widget.scrollController,
               key: const PageStorageKey('notifications'),
               padding: const EdgeInsets.all(16),
               itemCount: rows.length,
@@ -3254,7 +3265,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
 /// Help page with expandable FAQ.
 class HelpScreen extends StatelessWidget {
-  const HelpScreen({super.key});
+  const HelpScreen({super.key, this.scrollController});
+
+  /// Tab-shell controller: scroll place kept across tabs,
+  /// re-tapping the tab scrolls back to top.
+  final ScrollController? scrollController;
 
   @override
   Widget build(BuildContext context) {
@@ -3317,6 +3332,7 @@ class HelpScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('সাহায্য')),
       body: ListView(
+        controller: scrollController,
         padding: const EdgeInsets.all(18),
         children: [
           Container(

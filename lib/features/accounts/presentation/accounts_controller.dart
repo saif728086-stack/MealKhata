@@ -387,6 +387,11 @@ class AccountsController extends ChangeNotifier {
   Future<List<MessNotification>> notifications(String messId) =>
       withRetry(() => _repository.notifications(messId));
 
+  /// Badge counts only: one capped attempt, no retry backoff,
+  /// so a failing feed never delays the dashboard behind it.
+  Future<List<MessNotification>> notificationsForBadge(String messId) =>
+      withTimeout(() => _repository.notifications(messId));
+
   /// Today's bazar duties for the dashboard banner. Decoration,
   /// not accounting: a failed load hides the banner instead of
   /// blocking or erroring the dashboard.
